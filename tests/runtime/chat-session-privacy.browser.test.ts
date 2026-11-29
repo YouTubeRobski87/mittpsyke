@@ -594,6 +594,24 @@ describe('läsfel i chatthistoriken (P3B-01)', () => {
 		await context.close();
 	}, 90_000);
 
+	it('efter läsfel och en bekräftad rensning sparas nya meddelanden på servern igen', async () => {
+		const context = await newContext(USER_A);
+		const tab = await context.newPage();
+		await seedHistory(tab, { [USER_A]: SECRET_A }, true);
+		await openChat(tab);
+		await sendMessage(tab, 'MEDDELANDE-FORE-RENSNING');
+		await expect.poll(() => bodyText(tab)).toContain('Svar på: MEDDELANDE-FORE-RENSNING');
+
+		// Anslutningen fungerar igen. Användaren rensar historiken själv.
+		await tab.evaluate(() => localStorage.removeItem('__test_fail_history'));
+		await tab.getByRole('button', { name: 'Rensa den laddade chatthistoriken' }).click();
+		await expect.poll(async () => serverRow(tab, USER_A)).toBeNull();
+
+		await sendMessage(tab, 'MEDDELANDE-EFTER-RENSNING');
+		await expect.poll(async () => JSON.stringify(await serverRow(tab, USER_A))).toContain('Svar på: MEDDELANDE-EFTER-RENSNING');
+		await context.close();
+	}, 90_000);
+
 	it('utan läsfel sparas nya meddelanden som förut (kontroll av att autosparningen fungerar)', async () => {
 		const context = await newContext(USER_A);
 		const tab = await context.newPage();

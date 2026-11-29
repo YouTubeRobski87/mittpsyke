@@ -388,9 +388,10 @@
 		}
 	}
 
-	async function deletePersistedChatHistory(userId: string | null, context: string) {
+	/** Returnerar true bara när raderingen bekräftades utan fel. */
+	async function deletePersistedChatHistory(userId: string | null, context: string): Promise<boolean> {
 		const activeUserId = await getActiveChatHistoryUserId(userId, context);
-		if (!activeUserId) return;
+		if (!activeUserId) return false;
 
 		try {
 			const { error } = await supabase
@@ -401,9 +402,12 @@
 
 			if (error) {
 				logChatCleanupError(context, error);
+				return false;
 			}
+			return true;
 		} catch (error) {
 			logChatCleanupError(context, error);
+			return false;
 		}
 	}
 
@@ -508,7 +512,12 @@
 		writeLocalHistory([], null);
 		if (persistenceUserId) {
 			writeLocalHistory([], persistenceUserId);
-			await deletePersistedChatHistory(persistenceUserId, 'clear-history');
+			const clearedUserId = persistenceUserId;
+			const cleared = await deletePersistedChatHistory(clearedUserId, 'clear-history');
+			// Användaren tömde själv historiken och raderingen bekräftades. Då finns
+			// ingen oläst sparad historik kvar att skydda, och autosparningen får
+			// skriva till servern igen.
+			if (cleared && persistenceUserId === clearedUserId) serverHistoryUnknown = false;
 		}
 
 		await goto(page.url.pathname, {
