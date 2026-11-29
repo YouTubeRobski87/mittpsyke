@@ -76,6 +76,10 @@ const clientMock = `
 				return { data: null, error: null };
 			}
 			await wait(delayFor('history'));
+			// Läsfel som testet slår på via localStorage (gäller även efter navigering)
+			if (localStorage.getItem('__test_fail_history') === '1') {
+				return { data: null, error: { code: 'XX000', message: 'syntetiskt läsfel' } };
+			}
 			const row = readDb()[filters.user_id + ':' + filters.topic] || null;
 			return { data: row, error: null };
 		};
@@ -526,6 +530,97 @@ describe('chattinnehåll efter avslutad session', () => {
 				})
 			, { timeout: 10_000 })
 			.toContain(SECRET_A);
+		await context.close();
+	}, 90_000);
+});
+
+// P3B-01: när kontots sparade historik inte gick att läsa (och ingen lokal
+// kopia fanns) blev listan tom, och autosparningen raderade då historiken på
+// servern. Ett nytt meddelande skrev dessutom över den. Testerna nedan fäller
+// den tidigare implementationen.
+describe('läsfel i chatthistoriken (P3B-01)', () => {
+	const serverRow = (page: Page, id: string) =>
+		page.evaluate((key) => JSON.parse(localStorage.getItem('__test_db_chat_history') || '{}')[key] ?? null, `${id}:allmant`);
+
+	async function seedHistory(page: Page, rows: Record<string, string>, failing: boolean) {
+		await page.goto(base + '/integritet');
+		await page.evaluate(([entries, fail]) => {
+			const db: Record<string, unknown> = {};
+			for (const [id, secret] of Object.entries(entries as Record<string, string>)) {
+				db[`${id}:allmant`] = { user_id: id, topic: 'allmant', messages: [{ role: 'user', content: secret }, { role: 'assistant', content: 'Sparat svar' }] };
+			}
+			localStorage.setItem('__test_db_chat_history', JSON.stringify(db));
+			if (fail) localStorage.setItem('__test_fail_history', '1');
+			else localStorage.removeItem('__test_fail_history');
+		}, [rows, failing] as const);
+	}
+
+	it('läsfel vid start raderar inte kontots sparade historik och ett nytt meddelande skriver inte över den', async () => {
+		const context = await newContext(USER_A);
+		const tab = await context.newPage();
+		await seedHistory(tab, { [USER_A]: SECRET_A }, true);
+		await openChat(tab);
+		await tab.waitForTimeout(1000);
+		expect(JSON.stringify(await serverRow(tab, USER_A))).toContain(SECRET_A);
+
+		await sendMessage(tab, 'NYTT-MEDDELANDE-EFTER-LASFEL');
+		await expect.poll(() => bodyText(tab)).toContain('Svar på: NYTT-MEDDELANDE-EFTER-LASFEL');
+		await tab.waitForTimeout(800);
+		expect(JSON.stringify(await serverRow(tab, USER_A))).toContain(SECRET_A);
+
+		// När läsningen fungerar igen visas den sparade historiken
+		await tab.evaluate(() => localStorage.removeItem('__test_fail_history'));
+		await openChat(tab);
+		await expect.poll(() => bodyText(tab), { timeout: 15_000 }).toContain(SECRET_A);
+		await context.close();
+	}, 90_000);
+
+	it('läsfel vid kontobyte raderar inte det nya kontots sparade historik', async () => {
+		const context = await newContext(USER_A);
+		const tab = await context.newPage();
+		await seedHistory(tab, { [USER_B]: SECRET_B }, false);
+		await openChat(tab);
+		await sendMessage(tab, SECRET_A);
+		await expect.poll(() => bodyText(tab)).toContain(`Svar på: ${SECRET_A}`);
+
+		await tab.evaluate((b) => {
+			localStorage.setItem('__test_fail_history', '1');
+			(window as unknown as { __testAuth: { switchTo(id: string): void } }).__testAuth.switchTo(b);
+		}, USER_B);
+		await expect.poll(() => bodyText(tab)).not.toContain(SECRET_A);
+		await tab.waitForTimeout(1000);
+		expect(JSON.stringify(await serverRow(tab, USER_B))).toContain(SECRET_B);
+		expect(JSON.stringify(await serverRow(tab, USER_B))).not.toContain(SECRET_A);
+		await context.close();
+	}, 90_000);
+
+	it('efter läsfel och en bekräftad rensning sparas nya meddelanden på servern igen', async () => {
+		const context = await newContext(USER_A);
+		const tab = await context.newPage();
+		await seedHistory(tab, { [USER_A]: SECRET_A }, true);
+		await openChat(tab);
+		await sendMessage(tab, 'MEDDELANDE-FORE-RENSNING');
+		await expect.poll(() => bodyText(tab)).toContain('Svar på: MEDDELANDE-FORE-RENSNING');
+
+		// Anslutningen fungerar igen. Användaren rensar historiken själv.
+		await tab.evaluate(() => localStorage.removeItem('__test_fail_history'));
+		await tab.getByRole('button', { name: 'Rensa den laddade chatthistoriken' }).click();
+		await expect.poll(async () => serverRow(tab, USER_A)).toBeNull();
+
+		await sendMessage(tab, 'MEDDELANDE-EFTER-RENSNING');
+		await expect.poll(async () => JSON.stringify(await serverRow(tab, USER_A))).toContain('Svar på: MEDDELANDE-EFTER-RENSNING');
+		await context.close();
+	}, 90_000);
+
+	it('utan läsfel sparas nya meddelanden som förut (kontroll av att autosparningen fungerar)', async () => {
+		const context = await newContext(USER_A);
+		const tab = await context.newPage();
+		await seedHistory(tab, { [USER_A]: SECRET_A }, false);
+		await openChat(tab);
+		await expect.poll(() => bodyText(tab), { timeout: 15_000 }).toContain(SECRET_A);
+		await sendMessage(tab, 'NYTT-SPARAT-MEDDELANDE');
+		await expect.poll(async () => JSON.stringify(await serverRow(tab, USER_A))).toContain('Svar på: NYTT-SPARAT-MEDDELANDE');
+		expect(JSON.stringify(await serverRow(tab, USER_A))).toContain(SECRET_A);
 		await context.close();
 	}, 90_000);
 });

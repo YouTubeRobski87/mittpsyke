@@ -96,6 +96,11 @@
 	// Vems samtal som visas. Autosparning sker bara när det är samma användare
 	// som den inloggade, så att ett gammalt samtal aldrig sparas på fel konto.
 	let messagesOwnerUserId: string | null = null;
+	// Sätts när kontots sparade historik inte gick att läsa. Då vet vi inte vad
+	// som finns på servern, och autosparningen får varken radera eller skriva
+	// över den (en tom eller gammal lista skulle annars ersätta den sparade
+	// historiken). Gäller tills historiken lästs utan fel igen.
+	let serverHistoryUnknown = false;
 	// Döljer samtalet medan sessionen kontrolleras efter att sidan visats igen
 	// från webbläsarens bakåt-cache.
 	let concealed = $state(false);
@@ -383,9 +388,10 @@
 		}
 	}
 
-	async function deletePersistedChatHistory(userId: string | null, context: string) {
+	/** Returnerar true bara när raderingen bekräftades utan fel. */
+	async function deletePersistedChatHistory(userId: string | null, context: string): Promise<boolean> {
 		const activeUserId = await getActiveChatHistoryUserId(userId, context);
-		if (!activeUserId) return;
+		if (!activeUserId) return false;
 
 		try {
 			const { error } = await supabase
@@ -396,9 +402,12 @@
 
 			if (error) {
 				logChatCleanupError(context, error);
+				return false;
 			}
+			return true;
 		} catch (error) {
 			logChatCleanupError(context, error);
+			return false;
 		}
 	}
 
@@ -406,7 +415,8 @@
 		if (!userId) {
 			return {
 				messages: [],
-				loadedFromMemory: false
+				loadedFromMemory: false,
+				failed: false
 			};
 		}
 
@@ -428,19 +438,22 @@
 			if (nextMessages.length > 0) {
 				return {
 					messages: nextMessages,
-					loadedFromMemory: true
+					loadedFromMemory: true,
+					failed: false
 				};
 			}
 
 			return {
 				messages: localMessages,
-				loadedFromMemory: localMessages.length > 0
+				loadedFromMemory: localMessages.length > 0,
+				failed: false
 			};
 		} catch (error) {
 			console.error('Could not load Supabase chat history, using local fallback:', error);
 			return {
 				messages: localMessages,
-				loadedFromMemory: localMessages.length > 0
+				loadedFromMemory: localMessages.length > 0,
+				failed: true
 			};
 		}
 	}
@@ -457,6 +470,10 @@
 		const normalized = sanitizeChatMessages(nextMessages);
 
 		writeLocalHistory(normalized, userId);
+
+		// Den sparade historiken gick inte att läsa. Servern lämnas orörd, så att
+		// ett läsfel aldrig leder till att kontots historik raderas eller skrivs över.
+		if (serverHistoryUnknown) return;
 
 		try {
 			if (normalized.length === 0) {
@@ -495,7 +512,12 @@
 		writeLocalHistory([], null);
 		if (persistenceUserId) {
 			writeLocalHistory([], persistenceUserId);
-			await deletePersistedChatHistory(persistenceUserId, 'clear-history');
+			const clearedUserId = persistenceUserId;
+			const cleared = await deletePersistedChatHistory(persistenceUserId, 'clear-history');
+			// Användaren tömde själv historiken och raderingen bekräftades. Då finns
+			// ingen oläst sparad historik kvar att skydda, och autosparningen får
+			// skriva till servern igen.
+			if (cleared && persistenceUserId === clearedUserId) serverHistoryUnknown = false;
 		}
 
 		await goto(page.url.pathname, {
@@ -543,6 +565,9 @@
 			if (seedBelongsToSession && (seededMessages.length > 0 || seededConversationId)) {
 				messages = seededMessages;
 				messagesOwnerUserId = sessionUserId;
+				// Samtalet lästes från servern. Kontots ämneshistorik lästes inte, men
+				// samtalet ersätter den medvetet, som tidigare.
+				serverHistoryUnknown = false;
 				conversationId = seededConversationId;
 				historyNoticeVisible = seededMessages.length > 0;
 			} else {
@@ -556,6 +581,7 @@
 
 				messages = persisted.messages;
 				messagesOwnerUserId = sessionUserId;
+				serverHistoryUnknown = persisted.failed;
 				conversationId = null;
 				historyNoticeVisible = persisted.loadedFromMemory;
 
@@ -873,6 +899,7 @@
 		if (epoch !== privacyEpoch || persistenceUserId !== nextUserId) return;
 		messages = persisted.messages;
 		messagesOwnerUserId = nextUserId;
+		serverHistoryUnknown = persisted.failed;
 		historyNoticeVisible = persisted.loadedFromMemory;
 		persistenceReady = true;
 	}
