@@ -513,7 +513,7 @@
 		if (persistenceUserId) {
 			writeLocalHistory([], persistenceUserId);
 			const clearedUserId = persistenceUserId;
-			const cleared = await deletePersistedChatHistory(clearedUserId, 'clear-history');
+			const cleared = await deletePersistedChatHistory(persistenceUserId, 'clear-history');
 			// Användaren tömde själv historiken och raderingen bekräftades. Då finns
 			// ingen oläst sparad historik kvar att skydda, och autosparningen får
 			// skriva till servern igen.
