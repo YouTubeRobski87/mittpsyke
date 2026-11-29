@@ -21,7 +21,7 @@ const HERE = join(ROOT, 'tests/integration/export');
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
 
-type ExportTable = { key: string; table: string; columns: string; orderBy: string; userColumn?: string };
+type ExportTable = { key: string; table: string; columns: string; orderBy: string; tiebreak?: string; userColumn?: string };
 
 function psql(sql: string): string {
 	return execFileSync('psql', [DATABASE_URL, '-X', '-q', '-tA', '-v', 'ON_ERROR_STOP=1', '-c', sql], {
@@ -167,5 +167,49 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 	it('exporten utelämnar en annan användares id i notiser', () => {
 		const spec = exportTables.find((table) => table.table === 'notifications');
 		expect(spec?.columns).not.toContain('actor_user_id');
+	});
+	// P3B-02: exporten läses sida för sida. Sorteringen måste då vara entydig,
+	// annars kan en rad hamna på två sidor eller ingen. Den sista
+	// sorteringskolumnen ska därför vara unik per användare enligt schemat.
+	it('sidläsningens sorteringsnyckel är unik per användare i schemat', () => {
+		for (const spec of exportTables) {
+			const userColumn = spec.userColumn ?? 'user_id';
+			const key = spec.tiebreak ?? spec.orderBy;
+			// Unika index (inklusive primärnycklar) vars kolumner ryms i {ägarkolumn, nyckel}
+			const unique = psql(
+				`select count(*) from pg_index i join pg_class c on c.oid = i.indrelid ` +
+					`join pg_namespace n on n.oid = c.relnamespace ` +
+					`where n.nspname = 'public' and c.relname = '${spec.table}' and i.indisunique and i.indpred is null ` +
+					`and not exists (select 1 from unnest(i.indkey) k join pg_attribute a on a.attrelid = c.oid and a.attnum = k ` +
+					`where a.attname not in ('${userColumn}', '${key}'))`
+			);
+			expect(Number(unique), `${spec.table}: ${key} är inte unik per ${userColumn}`).toBeGreaterThan(0);
+		}
+	});
+
+	it('stora datamängder: sidvis läsning som användare ger alla egna rader och inga andras', () => {
+		psql(
+			`insert into public.diary (id, user_id, text, created_at) ` +
+				`select gen_random_uuid(), '${USER_A}', 'egen ' || g, '2026-06-01T10:00:00Z' from generate_series(1, 1500) g; ` +
+				`insert into public.diary (id, user_id, text, created_at) ` +
+				`select gen_random_uuid(), '${USER_B}', 'ANVANDARE_B ' || g, '2026-06-01T10:00:00Z' from generate_series(1, 1500) g`
+		);
+		const spec = exportTables.find((table) => table.table === 'diary')!;
+		const total = Number(asUser(USER_A, `select count(*) from public.diary where user_id = '${USER_A}'`));
+		expect(total).toBeGreaterThan(1500);
+
+		const ids = new Set<string>();
+		for (let offset = 0; offset < total; offset += 500) {
+			const raw = asUser(
+				USER_A,
+				`select json_agg(t) from (select ${spec.columns} from public.diary where user_id = '${USER_A}' ` +
+					`order by ${spec.orderBy}, ${spec.tiebreak} limit 500 offset ${offset}) t`
+			);
+			const rows = rowsJson(raw);
+			expect(JSON.stringify(rows)).not.toContain('ANVANDARE_B');
+			for (const row of rows) ids.add(String(row.id));
+		}
+		// Varje rad exakt en gång, trots 1500 rader med samma tidpunkt
+		expect(ids.size).toBe(total);
 	});
 });
