@@ -1,4 +1,5 @@
 import { createServiceClient, isUuid } from '$lib/server/supabase-admin';
+import { readAllPages } from '$lib/server/export-pagination';
 
 // Tillfällig, strikt avgränsad serverläsning för dataexporten.
 //
@@ -75,11 +76,22 @@ export async function readOwnAiConsents(userId: string): Promise<Row[]> {
 
 export async function readOwnForumReports(userId: string): Promise<Row[]> {
 	assertUserId(userId);
-	const { data, error } = await requireClient()
-		.from('forum_reports')
-		.select('reporter_id, id, reason, details, created_at')
-		.eq('reporter_id', userId)
-		.order('created_at', { ascending: true });
-	if (error) throw new ExportServiceReadError('läsfel', error.code);
-	return ownRowsOnly(data as unknown as Row[] | null, 'reporter_id', userId);
+	const client = requireClient();
+	// Sidvis med kontroll av radantal, som övriga delar av exporten.
+	let rows: Row[];
+	try {
+		rows = await readAllPages<Row>((from, to) =>
+			client
+				.from('forum_reports')
+				.select('reporter_id, id, reason, details, created_at', { count: 'exact' })
+				.eq('reporter_id', userId)
+				.order('created_at', { ascending: true })
+				.order('id', { ascending: true })
+				.range(from, to)
+				.returns<Row[]>()
+		);
+	} catch (error) {
+		throw new ExportServiceReadError('läsfel', (error as { code?: string } | null)?.code);
+	}
+	return ownRowsOnly(rows, 'reporter_id', userId);
 }

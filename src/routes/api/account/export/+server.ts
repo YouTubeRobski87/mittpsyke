@@ -12,6 +12,7 @@ import {
 	readOwnAiConsents,
 	readOwnForumReports
 } from '$lib/server/account-export-service-reads';
+import { chunk, readAllPages } from '$lib/server/export-pagination';
 import type { RequestHandler } from './$types';
 
 // Självbetjänad dataexport.
@@ -43,38 +44,40 @@ export const _EXPORT_VERSION = '4';
 /**
  * Tabeller som exporteras, med de kolumner användaren själv har skapat.
  * userColumn anger vilken kolumn som knyter raden till användaren (standard
- * user_id). Varje tabell här har en RLS-policy för SELECT på egna rader;
+ * user_id). Varje tabell läses sida för sida med kontroll av exakt radantal
+ * ($lib/server/export-pagination), så en avkortad del blir ofullständig.
+ * Varje tabell här har en RLS-policy för SELECT på egna rader;
  * en tabell utan sådan policy ger tomt resultat utan fel och hör inte hemma
  * här (se account-export-service-reads).
  */
 export const _EXPORT_TABLES: readonly ExportTable[] = [
-	{ key: 'dagboksinlagg', table: 'diary', columns: 'id, created_at, text, mood, tags, prompt_question, image_url, video_path', orderBy: 'created_at' },
-	{ key: 'kvallsincheckningar', table: 'evening_checkins', columns: 'id, created_at, checkin_date, theme_id, thought, parking_bucket', orderBy: 'created_at' },
-	{ key: 'kreativa_stunder', table: 'creative_moments', columns: 'id, activity_type, occurred_at', orderBy: 'occurred_at' },
-	{ key: 'foljeslagarsvar', table: 'companion_daily_answers', columns: 'answer_date, question_id, answer_id, created_at', orderBy: 'answer_date' },
-	{ key: 'foljeslagarveckor', table: 'companion_presence_weeks', columns: 'week_start', orderBy: 'week_start' },
-	{ key: 'rorelse', table: 'daily_movement', columns: 'id, entry_date, step_count, cycled_today, cycled_km, created_at, updated_at', orderBy: 'entry_date' },
-	{ key: 'veckoreflektioner', table: 'weekly_reflections', columns: 'id, week_start, words, quoted_sentence, movement, open_question, status, created_at', orderBy: 'week_start' },
-	{ key: 'dagens_fragor', table: 'daily_questions', columns: 'id, date, question_text, regenerations, created_at', orderBy: 'date' },
-	{ key: 'sparade_teman', table: 'user_memories', columns: 'id, content, created_at', orderBy: 'created_at' },
-	{ key: 'berattelser', table: 'storify_entries', columns: 'id, content, tone, mood_emojis, energy_score, created_at', orderBy: 'created_at' },
+	{ key: 'dagboksinlagg', table: 'diary', columns: 'id, created_at, text, mood, tags, prompt_question, image_url, video_path', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'kvallsincheckningar', table: 'evening_checkins', columns: 'id, created_at, checkin_date, theme_id, thought, parking_bucket', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'kreativa_stunder', table: 'creative_moments', columns: 'id, activity_type, occurred_at', orderBy: 'occurred_at', tiebreak: 'id' },
+	{ key: 'foljeslagarsvar', table: 'companion_daily_answers', columns: 'answer_date, question_id, answer_id, created_at', orderBy: 'answer_date', tiebreak: 'answer_date' },
+	{ key: 'foljeslagarveckor', table: 'companion_presence_weeks', columns: 'week_start', orderBy: 'week_start', tiebreak: 'week_start' },
+	{ key: 'rorelse', table: 'daily_movement', columns: 'id, entry_date, step_count, cycled_today, cycled_km, created_at, updated_at', orderBy: 'entry_date', tiebreak: 'id' },
+	{ key: 'veckoreflektioner', table: 'weekly_reflections', columns: 'id, week_start, words, quoted_sentence, movement, open_question, status, created_at', orderBy: 'week_start', tiebreak: 'id' },
+	{ key: 'dagens_fragor', table: 'daily_questions', columns: 'id, date, question_text, regenerations, created_at', orderBy: 'date', tiebreak: 'id' },
+	{ key: 'sparade_teman', table: 'user_memories', columns: 'id, content, created_at', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'berattelser', table: 'storify_entries', columns: 'id, content, tone, mood_emojis, energy_score, created_at', orderBy: 'created_at', tiebreak: 'id' },
 	// Chatthistoriken som synkas mellan enheter (per ämne), utöver chattar nedan.
-	{ key: 'chatthistorik', table: 'chat_history', columns: 'topic, messages, updated_at', orderBy: 'updated_at' },
+	{ key: 'chatthistorik', table: 'chat_history', columns: 'topic, messages, updated_at', orderBy: 'updated_at', tiebreak: 'topic' },
 	// Gemenskapen: inlägg du delat och kommentarer du skrivit. RLS släpper bara
 	// igenom rader som inte är borttagna (deleted_at är null).
-	{ key: 'gemenskapsinlagg', table: 'community_posts', columns: 'id, diary_entry_id, content, mood, created_at', orderBy: 'created_at' },
-	{ key: 'gemenskapskommentarer', table: 'community_comments', columns: 'id, post_id, body, created_at, updated_at', orderBy: 'created_at' },
+	{ key: 'gemenskapsinlagg', table: 'community_posts', columns: 'id, diary_entry_id, content, mood, created_at', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'gemenskapskommentarer', table: 'community_comments', columns: 'id, post_id, body, created_at, updated_at', orderBy: 'created_at', tiebreak: 'id' },
 	// Det tidigare forumet. Egna trådar och svar, även de du tagit bort.
-	{ key: 'forumtradar', table: 'forum_threads', columns: 'id, category_id, title, body, is_anonymous, display_name, created_at, updated_at, deleted_at', orderBy: 'created_at' },
-	{ key: 'forumsvar', table: 'forum_replies', columns: 'id, thread_id, body, is_anonymous, display_name, created_at, updated_at, deleted_at', orderBy: 'created_at' },
-	{ key: 'foljda_kategorier', table: 'user_category_follows', columns: 'category_id, created_at', orderBy: 'created_at' },
-	{ key: 'foljda_tradar', table: 'user_thread_follows', columns: 'thread_id, created_at', orderBy: 'created_at' },
+	{ key: 'forumtradar', table: 'forum_threads', columns: 'id, category_id, title, body, is_anonymous, display_name, created_at, updated_at, deleted_at', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'forumsvar', table: 'forum_replies', columns: 'id, thread_id, body, is_anonymous, display_name, created_at, updated_at, deleted_at', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'foljda_kategorier', table: 'user_category_follows', columns: 'category_id, created_at', orderBy: 'created_at', tiebreak: 'category_id' },
+	{ key: 'foljda_tradar', table: 'user_thread_follows', columns: 'thread_id, created_at', orderBy: 'created_at', tiebreak: 'thread_id' },
 	// actor_user_id utelämnas: det är en annan användares id.
-	{ key: 'notiser', table: 'notifications', columns: 'id, type, title, body, link, is_read, thread_id, reply_id, created_at', orderBy: 'created_at' },
-	{ key: 'feedback', table: 'feedback_submissions', columns: 'id, experience, what_worked, unclear, missing, use_again, other, created_at', orderBy: 'created_at' },
+	{ key: 'notiser', table: 'notifications', columns: 'id, type, title, body, link, is_read, thread_id, reply_id, created_at', orderBy: 'created_at', tiebreak: 'id' },
+	{ key: 'feedback', table: 'feedback_submissions', columns: 'id, experience, what_worked, unclear, missing, use_again, other, created_at', orderBy: 'created_at', tiebreak: 'id' },
 	{ key: 'profil', table: 'profiles', columns: 'display_name, created_at', orderBy: 'created_at', userColumn: 'id' },
 	// Äldre dagbokstabell från innan diary fanns.
-	{ key: 'aldre_anteckningar', table: 'journal_entries', columns: 'id, content, created_at', orderBy: 'created_at' }
+	{ key: 'aldre_anteckningar', table: 'journal_entries', columns: 'id, content, created_at', orderBy: 'created_at', tiebreak: 'id' }
 ];
 
 /**
@@ -102,6 +105,12 @@ type ExportTable = {
 	table: string;
 	columns: string;
 	orderBy: string;
+	/**
+	 * Unik kolumn (per användare) som sorteras sist, så att sidvis läsning
+	 * blir stabil när orderBy har dubbletter. Utelämnas bara för tabeller med
+	 * högst en rad per användare.
+	 */
+	tiebreak?: string;
 	userColumn?: string;
 };
 
@@ -155,33 +164,52 @@ function pickMetadata(metadata: unknown): Record<string, unknown> {
 	return picked;
 }
 
-/** Chatten hämtas i två steg eftersom messages saknar eget user_id. */
+/**
+ * Chatten hämtas i två steg eftersom messages saknar eget user_id. Samtalen
+ * läses sida för sida. Meddelandena läses för högst EXPORT_ID_CHUNK_SIZE
+ * samtal per fråga, så att adressen inte blir för lång, och varje omgång läses
+ * också sida för sida med kontroll av radantalet.
+ */
 async function readConversations(supabase: SupabaseClient, userId: string) {
-	const { data: conversations, error } = await supabase
-		.from('conversations')
-		.select('id, category, title, created_at')
-		.eq('user_id', userId)
-		.order('created_at', { ascending: true });
-	if (error) throw error;
-	if (!conversations?.length) return [];
+	const conversations = await readAllPages<ConversationRow>((from, to) =>
+		supabase
+			.from('conversations')
+			.select('id, category, title, created_at', { count: 'exact' })
+			.eq('user_id', userId)
+			.order('created_at', { ascending: true })
+			.order('id', { ascending: true })
+			.range(from, to)
+			.returns<ConversationRow[]>()
+	);
+	if (!conversations.length) return [];
 
-	const { data: messages, error: messageError } = await supabase
-		.from('messages')
-		.select('id, conversation_id, role, content, created_at')
-		.in(
-			'conversation_id',
-			conversations.map((conversation) => conversation.id)
-		)
-		.order('created_at', { ascending: true });
-	if (messageError) throw messageError;
+	const byConversation = new Map<string, Omit<MessageRow, 'conversation_id'>[]>();
+	for (const ids of chunk(conversations.map((conversation) => conversation.id))) {
+		const messages = await readAllPages<MessageRow>((from, to) =>
+			supabase
+				.from('messages')
+				.select('id, conversation_id, role, content, created_at', { count: 'exact' })
+				.in('conversation_id', ids)
+				.order('created_at', { ascending: true })
+				.order('id', { ascending: true })
+				.range(from, to)
+				.returns<MessageRow[]>()
+		);
+		for (const { conversation_id: conversationId, ...message } of messages) {
+			const list = byConversation.get(conversationId) ?? [];
+			list.push(message);
+			byConversation.set(conversationId, list);
+		}
+	}
 
 	return conversations.map((conversation) => ({
 		...conversation,
-		meddelanden: (messages ?? [])
-			.filter((message) => message.conversation_id === conversation.id)
-			.map(({ conversation_id: _conversationId, ...message }) => message)
+		meddelanden: byConversation.get(conversation.id) ?? []
 	}));
 }
+
+type ConversationRow = { id: string; category: string | null; title: string | null; created_at: string | null };
+type MessageRow = { id: string; conversation_id: string; role: string; content: string; created_at: string | null };
 
 export const GET: RequestHandler = async ({ request }) => {
 	const token = getAccessToken(request.headers.get('authorization'));
@@ -248,13 +276,15 @@ export const GET: RequestHandler = async ({ request }) => {
 	}
 
 	async function readTable(client: SupabaseClient, spec: ExportTable) {
-		const { data: rows, error } = await client
-			.from(spec.table)
-			.select(spec.columns)
-			.eq(spec.userColumn ?? 'user_id', user!.id)
-			.order(spec.orderBy, { ascending: true });
-		if (error) throw error;
-		return rows ?? [];
+		return readAllPages<Record<string, unknown>>((from, to) => {
+			let query = client
+				.from(spec.table)
+				.select(spec.columns, { count: 'exact' })
+				.eq(spec.userColumn ?? 'user_id', user!.id)
+				.order(spec.orderBy, { ascending: true });
+			if (spec.tiebreak && spec.tiebreak !== spec.orderBy) query = query.order(spec.tiebreak, { ascending: true });
+			return query.range(from, to).returns<Record<string, unknown>[]>();
+		});
 	}
 
 	const reminders = await section(HELPFUL_REMINDERS_KEY, 'user_helpful_reminders', () =>

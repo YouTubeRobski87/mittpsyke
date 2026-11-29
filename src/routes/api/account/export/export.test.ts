@@ -93,25 +93,57 @@ type BuilderOptions = {
 	emptyAll?: boolean;
 	/** Låt createServiceClient sakna nyckel. */
 	noServiceKey?: boolean;
+	/**
+	 * Serverns radgräns (PostgREST max rows). Som i Supabase lämnas högst så
+	 * många rader per fråga, utan fel. Standard 1000, som Supabase.
+	 */
+	maxRows?: number;
+	/** Extra rader per tabell, utöver fixturen. */
+	extraRows?: Record<string, Record<string, unknown>[]>;
+	/** Låt servern utelämna radantalet (count). */
+	omitCount?: boolean;
+	/** Anropas före varje sidläsning; kan ändra raderna (samtidig skrivning). */
+	beforePage?: (table: string, rows: Record<string, unknown>[]) => void;
 };
 
 /** Frågor per klient, så att testerna kan se vilken nyckel som läste vad. */
-let queries: { key: string; table: string; filters: [string, unknown][] }[] = [];
+let queries: { key: string; table: string; filters: [string, unknown][]; inSize?: number; range?: [number, number] }[] = [];
 
-/** Minimal query-builder som speglar .eq/.in/.order/.maybeSingle. */
+/** Minimal query-builder som speglar .eq/.in/.order/.range/.maybeSingle och PostgREST:s radgräns. */
 function createBuilder(table: string, options: BuilderOptions, key: string) {
 	const failing = ([] as string[]).concat(options.failOn ?? []).includes(table);
-	const failure = { data: null, error: options.failError ?? { message: 'boom' } };
-	const query = { key, table, filters: [] as [string, unknown][] };
+	const failure = { data: null, error: options.failError ?? { message: 'boom' }, count: null };
+	const query: (typeof queries)[number] = { key, table, filters: [] };
 	queries.push(query);
-	let rows = options.emptyAll ? [] : [...(TABLE_ROWS[table] ?? [])];
+	const source = options.emptyAll ? [] : [...(TABLE_ROWS[table] ?? []), ...(options.extraRows?.[table] ?? [])];
+	options.beforePage?.(table, source);
+	let rows = source;
 	let columns: string[] | null = null;
+	let wantsCount = false;
+	const orders: string[] = [];
+	let range: [number, number] | null = null;
 	// Projektion som i PostgREST: bara valda kolumner, men filtrering sker på hela raden
-	const project = () =>
-		columns ? rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => columns!.includes(k)))) : rows;
+	const project = (list: Record<string, unknown>[]) =>
+		columns ? list.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => columns!.includes(k)))) : list;
+	const resolveRows = () => {
+		if (failing) return failure;
+		const sorted = [...rows].sort((a, b) => {
+			for (const column of orders) {
+				const left = String(a[column] ?? '');
+				const right = String(b[column] ?? '');
+				if (left !== right) return left < right ? -1 : 1;
+			}
+			return 0;
+		});
+		const limit = options.maxRows ?? 1000;
+		const [from, to] = range ?? [0, sorted.length - 1];
+		const window = sorted.slice(from, Math.min(to + 1, from + limit));
+		return { data: project(window), error: null, count: wantsCount && !options.omitCount ? sorted.length : null };
+	};
 	const builder: Record<string, unknown> = {
-		select: (list?: string) => {
+		select: (list?: string, opts?: { count?: string }) => {
 			columns = list && list !== '*' ? list.split(',').map((c) => c.trim()) : null;
+			wantsCount = opts?.count === 'exact';
 			return builder;
 		},
 		eq: (column: string, value: unknown) => {
@@ -119,13 +151,23 @@ function createBuilder(table: string, options: BuilderOptions, key: string) {
 			rows = rows.filter((row) => row[column] === value);
 			return builder;
 		},
-		then: (resolve: (result: unknown) => void) => resolve(failing ? failure : { data: project(), error: null }),
 		in: (column: string, values: unknown[]) => {
+			query.inSize = values.length;
 			rows = rows.filter((row) => values.includes(row[column]));
 			return builder;
 		},
-		order: () => Promise.resolve(failing ? failure : { data: project(), error: null }),
-		maybeSingle: () => Promise.resolve(failing ? failure : { data: project()[0] ?? null, error: null })
+		order: (column: string) => {
+			orders.push(column);
+			return builder;
+		},
+		range: (from: number, to: number) => {
+			range = [from, to];
+			query.range = [from, to];
+			return builder;
+		},
+		returns: () => builder,
+		then: (resolve: (result: unknown) => void) => resolve(resolveRows()),
+		maybeSingle: () => Promise.resolve(failing ? failure : { data: project(rows)[0] ?? null, error: null })
 	};
 	return builder;
 }
@@ -572,5 +614,123 @@ describe('den administrativa kodvägen (AI-samtycken och forumrapporter)', () =>
 		};
 		walk(join(process.cwd(), 'src'));
 		expect(offenders).toEqual([]);
+	});
+});
+
+// P3B-02: exporten läste varje del i en enda fråga. PostgREST lämnar högst
+// max rows (standard 1000) utan fel, så stora delar avkortades tyst och filen
+// märktes ändå fullständig. Testerna nedan fäller den gamla implementationen.
+describe('stora datamängder (P3B-02)', () => {
+	const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+	const pad = (n: number) => String(n).padStart(5, '0');
+	const diaryRows = (userId: string, count: number, prefix: string) =>
+		Array.from({ length: count }, (_, i) => ({
+			id: `${prefix}-${pad(i)}`,
+			user_id: userId,
+			// Samma tidpunkt för många rader: sorteringen måste vara stabil på id
+			created_at: `2026-03-${String((i % 28) + 1).padStart(2, '0')}T10:00:00.000Z`,
+			text: userId === USER.id ? `Egen text ${i}` : 'ANNAN ANVÄNDARE',
+			mood: '5',
+			tags: null
+		}));
+
+	it('levererar alla rader när en del överskrider serverns radgräns, utan andras rader', async () => {
+		mockSupabase({ extraRows: { diary: [...diaryRows(USER.id, 2400, 'egen'), ...diaryRows(OTHER, 2000, 'annan')] } });
+		const response = await call(request());
+		const body = await response.json();
+
+		// 2400 nya plus fixturens egna rad
+		expect(body.data.dagboksinlagg).toHaveLength(2401);
+		expect(new Set(body.data.dagboksinlagg.map((row: { id: string }) => row.id)).size).toBe(2401);
+		expect(JSON.stringify(body)).not.toContain('ANNAN ANVÄNDARE');
+		expect(body.fullstandig).toBe(true);
+		expect(response.headers.get('x-export-complete')).toBe('true');
+		// Varje fråga mot dagboken var en avgränsad sida
+		const diaryQueries = queries.filter((q) => q.table === 'diary');
+		expect(diaryQueries.length).toBeGreaterThan(1);
+		for (const q of diaryQueries) expect(q.range).toBeDefined();
+	});
+
+	it('fungerar även när servern har en lägre radgräns än sidstorleken', async () => {
+		mockSupabase({ maxRows: 7, extraRows: { diary: diaryRows(USER.id, 40, 'egen') } });
+		const body = await (await call(request())).json();
+
+		expect(body.data.dagboksinlagg).toHaveLength(41);
+		expect(body.fullstandig).toBe(true);
+	});
+
+	it('levererar alla chattmeddelanden över många samtal, med korta id-listor', async () => {
+		const conversations = Array.from({ length: 250 }, (_, i) => ({
+			id: `conv-${pad(i)}`,
+			user_id: USER.id,
+			category: 'A',
+			title: `Samtal ${i}`,
+			created_at: '2026-04-01T00:00:00.000Z'
+		}));
+		const messages = conversations.flatMap((conversation, c) =>
+			Array.from({ length: 6 }, (_, m) => ({
+				id: `msg-${pad(c)}-${m}`,
+				conversation_id: conversation.id,
+				role: m % 2 ? 'assistant' : 'user',
+				content: `Meddelande ${c}-${m}`,
+				created_at: `2026-04-01T00:0${m}:00.000Z`
+			}))
+		);
+		mockSupabase({ extraRows: { conversations, messages } });
+		const body = await (await call(request())).json();
+
+		// 250 nya samtal plus fixturens egna
+		expect(body.data.chattar).toHaveLength(251);
+		const total = body.data.chattar.reduce((sum: number, c: { meddelanden: unknown[] }) => sum + c.meddelanden.length, 0);
+		expect(total).toBe(1500 + 1);
+		const sample = body.data.chattar.find((c: { id: string }) => c.id === 'conv-00123');
+		expect(sample.meddelanden.map((m: { content: string }) => m.content)).toEqual(
+			Array.from({ length: 6 }, (_, m) => `Meddelande 123-${m}`)
+		);
+		expect(JSON.stringify(body.data.chattar)).not.toContain('ANNAN');
+		for (const q of queries.filter((q) => q.table === 'messages')) expect(q.inSize).toBeLessThanOrEqual(100);
+		expect(body.fullstandig).toBe(true);
+	});
+
+	it('en del utan verifierbart radantal blir ofullständig, aldrig fullständig', async () => {
+		mockSupabase({ omitCount: true });
+		const response = await call(request());
+		const body = await response.json();
+
+		expect(body.fullstandig).toBe(false);
+		expect(response.headers.get('x-export-complete')).toBe('false');
+		expect(body.saknade_delar).toContainEqual({ del: 'dagboksinlagg', orsak: 'kunde_inte_hamtas' });
+	});
+
+	it('en del som ändras under läsningen blir ofullständig', async () => {
+		let reads = 0;
+		mockSupabase({
+			extraRows: { diary: diaryRows(USER.id, 1200, 'egen') },
+			beforePage: (table, rows) => {
+				if (table !== 'diary') return;
+				reads += 1;
+				// Ett nytt inlägg sparas mellan första och andra sidan
+				if (reads >= 2) rows.push({ id: 'ny-rad', user_id: USER.id, created_at: '2026-01-01T00:00:00.000Z', text: 'Ny', mood: '5', tags: null });
+			}
+		});
+		const body = await (await call(request())).json();
+
+		expect(body.fullstandig).toBe(false);
+		expect(body.saknade_delar).toContainEqual({ del: 'dagboksinlagg', orsak: 'kunde_inte_hamtas' });
+	});
+
+	it('forumrapporter via serverläsningen läses också sida för sida', async () => {
+		const reports = Array.from({ length: 1300 }, (_, i) => ({
+			id: `rep-${pad(i)}`,
+			reporter_id: USER.id,
+			reason: 'spam',
+			details: null,
+			created_at: '2026-05-01T00:00:00.000Z'
+		}));
+		mockSupabase({ extraRows: { forum_reports: reports } });
+		const body = await (await call(request())).json();
+
+		expect(body.data.forumrapporter).toHaveLength(1301);
+		expect(body.fullstandig).toBe(true);
 	});
 });
