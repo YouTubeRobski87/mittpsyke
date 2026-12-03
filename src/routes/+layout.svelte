@@ -29,7 +29,7 @@
 		hasAnalyticsConsent,
 		cookieBannerOpen
 	} from '$lib/consent';
-	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
+	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_CONTACT_PATH } from '$lib/contact';
 	import { GENERAL_SAFETY_COPY } from '$lib/safety-copy';
 	import { canonicalUrl, PUBLIC_SITE_ORIGIN } from '$lib/seo';
 	import { positioningCopy } from '$lib/positioning-copy';
@@ -877,7 +877,7 @@
 				</a>
 				{#if !currentUser}
 					<div class="hidden lg:flex items-center gap-3">
-						<a href={PUBLIC_CONTACT_MAILTO} class="text-sm opacity-80 hover:opacity-100 hover:underline transition-opacity">Kontakt</a>
+						<a href={PUBLIC_CONTACT_PATH} class="text-sm opacity-80 hover:opacity-100 hover:underline transition-opacity" aria-current={isActive(PUBLIC_CONTACT_PATH) ? 'page' : undefined}>Kontakt</a>
 						<a href="/login" class="text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity">Logga in</a>
 						<a href="/register" class="text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity">Registrera</a>
 					</div>
@@ -1057,6 +1057,7 @@
 					<a href="/login" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Logga in</a>
 					<a href="/register" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Registrera</a>
 				{/if}
+				{@render mobileMenuLink({ href: PUBLIC_CONTACT_PATH, label: 'Kontakt' }, '')}
 				<p class="mobile-menu-help pt-1 text-xs opacity-60">Vid akut fara: ring 112</p>
 			</div>
 		{/if}

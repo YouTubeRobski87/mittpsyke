@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
-	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_POSTAL_ADDRESS } from '$lib/contact';
+	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_CONTACT_PATH, PUBLIC_POSTAL_ADDRESS } from '$lib/contact';
 
 	const organizationNumber = '198712284895';
 </script>
@@ -46,8 +46,9 @@
 		</li>
 	</ul>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Du kan kontakta MittPsyke via e-post om du har frågor om konto, data, export,
-		radering, tekniska problem eller hur tjänsten fungerar.
+		Använd <a href={PUBLIC_CONTACT_PATH} class="underline hover:no-underline">kontaktformuläret</a>
+		eller e-post om du har frågor om konto, data, export, radering, tekniska problem eller hur
+		tjänsten fungerar.
 	</p>
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Vad MittPsyke är</h2>
