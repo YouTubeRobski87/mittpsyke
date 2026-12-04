@@ -112,6 +112,7 @@ const articleSchema = z.object({
 			})
 		),
 	type: z.enum(['article', 'guide']).default('article'),
+	preserveBlogUrl: z.boolean().optional(),
 	draft: z.preprocess(getBoolean, z.boolean())
 });
 
@@ -156,11 +157,12 @@ function getArticlePathParts(path: string) {
 	return { collection, slug: filename.slice(0, -'.md'.length) };
 }
 
-function formatDate(date: Date) {
+function formatDate(date: Date, timeZone?: string) {
 	return new Intl.DateTimeFormat('sv-SE', {
 		year: 'numeric',
 		month: 'long',
-		day: 'numeric'
+		day: 'numeric',
+		timeZone
 	}).format(date);
 }
 
@@ -216,7 +218,7 @@ export function validateArticleFiles(): ArticleFileValidation[] {
 				article: {
 					...parsed,
 					slug,
-					url: `/blogg/amne/${collection}/${slug}`,
+					url: parsed.preserveBlogUrl ? `/blogg/${slug}` : `/blogg/amne/${collection}/${slug}`,
 					body: matter(raw).content.trim()
 				}
 			};
@@ -337,8 +339,8 @@ export function classifyInternalLink(url: string): InternalLinkCheck {
 		};
 	}
 
-	// Övriga /blogg/*-länkar pekar på det externa Soro-drivna blogginnehållet,
-	// som inte finns i det här repot och därför inte kan verifieras vid build.
+	// Historiska bloggadresser och deras omdirigeringar verifieras mot
+	// migreringsmanifestet i artikelruttens tester.
 	if (pathname.startsWith('/blogg/')) {
 		return { kind: 'unverifiable' };
 	}
@@ -571,8 +573,9 @@ export function renderArticleMarkdown(markdown: string, title?: string) {
 	return typeof html === 'string' ? html : '';
 }
 
-export function getArticleDateLabel(article: Pick<Article, 'date'>) {
-	return article.date ? formatDate(article.date) : MISSING_DATE_LABEL;
+export function getArticleDateLabel(article: Pick<Article, 'date' | 'preserveBlogUrl'>) {
+	// De äldre bloggartiklarnas datumetiketter beräknades i UTC.
+	return article.date ? formatDate(article.date, article.preserveBlogUrl ? 'UTC' : undefined) : MISSING_DATE_LABEL;
 }
 
 const SITE_URL = PUBLIC_SITE_ORIGIN;

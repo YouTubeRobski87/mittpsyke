@@ -1,7 +1,6 @@
 <script lang="ts">
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
-	import SoroBlogEmbed from '$lib/components/SoroBlogEmbed.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -99,9 +98,7 @@
 				</nav>
 			{/if}
 		{:else}
-			<div class="blog-widget-card">
-				<SoroBlogEmbed />
-			</div>
+			<p>Det finns inga publicerade artiklar att visa.</p>
 		{/if}
 	</section>
 </div>
@@ -370,15 +367,6 @@
 		opacity: 0.75;
 	}
 
-	.blog-widget-card {
-		border: 1px solid hsl(var(--border));
-		border-radius: var(--radius-card);
-		background: hsl(var(--surface));
-		padding: clamp(0.75rem, 2vw, 1rem);
-		min-height: 280px;
-		color: hsl(var(--foreground));
-		box-shadow: 0 18px 42px var(--shadow-color);
-	}
 
 	:global(.dark) .article-card {
 		background:
@@ -407,13 +395,6 @@
 		border-color: rgba(96, 165, 250, 0.62);
 	}
 
-	:global(.dark) .blog-widget-card {
-		background:
-			radial-gradient(circle at 88% 8%, rgba(129, 140, 248, 0.16), transparent 32%),
-			linear-gradient(135deg, #0f172a, #111827 58%, #17182f);
-		border-color: rgba(96, 165, 250, 0.22);
-		color: #f8fafc;
-	}
 
 	@media (max-width: 640px) {
 		.blog-hero p {

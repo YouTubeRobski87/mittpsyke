@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { normalizeSoroArticleSlug } from '$lib/server/soro-articles';
+import { normalizeBlogArticleSlug } from '$lib/blog-article-slug';
 import { loadDiaryEntryCount } from '$lib/server/diary-entry-count';
 import { getCurrentMonthlyWord } from '$lib/data/manadens-ord';
 import type { PageServerLoad } from './$types';
@@ -13,7 +13,7 @@ function cleanName(value: unknown): string | null {
 export const load: PageServerLoad = async ({ url, locals }) => {
 	const legacyPost = url.searchParams.get('post');
 	if (legacyPost) {
-		const slug = normalizeSoroArticleSlug(legacyPost);
+		const slug = normalizeBlogArticleSlug(legacyPost);
 		if (slug) {
 			throw redirect(308, `/blogg/${encodeURIComponent(slug)}`);
 		}

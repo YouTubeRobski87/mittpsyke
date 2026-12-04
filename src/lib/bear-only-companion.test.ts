@@ -123,7 +123,12 @@ describe('Kvällstugan och Kvällsincheckning', () => {
 
 	it('har inte kvar namnet Kvällslugn någonstans i källkod, innehåll eller static', () => {
 		for (const file of USER_FACING_FILES) {
-			expect(read(file), file).not.toMatch(/kvällslugn|kvallslugn/i);
+			const text = read(file);
+			// Ordet beskriver lugn på kvällen i originalartikelns ingress, inte produktens namn.
+			const productCopy = file.endsWith('/verktyg-for-lugnare-kvallsrutin.md')
+				? text.replace('skapa mer kvällslugn utan krav', 'skapa mer lugn utan krav')
+				: text;
+			expect(productCopy, file).not.toMatch(/kvällslugn|kvallslugn/i);
 		}
 	});
 

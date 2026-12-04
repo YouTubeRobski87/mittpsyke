@@ -1,105 +1,45 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { legacyBlogRedirects } from '$lib/server/legacy-redirects';
+import { JSDOM } from 'jsdom';
+import { describe, expect, it, vi } from 'vitest';
+import { getPublishedArticles, validateArticleFiles } from '$lib/server/article-content';
 import { replaceRedirectedSitemapPath } from '$lib/server/sitemap-redirects';
+import { legacyBlogRedirects } from '$lib/server/legacy-redirects';
+import manifest from '../../../docs/audits/soro-migration-manifest-2026-12-04.json';
 import { GET } from './+server';
 
+const catalog = vi.hoisted(() => ({ validate: vi.fn() }));
+vi.mock('$lib/server/article-content', async (original) => {
+	const actual = await original<typeof import('$lib/server/article-content')>();
+	return { ...actual, validateArticleFiles: () => catalog.validate() ?? actual.validateArticleFiles() };
+});
+
 describe('sitemap.xml', () => {
-	const soroScript = (articles: unknown[]) =>
-		`var SORO_ARTICLES = ${JSON.stringify(articles)};`;
-	const soroArticle = (slug: string, isoDate = '2026-08-01') => ({
-		id: `id-${slug}`,
-		title: 'Testartikel',
-		slug,
-		excerpt: 'Testingress',
-		date: isoDate,
-		isoDate
-	});
-
-	const getSitemap = (body: string, status = 200) =>
-		GET({
-			fetch: vi.fn().mockResolvedValue(new Response(body, { status }))
-		} as never);
-
-	let normalXml = '';
-
-	beforeAll(async () => {
-		const response = await getSitemap(
-			soroScript([
-				soroArticle('soro-artikel', '2026-08-02'),
-				soroArticle('https://www.mittpsyke.se/blogg/soro-artikel'),
-				soroArticle('blogg/amne/ai-och-mental-halsa/ai-inom-psykisk-halsa-mojligheter-och-granser')
-			])
-		);
+	it('bygger giltig XML med samtliga publika artiklar och utan legacy, privata sidor eller utkast', async () => {
+		const remote = vi.fn();
+		const response = await GET({ fetch: remote } as never);
 		expect(response.status).toBe(200);
-		normalXml = await response.text();
-	}, 30_000);
-
-	it('emits the final URL for every legacy blog route', () => {
-		for (const [legacyPath, targetPath] of Object.entries(legacyBlogRedirects)) {
-			expect(replaceRedirectedSitemapPath(legacyPath)).toBe(targetPath);
+		expect(response.headers.get('content-type')).toContain('application/xml');
+		const doc = new JSDOM(await response.text(), { contentType: 'application/xml' }).window.document;
+		expect(doc.documentElement.namespaceURI).toBe('http://www.sitemaps.org/schemas/sitemap/0.9');
+		const urls = [...doc.querySelectorAll('url > loc')].map((loc) => new URL(loc.textContent!));
+		const paths = urls.map((url) => url.pathname);
+		expect(remote).not.toHaveBeenCalled();
+		expect(urls.every((url) => url.origin === 'https://mittpsyke.se')).toBe(true);
+		expect(new Set(paths).size).toBe(paths.length);
+		const locations = new Set(paths);
+		expect(getPublishedArticles().map(({ url }) => new URL(url, urls[0]).pathname).filter((path) => !locations.has(path))).toEqual([]);
+		for (const [source, target] of Object.entries(legacyBlogRedirects)) {
+			expect(replaceRedirectedSitemapPath(source)).toBe(target);
+			expect(paths).not.toContain(new URL(source, urls[0]).pathname);
 		}
+		expect(paths).not.toContain('/blogg/ta-forsta-hjalpsamma-steget-i-lugn-takt');
+		expect(paths.some((path) => /^\/(login|register|dashboard|portal|api|sok)(\/|$)/.test(path))).toBe(false);
 	});
-
-	it('keeps paths without a redirect unchanged', () => {
-		expect(replaceRedirectedSitemapPath('/guider/angest')).toBe('/guider/angest');
-	});
-
-	it('uses the apex domain for every generated URL', () => {
-		const xml = normalXml;
-		const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-
-		expect(locations.length).toBeGreaterThan(0);
-		expect(locations.every((location) => location.startsWith('https://mittpsyke.se/'))).toBe(true);
-		expect(xml).not.toContain('https://www.mittpsyke.se');
-	});
-
-	it('fails closed when Soro returns an HTTP error', async () => {
-		const response = await getSitemap('', 503);
+	it('svarar 503 och no-store när en godkänd artikel saknas i den lokala katalogen', async () => {
+		const expected = manifest.records.find((row) => row.outcome === 'published')!;
+		catalog.validate.mockReturnValueOnce(validateArticleFiles().filter((file) => !file.path.endsWith(expected.file!)));
+		const response = await GET({} as never);
 		expect(response.status).toBe(503);
 		expect(response.headers.get('cache-control')).toBe('no-store');
 		expect(await response.text()).not.toContain('<urlset');
-	});
-
-	it('fails closed when Soro returns an empty article list', async () => {
-		const response = await getSitemap(soroScript([]));
-		expect(response.status).toBe(503);
-	});
-
-	it('removes the known stale article slug from sitemap redirects', () => {
-		expect(replaceRedirectedSitemapPath('/blogg/textstod-eller-terapi-online-vad-passar-dig')).toBe(
-			'/blogg/ar-textstod-lika-hjalpsamt-som-samtal'
-		);
-		expect(normalXml).not.toContain('/blogg/ar-textstod-lika-hjalpsamt-samtal</loc>');
-	});
-
-	it('normalizes www input, deduplicates paths, and preserves lastmod', () => {
-		const locations = [...normalXml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
-		const soroLocations = locations.filter((entry) => entry.includes('/blogg/soro-artikel'));
-
-		expect(soroLocations).toHaveLength(1);
-		expect(soroLocations[0]).toContain('<loc>https://mittpsyke.se/blogg/soro-artikel</loc>');
-		expect(soroLocations[0]).toContain('<lastmod>2026-08-02</lastmod>');
-	});
-
-	it('deduplicates encoded and decoded paths by their final canonical URL', async () => {
-		const response = await getSitemap(
-			soroScript([
-				soroArticle('säkra-maendedata-tjanster', '2026-08-01'),
-				soroArticle('s%C3%A4kra-maendedata-tjanster', '2026-08-03')
-			])
-		);
-		const xml = await response.text();
-		const matches = xml.match(/<loc>https:\/\/mittpsyke\.se\/blogg\/s%C3%A4kra-maendedata-tjanster<\/loc>/g);
-
-		expect(matches).toHaveLength(1);
-		expect(xml).toContain('<lastmod>2026-08-03</lastmod>');
-	});
-
-	it('excludes private and noindex route families and keeps legacy redirects out', () => {
-		expect(normalXml).not.toContain('https://mittpsyke.se/dashboard');
-		expect(normalXml).not.toContain('https://mittpsyke.se/login');
-		expect(normalXml).not.toContain('https://mittpsyke.se/register');
-		expect(normalXml).not.toContain('https://mittpsyke.se/portal/');
-		expect(normalXml).not.toContain('https://mittpsyke.se/blogg/ar-textstod-lika-hjalpsamt-samtal');
 	});
 });
