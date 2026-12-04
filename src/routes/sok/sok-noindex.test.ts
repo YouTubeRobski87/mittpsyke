@@ -1,18 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('$lib/server/soro-articles', () => ({
-	fetchSoroArticles: async () => ({ articles: [], loadError: false })
-}));
-
 import { load } from './+page.server';
 
 describe('/sok', () => {
-	it('ber sökmotorer att inte indexera interna sökresultat', async () => {
-		const result = await load({
-			fetch,
-			setHeaders: () => {}
-		} as unknown as Parameters<typeof load>[0]);
-
-		expect(result).toMatchObject({ noindex: true });
+	it('visar lokala artikeladresser och ber sökmotorer att inte indexera sökresultat', () => {
+		const remote = vi.fn();
+		const result = load({ fetch: remote, setHeaders: vi.fn() } as unknown as Parameters<typeof load>[0]);
+		expect(result).toMatchObject({
+			noindex: true,
+			articles: expect.arrayContaining([expect.objectContaining({ url: '/blogg/anonym-dagbok-online' })])
+		});
+		expect(remote).not.toHaveBeenCalled();
 	});
 });

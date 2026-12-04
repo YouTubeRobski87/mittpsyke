@@ -23,13 +23,12 @@
 		isCrisisPage ? { before: article.content, after: '' } : splitArticleContent(article.content)
 	);
 	const canonical = $derived(data.canonical);
-	const ogImage = $derived(article.image ?? 'https://mittpsyke.se/og-image.png');
 	const schema = $derived({
 		'@context': 'https://schema.org',
 		'@type': 'BlogPosting',
 		headline: article.title,
 		description: article.excerpt,
-		image: ogImage,
+		image: data.ogImage,
 		datePublished: article.isoDate,
 		dateModified: article.isoDate,
 		inLanguage: 'sv-SE',

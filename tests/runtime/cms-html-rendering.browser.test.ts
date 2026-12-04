@@ -19,7 +19,16 @@ import { load as loadAngest } from '../../src/routes/angest/+page.server';
 import BlogPage from '../../src/routes/blogg/[slug]/+page.svelte';
 import AngestPage from '../../src/routes/angest/+page.svelte';
 
-const mocks = vi.hoisted(() => ({ landing: vi.fn() }));
+const mocks = vi.hoisted(() => ({ landing: vi.fn(), articleBody: vi.fn() }));
+vi.mock('$lib/server/article-content', async (original) => {
+	const actual = await original<typeof import('$lib/server/article-content')>();
+	return {
+		...actual,
+		getPublishedArticles: () => actual.getPublishedArticles().map((article) =>
+			article.slug === 'anonym-dagbok-online' ? { ...article, body: mocks.articleBody() } : article
+		)
+	};
+});
 vi.mock('$lib/server/supabase-admin', () => ({ createServiceClient: () => ({}) }));
 vi.mock('$lib/server/admin-system', async (original) => ({
 	...await original<typeof import('../../src/lib/server/admin-system')>(),
@@ -35,13 +44,10 @@ const hostile = [...hostileDiaryMarkdown, attack,
 	'<img src="data:image/svg+xml,<svg onload=alert(1)>"><img src="blob:synthetic"><a href="file:///etc/passwd">fil</a>'
 ];
 
-async function blogData(html: string) {
-	const fetcher = vi.fn().mockResolvedValueOnce(new Response('var SORO_ARTICLES = ' + JSON.stringify([
-		{ id: 'synthetic', title: 'Testartikel', slug: 'cms-test', excerpt: 'Test', date: '2026-10-22', isoDate: '2026-10-22' }
-	]) + ';')).mockResolvedValueOnce(Response.json({ content: html }));
-	const result = await loadBlog({ params: { slug: 'cms-test' }, fetch: fetcher, setHeaders: vi.fn() } as unknown as Parameters<typeof loadBlog>[0]);
-	if (!result) throw new Error('Missing blog data');
-	return result;
+const goodMarkdown = '## Svensk återhämtning äöå 🌿\n\nEn **lugn** stund med *vila*.\n\n- Promenad\n\n[1177](https://www.1177.se/)\n\n';
+async function blogData(content: string) {
+	mocks.articleBody.mockReturnValue(content);
+	return loadBlog({ params: { slug: 'anonym-dagbok-online' } } as Parameters<typeof loadBlog>[0]);
 }
 
 async function angestData(html: string) {
@@ -74,8 +80,8 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('actual CMS server loads and SSR components', () => {
-	it.each(hostile)('Soro sanitizes after normalization: %s', async (html) => {
-		const data = await blogData(good + html);
+	it.each(hostile)('Local blog sanitizes rendered CMS content: %s', async (html) => {
+		const data = await blogData(goodMarkdown + html);
 		expectSafeDom(data.article.content);
 		expectSafeDom(render(BlogPage, { props: { data } as never }).body);
 		expect(data.article.content).toContain('Svensk återhämtning äöå 🌿');
@@ -85,12 +91,13 @@ describe('actual CMS server loads and SSR components', () => {
 		expectSafeDom(data.content.html_content);
 		expectSafeDom(render(AngestPage, { props: { data } as never }).body);
 	});
-	it('keeps article structure, class/id, safe links and existing protocol-less link normalization', async () => {
-		const data = await blogData(good + '<a href="www.1177.se">Vårdråd</a>');
-		for (const fragment of ['id="cms-section"', 'class="section"', '<strong>lugn</strong>', '<em>vila</em>', '<ul><li>Promenad</li></ul>', 'href="https://www.1177.se"']) {
+	it('keeps the headings, emphasis, lists and links from Markdown', async () => {
+		const data = await blogData(goodMarkdown);
+		for (const fragment of ['<h2>', '<strong>lugn</strong>', '<em>vila</em>', '<li>Promenad</li>', 'href="https://www.1177.se/"']) {
 			expect(data.article.content).toContain(fragment);
 		}
 	});
+
 	it('serializes admin metadata as valid script-safe JSON-LD without changing its meaning', async () => {
 		const data = await angestData(good);
 		const { head } = render(AngestPage, { props: { data } as never });
@@ -136,7 +143,7 @@ it('hydrates both actual CMS pages from sanitized SSR with no HTML mismatch in C
 	const cssLinks = styles.map((item) => `<link rel="stylesheet" href="/${item.fileName}">`).join('');
 	const pages = new Map<string, string>();
 	for (const route of ['blog', 'angest']) {
-		const data = route === 'blog' ? await blogData(good + attack) : await angestData(good + attack);
+		const data = route === 'blog' ? await blogData(goodMarkdown + attack) : await angestData(good + attack);
 		const { head, body } = render(route === 'blog' ? BlogPage : AngestPage, { props: { data } as never });
 		const fixture = JSON.stringify({ route, data, expectedName: metadata }).replace(/</g, '\\u003c');
 		pages.set('/' + route, '<!doctype html><meta charset="utf-8"><head>' + head + cssLinks + '</head><body><div id="app">' + body + '</div><output id="result">PENDING</output><script>window.__cmsFixture=' + fixture + '</script><script type="module" src="/cms-test.js"></script>');

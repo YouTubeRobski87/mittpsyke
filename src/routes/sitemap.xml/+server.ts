@@ -2,10 +2,9 @@ import { guides, pillars } from '$lib/seo-kit/content';
 import { canonical } from '$lib/seo-kit/seo';
 import { tools } from '$lib/data/seo-architecture';
 import { seoSupportPagePaths } from '$lib/data/seo-support-pages';
-import { getArticleTopics, getPublishedArticles } from '$lib/server/article-content';
+import { getArticleTopics, validateArticleFiles } from '$lib/server/article-content';
 import { getContentLastmod } from '$lib/server/content-freshness';
-import { replaceRedirectedSitemapPath } from '$lib/server/sitemap-redirects';
-import { fetchSoroArticles, type SoroArticleLoadError } from '$lib/server/soro-articles';
+import migration from '../../../docs/audits/soro-migration-manifest-2026-12-04.json';
 import type { RequestHandler } from './$types';
 
 const STATIC_CONTENT_LASTMOD = '2026-03-29';
@@ -25,16 +24,6 @@ type SitemapEntry = {
 	priority: '1.0' | '0.9' | '0.8' | '0.7' | '0.6' | '0.5' | '0.3';
 };
 
-class SitemapArticleSourceError extends Error {
-	constructor(
-		public readonly reason: SoroArticleLoadError | 'no_valid_articles',
-		public readonly status?: number
-	) {
-		super(`Soro article source unavailable: ${reason}`);
-		this.name = 'SitemapArticleSourceError';
-	}
-}
-
 function xmlEscape(value: string): string {
 	return value
 		.replaceAll('&', '&amp;')
@@ -47,52 +36,6 @@ function xmlEscape(value: string): string {
 function getLatestLastmod(values: Array<string | undefined>, fallback: string): string {
 	const sortedValues = values.filter((value): value is string => Boolean(value)).sort();
 	return sortedValues.at(-1) ?? fallback;
-}
-
-function normalizeBlogSlug(value: string): string {
-	try {
-		const decoded = decodeURIComponent(value);
-		const url = decoded.startsWith('http') ? new URL(decoded) : null;
-		const path = (url?.pathname ?? decoded).replace(/^\/+|\/+$/g, '');
-		return (path.startsWith('blogg/') ? path.slice('blogg/'.length) : path).toLowerCase();
-	} catch {
-		const path = value.replace(/^\/+|\/+$/g, '');
-		return (path.startsWith('blogg/') ? path.slice('blogg/'.length) : path).toLowerCase();
-	}
-}
-
-function asLastmod(value: string | undefined): string {
-	if (!value) return BLOG_LASTMOD;
-
-	const parsed = new Date(value);
-	if (!Number.isNaN(parsed.getTime())) {
-		return parsed.toISOString().slice(0, 10);
-	}
-
-	return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : BLOG_LASTMOD;
-}
-
-async function loadSoroBlogEntries(fetch: typeof globalThis.fetch): Promise<SitemapEntry[]> {
-	const result = await fetchSoroArticles(fetch);
-	if (result.loadError) throw new SitemapArticleSourceError(result.errorReason);
-
-	const entries = result.articles
-		.map((article) => {
-			const slug = normalizeBlogSlug(article.slug);
-			if (!slug) return null;
-
-			return {
-				path: replaceRedirectedSitemapPath(`/blogg/${slug}`),
-				lastmod: asLastmod(article.isoDate || article.date),
-				changefreq: 'monthly',
-				priority: '0.6'
-			};
-		})
-		.filter((entry): entry is SitemapEntry => Boolean(entry));
-
-	if (entries.length === 0) throw new SitemapArticleSourceError('no_valid_articles');
-
-	return entries;
 }
 
 const latestGuideLastmod = getLatestLastmod(
@@ -138,7 +81,16 @@ function dedupeEntries(entries: SitemapEntry[]): SitemapEntry[] {
 	});
 }
 
-export const GET: RequestHandler = async ({ fetch }) => {
+export const GET: RequestHandler = () => {
+	const files = validateArticleFiles();
+	const published = files.flatMap((file) => file.valid && !file.article.draft ? [file.article] : []);
+	const urlsByArticle = new Set(published.map((article) => canonical(article.url)));
+	const expected = migration.records.filter((row) => row.outcome === 'published');
+	if (files.some((file) => !file.valid) || urlsByArticle.size !== published.length ||
+		expected.some((row) => !row.canonical || !urlsByArticle.has(canonical(row.canonical)))) {
+		return new Response('Sitemap source unavailable.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+	}
+
 	const standalonePages: SitemapEntry[] = [
 		{
 			path: '/',
@@ -485,35 +437,14 @@ export const GET: RequestHandler = async ({ fetch }) => {
 		priority: '0.6'
 	}));
 
-	const markdownArticlePages: SitemapEntry[] = getPublishedArticles().map((article) => ({
+	const markdownArticlePages: SitemapEntry[] = published.map((article) => ({
 		path: article.url,
 		lastmod: (article.updated ?? article.date)?.toISOString().slice(0, 10) ?? BLOG_LASTMOD,
 		changefreq: 'monthly',
 		priority: '0.6'
 	}));
 
-	let soroBlogPages: SitemapEntry[];
-	try {
-		soroBlogPages = await loadSoroBlogEntries(fetch);
-	} catch (error) {
-		const failure =
-			error instanceof SitemapArticleSourceError
-				? error
-				: new SitemapArticleSourceError('network');
-		console.error('[sitemap] Soro article source unavailable', {
-			reason: failure.reason,
-			...(failure.status ? { status: failure.status } : {})
-		});
-		return new Response('Sitemap source unavailable.', {
-			status: 503,
-			headers: {
-				'Content-Type': 'text/plain; charset=utf-8',
-				'Cache-Control': 'no-store'
-			}
-		});
-	}
-
-	const blogPages = [...fallbackBlogPages, ...markdownTopicPages, ...markdownArticlePages, ...soroBlogPages];
+	const blogPages = [...fallbackBlogPages, ...markdownTopicPages, ...markdownArticlePages];
 
 	const urls = dedupeEntries([
 		...standalonePages,

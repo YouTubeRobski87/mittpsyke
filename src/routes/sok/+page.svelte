@@ -8,7 +8,7 @@
 		description: string;
 	};
 	type ArticleResult = {
-		slug: string;
+		url: string;
 		title: string;
 		excerpt: string;
 	};
@@ -40,7 +40,6 @@
 	let { data } = $props<{
 		data: {
 			articles?: ArticleResult[];
-			loadError?: boolean;
 		};
 	}>();
 
@@ -91,7 +90,7 @@
 	const legacyResults = $derived.by(() => [
 		...localBlogArticles,
 		...(data.articles ?? []).map((article: ArticleResult) => ({
-			href: `/blogg/${encodeURIComponent(article.slug)}`,
+			href: article.url,
 			title: article.title,
 			description: article.excerpt
 		}))
