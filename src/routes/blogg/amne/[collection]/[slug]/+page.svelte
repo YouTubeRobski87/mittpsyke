@@ -49,7 +49,7 @@
 		<p class="meta">Publicerad {article.dateLabel}{article.updatedLabel ? ` · Uppdaterad ${article.updatedLabel}` : ''}</p>
 		{#if article.readingTime}<p class="meta">{article.readingTime}</p>{/if}
 		<!-- Samma avsändare som artikelns JSON-LD, plus granskningsstatus. -->
-		<EditorialByline author={article.author} />
+		<EditorialByline author={article.author} status={article.reviewStatus} />
 	</header>
 
 	{#if article.image}

@@ -5,6 +5,7 @@
 	type Props = {
 		updatedAt?: string;
 		sources?: SourceItem[];
+		reviewStatus?: 'unverified';
 		showEmergencyNote?: boolean;
 		showSupportLinks?: boolean;
 		contentLinkHref?: string;
@@ -13,6 +14,7 @@
 	let {
 		updatedAt,
 		sources = [],
+		reviewStatus,
 		showEmergencyNote = false,
 		showSupportLinks = false,
 		contentLinkHref = '/sa-arbetar-vi-med-innehall'
@@ -68,7 +70,7 @@
 		<p class="meta">Senast uppdaterad: {formatDate(updatedAt)}</p>
 	{/if}
 
-	<EditorialByline />
+	<EditorialByline status={reviewStatus} />
 
 	<h2>Källor och kvalitet</h2>
 	{#if sourceClaim}

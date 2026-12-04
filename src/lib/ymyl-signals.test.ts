@@ -170,7 +170,7 @@ describe('avsändaren i schemat är densamma som på sidan', () => {
 
 	it('visar samma avsändare som schemat på artikel- och guidesidor', () => {
 		const localArticle = read('src/routes/blogg/amne/[collection]/[slug]/+page.svelte');
-		expect(localArticle).toContain('<EditorialByline author={article.author} />');
+		expect(localArticle).toContain('<EditorialByline author={article.author} status={article.reviewStatus} />');
 
 		const soroArticle = read('src/routes/blogg/[slug]/+page.svelte');
 		expect(soroArticle).toContain('const SORO_ARTICLE_AUTHOR = EDITORIAL_TEAM_NAME;');
@@ -209,9 +209,10 @@ describe('granskningsstatusen visas där sidan har källor eller datum', () => {
 	});
 
 	it('finns i varje källblock och i de delade förtroendeblocken', () => {
-		for (const file of ['src/lib/components/ContentTrustBlock.svelte', 'src/lib/components/PublicTrustPanel.svelte']) {
-			expect(read(file), file).toContain('<EditorialByline />');
-		}
+		expect(read('src/lib/components/ContentTrustBlock.svelte')).toContain('<EditorialByline status={reviewStatus} />');
+		expect(read('src/lib/components/PublicTrustPanel.svelte')).toContain('<EditorialByline />');
+		expect(read('src/lib/components/SeoPillarLanding.svelte')).toContain('reviewStatus={landing?.reviewStatus}');
+		expect(read('src/routes/guider/[pillar]/[guide]/+page.svelte')).toContain('reviewStatus={data.guide.reviewStatus}');
 
 		const pagesWithSources = allSources.filter(
 			(file) =>
@@ -247,7 +248,7 @@ describe('källpåståenden kan styrkas per sida', () => {
 	});
 
 	it('behåller länken till den redaktionella metoden', () => {
-		expect(trustBlock).toContain('<EditorialByline />');
+		expect(trustBlock).toContain('<EditorialByline status={reviewStatus} />');
 		expect(read('src/lib/components/EditorialByline.svelte')).toContain(
 			'href={EDITORIAL_METHOD_HREF}'
 		);

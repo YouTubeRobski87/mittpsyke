@@ -113,6 +113,7 @@ const articleSchema = z.object({
 		),
 	type: z.enum(['article', 'guide']).default('article'),
 	preserveBlogUrl: z.boolean().optional(),
+	reviewStatus: z.literal('unverified').optional(),
 	draft: z.preprocess(getBoolean, z.boolean())
 });
 
