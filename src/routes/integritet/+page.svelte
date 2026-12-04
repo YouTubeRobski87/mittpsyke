@@ -42,8 +42,8 @@
 			<div>
 				<h3 class="text-sm font-semibold mt-0 mb-1.5">Utan konto</h3>
 				<ul class="opacity-80 leading-relaxed text-sm list-disc pl-5 space-y-1.5">
-					<li>Dagboksutkast stannar i din webbläsare.</li>
-					<li>Gästchattar sparas inte av MittPsyke. Det du skickar går till OpenAI för att ett svar ska skapas.</li>
+					<li>Dagboksutkast sparas i webbläsaren när lokal lagring är tillgänglig.</li>
+					<li>{dataflowCopy.guestChat.aiTransfer}</li>
 					<li>Analysverktyg används bara om du godkänner dem.</li>
 				</ul>
 			</div>
@@ -95,11 +95,14 @@
 			<li><strong>Inga kakor utöver funktionella</strong> — om du inte godkänner analys i cookie-bannern.</li>
 		</ul>
 		<p class="opacity-70 leading-relaxed text-sm mt-3">
-			{dataflowCopy.guestChat.retention} {dataflowCopy.guestChat.aiTransfer}
+			{dataflowCopy.guestChat.aiTransfer} {dataflowCopy.guestChat.retention}
+			Serverns chattloggar kan innehålla tekniska uppgifter, som antalet meddelanden och deras längd.
+			De loggraderna innehåller ingen meddelandetext.
 		</p>
 		<p class="opacity-70 leading-relaxed text-sm mt-3">
-			För anonym dagbok gäller: {dataflowCopy.anonymousDiary.storage}
+			För dagbok utan konto gäller följande. {dataflowCopy.anonymousDiary.storage}
 			{dataflowCopy.anonymousDiary.transfer}
+			Om du senare loggar in skickas texten till servern först när du väljer att spara den som ett dagboksinlägg.
 		</p>
 	</section>
 
@@ -280,10 +283,10 @@
 				</tr>
 				<tr class="bg-black/[0.01] dark:bg-white/[0.01]">
 					<th scope="row" class="px-4 py-3 font-normal text-left">Gästchatt</th>
-					<td class="px-4 py-3">MittPsyke + OpenAI när du skickar</td>
+					<td class="px-4 py-3">MittPsykes server när du skickar. OpenAI när AI används för svaret.</td>
 					<td class="px-4 py-3">Se leverantörsavtal</td>
 					<td class="px-4 py-3">Samtycke</td>
-					<td class="px-4 py-3">Endast öppen chattvy i MittPsyke</td>
+					<td class="px-4 py-3">Ingen sparad gästhistorik hos MittPsyke. OpenAI:s behandling beskrivs under leverantörer.</td>
 				</tr>
 				<tr>
 					<th scope="row" class="px-4 py-3 font-normal text-left">Sparad chatt med konto</th>
@@ -425,7 +428,8 @@
 			<li><strong>Anthropic:</strong> den guidade dagboken och vissa sammanfattningar, efter ett funktionsspecifikt samtycke.</li>
 			<li><strong>Din webbläsares taligenkänning:</strong> när du använder Prata in, se <a href="#diktering" class="underline hover:no-underline">diktering</a>. Leverantören beror på webbläsare och enhet.</li>
 			<li><strong>Have I Been Pwned:</strong> när du själv kontrollerar en e-postadress, se <a href="#dataintrang" class="underline hover:no-underline">dataintrångskontrollen</a>.</li>
-			<li><strong>Soro:</strong> levererar bloggartiklarna. Artiklarna hämtas normalt av MittPsykes server, men om de inte kan laddas den vägen hämtar din webbläsare dem direkt från Soro. Artiklarnas bilder laddas direkt från Soros bildlagring. Soro används inte för analys eller spårning.</li>
+			<li><strong>STRATO:</strong> hanterar e-post till MittPsykes kontaktadress, inklusive meddelanden från kontaktformuläret.</li>
+			<li><strong>Tidigare leverantör:</strong> Soro användes för att leverera bloggartiklar och bilder. Artiklarna och bilderna levereras nu från MittPsyke.</li>
 			<li><strong>Google Analytics och Ahrefs:</strong> statistik om hur sajten används, bara efter ditt samtycke.</li>
 		</ul>
 	</section>
@@ -499,7 +503,10 @@
 	<!-- KONTAKT -->
 	<h2 class="text-lg font-semibold mt-8 mb-2">Kontakt</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Har du frågor om hur vi hanterar dina uppgifter? Kontakta oss:
+		I <a href="/kontakt" class="underline hover:no-underline">kontaktformuläret</a> anger du din e-postadress och ditt meddelande.
+		Formuläret frågar inte efter namn. Uppgifterna behandlas på MittPsykes server och skickas som
+		e-post till vår support via STRATO. E-postadressen används för att vi ska kunna svara.
+		Formuläret sparar inget ärende i MittPsykes databas.
 	</p>
 	<ul class="opacity-80 leading-relaxed mb-3 list-none space-y-1.5">
 		<li><a href={PUBLIC_CONTACT_MAILTO} class="underline hover:no-underline">{PUBLIC_CONTACT_EMAIL}</a></li>
@@ -510,5 +517,5 @@
 		Vi strävar efter att svara inom 30 dagar.
 	</p>
 
-	<p class="opacity-60 text-sm mt-10">Senast uppdaterad: 21 september 2026</p>
+	<p class="opacity-60 text-sm mt-10">Senast uppdaterad: 4 december 2026</p>
 </div>

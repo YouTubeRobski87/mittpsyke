@@ -133,8 +133,43 @@ describe('integritetspolicyn speglar faktisk databehandling', () => {
 		expect(policyText).toMatch(/inlägg och kommentarer i gemenskapen, trådar\s+och svar från det tidigare forumet/);
 	});
 
+	it('skiljer lokalt dagboksutkast, gästchatt och tekniska loggar åt', () => {
+		const about = read('../om-mittpsyke/+page.svelte');
+		const consent = read('../../lib/components/ConsentGate.svelte');
+
+		expect(about).toMatch(/Dagbok utan konto:.*dataflowCopy.anonymousDiary.storage/);
+		expect(about).toMatch(/Chatt utan konto:.*dataflowCopy.guestChat.aiTransfer/);
+		expect(about).toMatch(/Med konto:.*dataflowCopy.accountChat.storage/);
+		for (const source of [policy, responsibleAi, consent]) {
+			expect(source).toContain('dataflowCopy.guestChat.aiTransfer');
+			expect(source).toContain('dataflowCopy.guestChat.retention');
+			expect(source).toContain('dataflowCopy.providerRetention');
+		}
+		expect(policyText).toContain('De loggraderna innehåller ingen meddelandetext');
+	});
+
+	it('beskriver kontaktformulärets faktiska fält och e-postleverans', () => {
+		const contact = read('../kontakt/+page.svelte');
+		const mail = read('../../lib/server/contact-mail.ts');
+
+		expect(contact).toContain('name="email"');
+		expect(contact).toContain('name="message"');
+		expect(contact).not.toContain('name="name"');
+		expect(mail).toContain('replyTo: email');
+		expect(mail).toContain('text: message');
+		expect(policyText).toContain('din e-postadress och ditt meddelande');
+		expect(policyText).toContain('e-post till vår support via STRATO');
+		expect(policy).toContain('href="/kontakt"');
+	});
+
+	it('beskriver Soro som en tidigare leverantör', () => {
+		expect(policyText).toMatch(/Tidigare leverantör: Soro användes/);
+		expect(providers).toContain('Soro (tidigare leverantör)');
+		expect(providers).not.toContain('laddas direkt från Soros bildlagring');
+	});
+
 	it('har aktuellt datum', () => {
-		expect(policyText).toContain('Senast uppdaterad: 21 september 2026');
+		expect(policyText).toContain('Senast uppdaterad: 4 december 2026');
 		expect(policyText).not.toContain('13 september 2026');
 		expect(policyText).not.toContain('10 juni 2026');
 	});

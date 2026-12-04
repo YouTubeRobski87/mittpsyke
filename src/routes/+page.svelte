@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dataflowCopy } from '$lib/dataflow-copy';
 	import SEO from '$lib/components/SEO.svelte';
 	import CabinProof from '$lib/components/home/CabinProof.svelte';
 	import ProgressExamplePreview from '$lib/components/progress/ProgressExamplePreview.svelte';
@@ -74,8 +75,7 @@
 							Chatta med AI
 						</a>
 						<p id="hero-chat-info" class="cta-micro">
-							Meddelanden du skickar i gästchatten går till OpenAI för att skapa ett svar.
-							MittPsyke sparar inte innehållet i gästchatten.
+							{dataflowCopy.guestChat.aiTransfer} MittPsyke sparar ingen gästchatthistorik.
 							<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
 						</p>
 					</div>
@@ -141,7 +141,7 @@
 				</li>
 				<li>
 					<h3>Spara det du vill.</h3>
-					<p>Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto kan du spara det du väljer och följa mönster över tid.</p>
+					<p>Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.</p>
 				</li>
 				<li>
 					<h3>Kom tillbaka när du vill.</h3>

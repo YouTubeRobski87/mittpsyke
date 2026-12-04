@@ -282,8 +282,8 @@
 
 			<div class="privacy-note">
 				<p>
-					Det du skriver stannar i den här webbläsaren och sparas medan du skriver. Ingenting
-					skickas någonstans, och du kan radera allt när du vill.
+					Texten sparas i den här webbläsaren när lokal lagring är tillgänglig. Den skickas inte från
+					skrivytan till MittPsyke eller OpenAI. Du kan rensa utkastet när du vill.
 				</p>
 			</div>
 

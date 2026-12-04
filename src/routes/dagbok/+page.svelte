@@ -65,8 +65,7 @@
 				<p class="eyebrow">Vad dagboken är</p>
 				<h2>En privat plats där tankar får landa</h2>
 				<p>
-					Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto
-					kan du spara det du väljer och följa mönster över tid.
+					Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.
 				</p>
 				<p>
 					Med konto kan du i <a href="/framsteg">Återblick</a> se återkommande teman och
