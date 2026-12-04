@@ -178,7 +178,7 @@
 			</p>
 			<p>
 				Guiderna skrivs och uppdateras löpande av Robert. De är inte medicinskt granskade, och externa
-				källor som 1177 och Folkhälsomyndigheten anges i varje guide. Hittar du ett fel? Hör av dig.
+				källor som används anges på respektive sida. Hittar du ett fel? Hör av dig.
 			</p>
 			<p>
 				MittPsyke kan också erbjudas frivilligt via organisationer och föreningar.

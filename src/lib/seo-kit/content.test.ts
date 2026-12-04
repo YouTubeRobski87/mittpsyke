@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	findInvalidContentDateOrder,
 	getDisplayContentDates,
+	getGuideBySlugs,
+	getPillarLandingBySlug,
 	guides,
 	pillarLandingPages,
 	type SeoLandingPage
@@ -28,5 +30,31 @@ describe('innehållsdatum', () => {
 			(page): page is SeoLandingPage => Boolean(page)
 		);
 		expect(findInvalidContentDateOrder([...guides, ...landingPages])).toEqual([]);
+	});
+});
+
+describe('källstöd för nedstämdhet och depression', () => {
+	it('visar de vårdnära källorna vid rätt avsnitt i depressionsöversikten', () => {
+		const page = getPillarLandingBySlug('depression')!;
+		expect(page.reviewStatus).toBe('unverified');
+		expect(page.sections[0].links).toEqual(expect.arrayContaining([
+			expect.objectContaining({ href: expect.stringMatching(/1177\.se\/.*\/depression\/$/) })
+		]));
+		expect(page.sections[1].links).toEqual(expect.arrayContaining([
+			expect.objectContaining({ href: expect.stringMatching(/1177\.se\/.*\/nedstamdhet\/$/) })
+		]));
+		expect(page.sections[2].links).toEqual(expect.arrayContaining([
+			expect.objectContaining({ href: expect.stringMatching(/socialstyrelsen\.se\/.*\/depression-och-angest\/$/) })
+		]));
+	});
+
+	it('bevarar fyra frågor och skiljer bedömning, stöd och akut hjälp i fördjupningen', () => {
+		const guide = getGuideBySlugs('depression', 'nedstamdhet')!;
+		expect(guide.reviewStatus).toBe('unverified');
+		expect(guide.faqs).toHaveLength(4);
+		expect(guide.faqs[0].answer).toContain('bedömas i vården');
+		expect(guide.faqs[3].answer).toContain('Vid akut fara, ring 112');
+		expect(guide.content).toContain('https://stodlinjer.se');
+		expect(guide.relatedArticles).toHaveLength(4);
 	});
 });

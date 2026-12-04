@@ -156,6 +156,7 @@
 	<ContentTrustBlock
 		updatedAt={updatedAt}
 		sources={landing?.sources}
+		reviewStatus={landing?.reviewStatus}
 	/>
 </div>
 

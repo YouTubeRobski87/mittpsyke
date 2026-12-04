@@ -61,7 +61,8 @@
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
 		Vi försöker skriva utan onödig tyngd. Det betyder enkel svenska, tydliga avgränsningar och
-		formuleringar som inte lovar mer än innehållet kan bära.
+		formuleringar som inte lovar mer än innehållet kan bära. Källkontroll, även med stöd av AI,
+		ersätter inte granskning av en medicinsk sakkunnig. Ett uppdateringsdatum visar när texten ändrades.
 	</p>
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Guider, artiklar och AI-stöd</h2>

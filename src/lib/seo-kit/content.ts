@@ -33,6 +33,7 @@ export type Guide = {
 	relatedArticles?: RelatedArticle[];
 	updatedAt?: string;
 	sources?: SourceItem[];
+	reviewStatus?: 'unverified';
 	content?: string;
 	/** Kvälls- och nattguider som visar en lågmäld länk till Kvällstugan. */
 	eveningSupport?: boolean;
@@ -66,6 +67,7 @@ export type SeoLandingPage = {
 	publishedAt?: string;
 	updatedAt?: string;
 	sources?: SourceItem[];
+	reviewStatus?: 'unverified';
 };
 
 type DatedContent = {
@@ -359,28 +361,45 @@ export const guides: Guide[] = [
 		slug: 'nedstamdhet',
 		title: 'Nedstämdhet eller depression',
 		description: 'Skillnader mellan tillfällig nedstämdhet och depression.',
-		updatedAt: '2026-03-14',
+		updatedAt: '2026-12-04',
+		reviewStatus: 'unverified',
 		sources: [
-			{ label: 'Depression – 1177 Vårdguiden', url: 'https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/depression/depression/' },
-			{ label: 'Psykisk hälsa och suicidprevention – Socialstyrelsen', url: 'https://www.socialstyrelsen.se/kunskapsstod-och-regler/omraden/psykisk-ohalsa/' },
-			{ label: 'Om psykisk hälsa – Folkhälsomyndigheten', url: 'https://www.folkhalsomyndigheten.se/vara-amnesomraden/psykisk-halsa/om-psykisk-halsa/' }
+			{ label: 'Nedstämdhet – 1177', url: 'https://www.1177.se/liv--halsa/psykisk-halsa/nedstamdhet/' },
+			{ label: 'Depression – 1177', url: 'https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/depression/depression/' },
+			{ label: 'Söka vård för psykiska besvär – 1177', url: 'https://www.1177.se/liv--halsa/psykisk-halsa/att-soka-stod-och-hjalp/soka-psykiatrisk-vard/' },
+			{ label: 'Till dig som har självmordstankar – 1177', url: 'https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/sjalvmordstankar/till-dig-som-har-sjalvmordstankar/' },
+			{ label: 'Psykisk hälsa och suicidprevention – Socialstyrelsen (bakgrund)', url: 'https://www.socialstyrelsen.se/kunskapsstod-och-regler/omraden/psykisk-ohalsa/' },
+			{ label: 'Om psykisk hälsa – Folkhälsomyndigheten (bakgrund)', url: 'https://www.folkhalsomyndigheten.se/vara-amnesomraden/psykisk-halsa/om-psykisk-halsa/' }
 		],
+		content: `## När vardagen känns tyngre
+I den här guiden handlar det om nedstämdhet hos vuxna. Du kan känna dig ledsen, lättirriterad eller trött. Saker du brukar tycka om kan kännas mindre lockande. Ibland märker du vad som har gjort dagarna tyngre och ibland är det svårt att sätta fingret på det. Läs mer hos <a href="https://www.1177.se/liv--halsa/psykisk-halsa/nedstamdhet/">1177 om nedstämdhet</a>.
+
+## När kan en bedömning hjälpa?
+Nedstämdhet och depression kan kännas lika. Vid depression brukar besvären vara svårare, hålla i sig längre och påverka vardagen mer. Om du ofta känner dig nedstämd eller har tappat lusten till sådant du brukar tycka om i mer än två veckor kan en vårdbedömning hjälpa dig att förstå vad det handlar om. Två veckor är ingen gräns du måste vänta in. Sök hjälp tidigare om du mår mycket dåligt eller har svårt att klara vardagen. Läs mer hos <a href="https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/depression/depression/">1177 om depression</a>.
+
+## Små steg du kan välja själv
+Om orken är låg kan du börja med något som känns görbart, som att skicka ett meddelande till någon du litar på, gå ut en kort stund eller försöka äta något vid ungefär samma tid som vanligt. Du kan skriva en rad om hur du har det om det hjälper dig att sätta ord på läget. Det är frivilligt och ersätter inte vård. Hos <a href="https://www.1177.se/liv--halsa/psykisk-halsa/nedstamdhet/">1177 finns fler förslag för vardagen</a>.
+
+## Prata med någon eller kontakta vården
+Du kan berätta för någon du litar på eller hitta en människa att prata med via <a href="https://stodlinjer.se">Stödlinjer.se</a>. Vänd dig till en vårdcentral om besvären håller i sig eller gör det svårt att få vardagen att fungera. Det räcker att berätta hur du mår, ungefär hur länge det har pågått och vad som har blivit svårt. Ring 1177 om du vill ha sjukvårdsråd eller hjälp att hitta rätt mottagning.
+
+Vid akut fara, ring <a href="tel:112">112</a>. Sök hjälp i vården om du har tankar på att skada dig själv eller ta ditt liv. Vid allvarliga självmordstankar, självmordsplaner eller om situationen känns outhärdlig, kontakta genast en psykiatrisk akutmottagning eller ring 112. Läs mer hos <a href="https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/sjalvmordstankar/till-dig-som-har-sjalvmordstankar/">1177 om självmordstankar</a>.`,
 		faqs: [
 			{
 				question: 'Hur vet jag om det är depression?',
-				answer: 'Om nedstämdhet, hopploshet eller energibrist sitter i under flera veckor och påverkar vardagen.'
+				answer: 'Det behöver bedömas i vården. Nedstämdhet, hopplöshet eller förlorad lust som håller i sig och påverkar vardagen är skäl att kontakta en vårdcentral.'
 			},
 			{
 				question: 'Är trötthet ett vanligt tecken?',
-				answer: 'Ja, många för minskad ork, svårt att komma igång och mindre intresse för tidigare aktiviteter.'
+				answer: 'Ja, trötthet och minskad ork kan förekomma både vid nedstämdhet och depression. Trötthet kan också ha andra orsaker.'
 			},
 			{
 				question: 'Kan små steg göra skillnad?',
-				answer: 'Ja, fasta rutiner, korta promenader och kontakt med andra kan vara viktiga förbättringssteg.'
+				answer: 'Ja, en enkel rutin, en kort promenad eller kontakt med någon du litar på kan göra vardagen lättare för en del. Du kan söka stöd även om sådana steg känns för svåra.'
 			},
 			{
-				question: 'När är det akut att soka hjälp?',
-				answer: 'Vid självskade tankar eller känsla av att inte vilja leva ska du soka akut hjälp direkt.'
+				question: 'När behöver jag söka hjälp genast?',
+				answer: 'Vid akut fara, ring 112. Vid allvarliga självmordstankar, självmordsplaner eller om situationen känns outhärdlig, kontakta genast en psykiatrisk akutmottagning eller ring 112. Ring 1177 för sjukvårdsråd när det inte är akut.'
 			}
 		],
 		relatedArticles: [
@@ -4353,30 +4372,41 @@ export const pillarLandingPages: Partial<Record<Pillar['slug'], SeoLandingPage>>
 		h1: 'Stöd vid nedstämdhet i lugn takt',
 		intro:
 			'Nedstämdhet kan påverka energi, tankar och relationer. Här hittar du en tydlig översikt och konkreta steg som går att ta även när orken är låg.',
+		updatedAt: '2026-12-04',
+		reviewStatus: 'unverified',
+		sources: [
+			{ label: 'Nedstämdhet – 1177', url: 'https://www.1177.se/liv--halsa/psykisk-halsa/nedstamdhet/' },
+			{ label: 'Depression – 1177', url: 'https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/depression/depression/' },
+			{ label: 'Nationella riktlinjer för depression och ångestsyndrom – Socialstyrelsen', url: 'https://www.socialstyrelsen.se/kunskapsstod-och-regler/regler-och-riktlinjer/nationella-riktlinjer/riktlinjer-och-utvarderingar/depression-och-angest/' }
+		],
 		sections: [
 			{
 				heading: 'Nedstämdhet eller depression?',
-				body: 'Många undrar var gränsen går. Det viktigaste är hur länge måendet håller i sig och hur mycket vardagen påverkas. Du behöver inte vänta på "rätt ord" för att söka stöd.',
+				body: 'Nedstämdhet kan gå över med tiden. Vid depression är besvären ofta mer ihållande och gör vardagen svårare. Om du har tappat lusten till sådant du brukar uppskatta eller har svårt att klara vardagen kan vårdcentralen hjälpa dig att förstå vad det handlar om.',
 				links: [
 					{ title: 'Nedstämdhet eller depression', href: '/guider/depression/nedstamdhet' },
-					{ title: 'Skillnaden mellan sorg och depression', href: '/guider/depression/sorg-och-depression' }
+					{ title: 'Skillnaden mellan sorg och depression', href: '/guider/depression/sorg-och-depression' },
+					{ title: '1177 om depression och när du kan söka vård', href: 'https://www.1177.se/sjukdomar--besvar/psykiska-sjukdomar-och-besvar/depression/depression/' }
 				]
 			},
 			{
 				heading: 'När energin inte räcker',
-				body: 'Trötthet, tomhet och låg motivation är vanliga delar av nedstämdhet. Små steg och vardagsstruktur kan vara mer hjälpsamt än att försöka prestera sig ur läget.',
+				body: 'Vid nedstämdhet kan orken och lusten minska. En enkel rutin, lite rörelse eller tid med någon du tycker om kan göra vardagen lättare. Välj det som känns möjligt för dig just nu.',
 				links: [
 					{ title: 'Trötthet och meningslöshet', href: '/guider/depression/trotthet-och-meningsloshet' },
-					{ title: 'Små steg vid nedstämdhet', href: '/guider/depression/sma-steg-vid-nedstamdhet' }
+					{ title: 'Små steg vid nedstämdhet', href: '/guider/depression/sma-steg-vid-nedstamdhet' },
+					{ title: '1177 om nedstämdhet och vad du kan göra i vardagen', href: 'https://www.1177.se/liv--halsa/psykisk-halsa/nedstamdhet/' }
 				]
 			},
 			{
 				heading: 'Lugn väg vidare',
-				body: 'MittPsyke kan ge stöd för reflektion, men ersätter inte vård. Vid akut fara ringer du 112. För vårdråd finns 1177.',
+				body: 'Dagboken och AI-chatten kan hjälpa dig att sätta ord på hur du har det. Hos en stödlinje kan du prata med en människa. Vänd dig till vården för bedömning och behandling. Socialstyrelsens riktlinjer beskriver bland annat psykologisk behandling och läkemedel som vårdalternativ vid depression. Ring 1177 för vårdråd och 112 vid akut fara.',
 				links: [
 					{ title: 'Skriv av dig i dagboken', href: '/dagbok' },
 					{ title: 'Chatta anonymt i lugn takt', href: '/chat/nedstamdhet' },
-					{ title: 'Vad journalterapi kan hjälpa med', href: '/blogg/vad-ar-journalterapi' }
+					{ title: 'Vad journalterapi kan hjälpa med', href: '/blogg/vad-ar-journalterapi' },
+					{ title: 'Hitta mänskligt samtalsstöd på Stödlinjer.se', href: 'https://stodlinjer.se' },
+					{ title: 'Socialstyrelsen om vård vid depression och ångestsyndrom', href: 'https://www.socialstyrelsen.se/kunskapsstod-och-regler/regler-och-riktlinjer/nationella-riktlinjer/riktlinjer-och-utvarderingar/depression-och-angest/' }
 				]
 			}
 		],
