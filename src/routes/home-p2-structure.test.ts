@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
+import { dataflowCopy } from '$lib/dataflow-copy';
 
 // P2 för den publika startsidan: färre sektioner, tydligare ordning.
 // Hero -> kärnloop och mönsterexempel -> vad kontot ger -> Kvällstugan -> guider ->
@@ -98,7 +99,7 @@ describe('Startsidans P2-struktur', () => {
 		);
 		expect(steps).toEqual([
 			['Skriv.', 'Några ord eller en hel sida. Det finns inget rätt sätt.'],
-			['Spara det du vill.', 'Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto kan du spara det du väljer och följa mönster över tid.'],
+			['Spara det du vill.', 'Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.'],
 			['Kom tillbaka när du vill.', 'Ingenting börjar om för att det gått en tid.'],
 			['Se vad som återkommer.', 'Dina egna ord sammanställda — ingen mätning av hur du sköter dig.']
 		]);
@@ -172,9 +173,9 @@ describe('Startsidans P2-struktur', () => {
 		expect(hero.match(/class="cta-primary"/g)).toHaveLength(1);
 		expect(hero).toContain('<a class="cta-secondary" href="/chat" aria-describedby="hero-chat-info">Chatta med AI</a>');
 		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
-		// Gästchatten lämnar webbläsaren: texten går till OpenAI men sparas inte av MittPsyke.
-		expect(hero).toContain('Meddelanden du skickar i gästchatten går till OpenAI för att skapa ett svar.');
-		expect(hero).toContain('MittPsyke sparar inte innehållet i gästchatten.');
+		// Gästchatten lämnar webbläsaren. Överföring och sparad historik beskrivs separat.
+		expect(hero).toContain(dataflowCopy.guestChat.aiTransfer);
+		expect(hero).toContain('MittPsyke sparar ingen gästchatthistorik.');
 		expect(hero).toContain('href="/integritet">Läs mer</a>');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		expect(hero).toContain('cabin-proof--scene');

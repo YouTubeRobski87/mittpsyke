@@ -3,14 +3,18 @@ import { dataflowCopy } from './dataflow-copy';
 
 describe('dataflowCopy', () => {
 	it('keeps the anonymous diary local until the person clears it', () => {
-		expect(dataflowCopy.anonymousDiary.storage).toContain('lokalt');
+		expect(dataflowCopy.anonymousDiary.storage).toContain('i den här webbläsaren på den här enheten');
 		expect(dataflowCopy.anonymousDiary.storage).toContain('rensar');
 		expect(dataflowCopy.anonymousDiary.transfer).toContain('skickas den inte');
 		expect(dataflowCopy.anonymousDiary.transfer).toContain('OpenAI');
-		expect(dataflowCopy.anonymousDiary.short).toContain('skickas inte till MittPsyke eller OpenAI');
+		expect(dataflowCopy.anonymousDiary.short).toContain('När lokal lagring är tillgänglig');
+		expect(dataflowCopy.anonymousDiary.short).toContain('skickas texten inte till MittPsyke eller OpenAI');
+		expect(dataflowCopy.anonymousDiary.storage).toContain('privat läge');
 	});
 
-	it('uses one non-persistent retention rule for guest chat', () => {
+	it('separates guest chat transfer from non-persistent app storage', () => {
+		expect(dataflowCopy.guestChat.aiTransfer).toContain('behandlas det på MittPsykes server');
+		expect(dataflowCopy.guestChat.aiTransfer).toMatch(/När AI används för svaret.*OpenAI/);
 		expect(dataflowCopy.guestChat.retention).toContain('inte');
 		expect(dataflowCopy.guestChat.retention).toContain('laddar om sidan');
 		expect(dataflowCopy.guestChat.retention).not.toMatch(/24\s*timmar/i);

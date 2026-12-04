@@ -94,7 +94,7 @@
 		<section class="provider-card" aria-label="OpenAI">
 			<h3 class="text-base font-semibold mt-0 mb-2">OpenAI</h3>
 			<p>AI-funktioner som chatt, chattens AI-minne, reflektioner och vissa dagboksrelaterade svar.</p>
-			<p>Kan behandla text du skickar till AI-funktioner. Hur länge OpenAI behåller den texten styrs av OpenAI:s egna villkor för deras API.</p>
+			<p>Kan behandla text du skickar till AI-funktioner. Hur länge OpenAI behåller uppgifterna beror på deras API-villkor och inställningarna för tjänsten.</p>
 			<p>Företaget har sitt säte i USA, och texten kan behandlas utanför EU.</p>
 		</section>
 		<section class="provider-card" aria-label="Anthropic">
@@ -103,10 +103,9 @@
 			<p>Kan behandla den text du aktivt skickar efter att du har gett samtycke för funktionen.</p>
 			<p>Företaget har sitt säte i USA, och texten kan behandlas utanför EU.</p>
 		</section>
-		<section class="provider-card" aria-label="Soro">
-			<h3 class="text-base font-semibold mt-0 mb-2">Soro</h3>
-			<p>Används för att hämta bloggartiklar från Soro-integrationen. Artiklarnas bilder laddas direkt från Soros bildlagring.</p>
-			<p>Soro används inte som analysverktyg i MittPsykes cookie-samtycke.</p>
+		<section class="provider-card" aria-label="Tidigare leverantör: Soro">
+			<h3 class="text-base font-semibold mt-0 mb-2">Soro (tidigare leverantör)</h3>
+			<p>Soro användes för att leverera bloggartiklar och bilder. Artiklarna och bilderna levereras nu från MittPsyke.</p>
 		</section>
 		<section class="provider-card" aria-label="Webbläsarens taligenkänning">
 			<h3 class="text-base font-semibold mt-0 mb-2">Webbläsarens taligenkänning</h3>

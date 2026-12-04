@@ -61,9 +61,9 @@ describe('Den publika startsidans hero', () => {
 	// bara till localStorage och skickas aldrig till servern.
 	it('förklarar diskret skillnaden mellan dagboksutkast och gästchatt', () => {
 		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
-		// Gästchatten lämnar webbläsaren: texten går till OpenAI men sparas inte av MittPsyke.
-		expect(hero).toContain('Meddelanden du skickar i gästchatten går till OpenAI för att skapa ett svar.');
-		expect(hero).toContain('MittPsyke sparar inte innehållet i gästchatten.');
+		// Gästchatten lämnar webbläsaren. Överföring och sparad historik beskrivs separat.
+		expect(hero).toContain('dataflowCopy.guestChat.aiTransfer');
+		expect(hero).toContain('MittPsyke sparar ingen gästchatthistorik.');
 		expect(hero).toContain('href={PRIVACY_DESTINATION}>Läs mer</a>');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		// Markup, inte fritext: rubrikens namn nämns i kommentaren som

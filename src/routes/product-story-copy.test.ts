@@ -82,8 +82,9 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 		expect(aboutPage).toContain('<a href="/integritet">Läs integritetspolicyn</a>');
 		// Chatten är en av fyra delar, inte positioneringen.
 		expect(text).not.toMatch(/AI-baserat (stöd|samtalsstöd)|Trygg chat|KBT|psykoedukation|grounding|Kvällslugn|Kvällsstugan|profilbild|avatar/i);
-		// Synlig text, utan skript, stilar, kommentarer och attribut.
+		// Integritetsavsnittet behöver namnge gästchatt och kontochatt. Kontrollera positioneringen före det avsnittet.
 		const visible = aboutPage
+			.slice(0, aboutPage.indexOf('aria-labelledby="privacy-title"'))
 			.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '')
 			.replace(/<[^>]+>/g, ' ');
 		expect((visible.match(/chatt/gi) ?? []).length).toBeLessThanOrEqual(4);

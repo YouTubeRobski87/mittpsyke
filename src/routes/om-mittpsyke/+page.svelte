@@ -79,7 +79,7 @@
 					<span class="step-number" aria-hidden="true">2</span>
 					<div>
 						<h3>Spara det du vill.</h3>
-						<p>Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto kan du spara det du väljer och följa mönster över tid.</p>
+						<p>Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.</p>
 					</div>
 				</li>
 				<li>
@@ -158,8 +158,9 @@
 		<section class="section" aria-labelledby="privacy-title">
 			<h2 id="privacy-title">Integritet och kontroll</h2>
 			<ul>
-				<li><strong>Utan konto:</strong> {dataflowCopy.anonymousDiary.short}</li>
-				<li><strong>Med konto:</strong> bara det du själv väljer att spara sparas.</li>
+				<li><strong>Dagbok utan konto:</strong> {dataflowCopy.anonymousDiary.storage} {dataflowCopy.anonymousDiary.transfer}</li>
+				<li><strong>Chatt utan konto:</strong> {dataflowCopy.guestChat.aiTransfer} {dataflowCopy.guestChat.retention}</li>
+				<li><strong>Med konto:</strong> {dataflowCopy.savedDiary.storage} {dataflowCopy.accountChat.storage}</li>
 				<li><strong>AI i dagboken:</strong> {dataflowCopy.savedDiary.aiTransfer}</li>
 				<li>Du kan exportera din data och radera ditt konto i Inställningar.</li>
 			</ul>

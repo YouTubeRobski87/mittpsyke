@@ -49,7 +49,7 @@
 				{#if form?.fieldErrors?.message}<p id="contact-message-error">{form.fieldErrors.message}</p>{/if}
 			</div>
 			<div hidden><label for="contact-website">Lämna tomt</label><input id="contact-website" name="website" tabindex="-1" autocomplete="off" /></div>
-			<p id="contact-privacy">Skriv inte personnummer, hälsouppgifter eller dagbokstext. Uppgifterna skickas till vår support så att vi kan hantera din fråga. Läs vår <a href="/integritet">integritetspolicy</a>.</p>
+			<p id="contact-privacy">Skriv inte personnummer, hälsouppgifter eller dagbokstext. Din e-postadress och ditt meddelande skickas till vår support via e-post så att vi kan hantera din fråga. Läs vår <a href="/integritet">integritetspolicy</a>.</p>
 			<button type="submit" disabled={pending}>{pending ? 'Skickar…' : 'Skicka meddelande'}</button>
 		</form>
 	{:else}

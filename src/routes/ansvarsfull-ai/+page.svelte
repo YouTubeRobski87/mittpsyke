@@ -86,10 +86,9 @@
 		Konton har egna, skyddade samtal. {dataflowCopy.accountChat.storage}
 		Inloggad kan chatten också spara ett kort AI-minne med högst tio teman för kontinuitet mellan samtal,
 		se <a href="/integritet#ai-minne" class="underline hover:no-underline">AI-minne</a>.
-		Använder du chatten utan att logga in ser det annorlunda ut: {dataflowCopy.guestChat.retention}
-		I båda fallen gäller samma princip: dina samtal är inte offentliga
-		och delas inte som träningsdata för andra syften. Fullständig information om vilka uppgifter som
-		sparas och varför finns i
+		För chatt utan konto gäller följande. {dataflowCopy.guestChat.aiTransfer}
+		{dataflowCopy.guestChat.retention} {dataflowCopy.providerRetention}
+		Mer om vad som sparas och varför finns i
 		<a href="/integritet" class="underline hover:no-underline">integritetspolicyn</a>.
 	</p>
 
