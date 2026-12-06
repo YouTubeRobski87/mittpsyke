@@ -131,7 +131,7 @@ console.log({ width: metadata.width, height: metadata.height, hasAlpha: metadata
 await mkdir(folder, { recursive: true });
 for (const width of widths) {
   const output = await sharp(source)
-    .resize(width, { withoutEnlargement: true })
+    .resize({ width, withoutEnlargement: true })
     .webp({ quality: 88, effort: 6, smartSubsample: true })
     .toFile(folder + '/' + name + '-' + width + '.webp');
   console.log(output.width, output.height, output.size);
