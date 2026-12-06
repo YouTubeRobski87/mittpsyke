@@ -131,8 +131,15 @@ export const POST: RequestHandler = async ({ request }) => {
 	const guard = resolveDeterministicRiskGuard(userMessage);
 	if (guard) return json({ success: true, reflection: guard.reply, crisis: true });
 
+	if (!(await hasDiaryAiConsent(serviceClient, user.id))) {
+		return errorResponse('Consent required for sensitive diary AI features.', 403);
+	}
+
 	try {
-		const result = await generateAIText(buildCheckinReflectionRequest(userMessage));
+		const result = await generateAIText({ ...buildCheckinReflectionRequest(userMessage), maxRetries: 0 });
+		if (!(await hasDiaryAiConsent(serviceClient, user.id))) {
+			return errorResponse('Consent required for sensitive diary AI features.', 403);
+		}
 		return json({
 			success: true,
 			reflection: result.text || CHECKIN_REFLECTION_FALLBACK

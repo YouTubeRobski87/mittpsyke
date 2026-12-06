@@ -89,9 +89,13 @@ export class OpenAITextProvider implements AITextProvider {
 			if (useConfidentialTransport && !this.confidentialCompletion) {
 				throw new AITextGenerationError('configuration', 'Konfidentiell AI-transport saknas.');
 			}
+			const options = {
+				timeout: request.timeoutMs,
+				...(request.maxRetries === 0 ? { maxRetries: 0 } : {})
+			};
 			const completion = useConfidentialTransport && this.confidentialCompletion
 				? await this.confidentialCompletion(params, request.timeoutMs)
-				: await this.client.chat.completions.create(params, { timeout: request.timeoutMs });
+				: await this.client.chat.completions.create(params, options);
 			const choice = completion?.choices?.[0];
 			const text = choice?.message?.content?.trim();
 			if (choice?.finish_reason === 'length') {

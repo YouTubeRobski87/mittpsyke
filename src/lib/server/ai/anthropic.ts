@@ -122,6 +122,7 @@ export type ClaudeRequest = {
 	 */
 	maxTokens: number;
 	timeoutMs?: number;
+	maxRetries?: 0;
 	/**
 	 * Styr hur djupt modellen tänker. 'low' håller latensen nere för korta,
 	 * väldefinierade uppgifter; höj för uppgifter som kräver mer resonemang.
@@ -191,7 +192,7 @@ export async function callClaude(request: ClaudeRequest): Promise<string | null>
 			system: request.system,
 			messages,
 			...thinkingOptions(model, request.effort)
-		});
+		}, request.maxRetries === 0 ? { maxRetries: 0 } : undefined);
 
 		logUsage(request.label, model, response.usage);
 

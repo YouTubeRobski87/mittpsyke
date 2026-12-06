@@ -80,12 +80,14 @@ describe('direkt ingång till den befintliga chatten', () => {
 				match[1]
 			);
 		}
-		// Den enda direkta upplåsningen står omedelbart efter samtyckesbegäran,
-		// som kastar vid allt annat än serverns OK (se consent-client.test.ts).
+		// Upplåsningen kräver ett serverbeviljat scope och, för konton, sparat hälsosamtycke.
 		expect(chatWindow.match(/hasSensitiveDataConsent = true;/g)).toHaveLength(1);
-		expect(chatWindow).toMatch(
-			/await requestChatAiConsent\(fetch, session\?\.access_token \?\? null\);\s*hasSensitiveDataConsent = true;/
-		);
+		const grantScope = chatWindow.indexOf('await requestChatAiConsent(fetch, session?.access_token ?? null);');
+		const saveHealthConsent = chatWindow.indexOf('if (session) await persistUserConsent(createHealthConsentRecord());');
+		const unlock = chatWindow.indexOf('hasSensitiveDataConsent = true;');
+		expect(grantScope).toBeGreaterThan(-1);
+		expect(saveHealthConsent).toBeGreaterThan(grantScope);
+		expect(unlock).toBeGreaterThan(saveHealthConsent);
 	});
 
 	it('kräver fortfarande en aktiv kryssruta innan samtycket kan lämnas', () => {

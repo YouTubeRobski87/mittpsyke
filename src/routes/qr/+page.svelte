@@ -11,7 +11,7 @@
 
 	const srcParam = $derived(page.url.searchParams.get('src')?.trim() || '');
 
-	let lastTrackedSearch = $state('');
+	let lastTrackedSearch = $state<string | null>(null);
 
 	$effect(() => {
 		if (!browser) return;

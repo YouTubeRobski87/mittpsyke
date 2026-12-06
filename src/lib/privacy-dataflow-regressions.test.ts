@@ -4,6 +4,7 @@ import {
 	getAnalyticsCampaignFields,
 	getAnalyticsLandingPageParams,
 	getAnalyticsPageFields,
+	getAnalyticsQrParams,
 	getAnalyticsPageTitle,
 	sanitizeAnalyticsHref,
 	sanitizeAnalyticsPath,
@@ -99,13 +100,24 @@ describe('privacy-safe navigation and analytics', () => {
 			campaign_source: 'tiktok',
 			campaign_medium: 'paid',
 			campaign_name: 'host',
-			campaign_term: 'angest',
+			campaign_term: undefined,
 			campaign_content: 'video_a',
-			campaign_id: '42'
+			campaign_id: undefined
 		});
 		// Klick-id, övriga parametrar och fragment följer aldrig med.
 		const sent = JSON.stringify(getAnalyticsCampaignFields(url));
 		expect(sent).not.toMatch(/KLICKID|privat|frag/);
+	});
+
+	it('bevarar tillåtna QR-källor och utesluter råa och URL-kodade markörer', () => {
+		expect(getAnalyticsQrParams(' flyer ')).toEqual({ src: 'flyer' });
+		for (const src of ['f7syntheticmarker', 'person%40example.invalid', 'flyer/person']) {
+			expect(getAnalyticsQrParams(src)).toEqual({});
+			const url = new URL('https://mittpsyke.se/qr?src=' + src + '&utm_source=' + src);
+			expect(getAnalyticsQrParams(url.searchParams.get('src'))).toEqual({});
+			expect(getAnalyticsCampaignFields(url).campaign_source).toBeUndefined();
+		}
+		expect(shouldLoadAhrefs('/qr')).toBe(false);
 	});
 
 	it('nollställer kampanjfälten på sidor utan kampanj och släpper inget som liknar e-post', () => {
@@ -119,7 +131,7 @@ describe('privacy-safe navigation and analytics', () => {
 			new URL(`https://mittpsyke.se/?utm_source=namn%40example.com&utm_campaign=${'x'.repeat(300)}`)
 		);
 		expect(unsafe.campaign_source).toBeUndefined();
-		expect(unsafe.campaign_name).toHaveLength(100);
+		expect(unsafe.campaign_name).toBeUndefined();
 
 		// Fälten sätts i samma 'set' som den sanerade sidkontexten, så även ett
 		// event före page_view (chat_open på /chat) bär kampanjen.

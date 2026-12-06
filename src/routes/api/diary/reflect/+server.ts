@@ -81,8 +81,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		}
 	}
 
+	if (!(await hasDiaryAiConsent(serviceClient, user.id))) {
+		return json({ error: 'Consent required for sensitive diary AI features.' }, { status: 403 });
+	}
+
 	try {
-		const result = await generateAIText(buildDiaryReflectionRequest(text));
+		const result = await generateAIText({ ...buildDiaryReflectionRequest(text), maxRetries: 0 });
+		if (!(await hasDiaryAiConsent(serviceClient, user.id))) {
+			return json({ error: 'Consent required for sensitive diary AI features.' }, { status: 403 });
+		}
 		return json({ reflection: result.text || DIARY_REFLECTION_FALLBACK });
 	} catch (err) {
 		console.error('Reflection API error:', err);

@@ -16,6 +16,7 @@
 	import {
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
+		createHealthConsentRecord,
 		grantSensitiveConsent,
 		type HealthConsentRecord
 	} from '$lib/consent';
@@ -953,7 +954,7 @@
 			data: { session }
 		} = await supabase.auth.getSession();
 
-		if (!session) return;
+		if (!session) throw new Error('Samtycket kunde inte sparas.');
 
 		const { error } = await supabase.auth.updateUser({
 			data: {
@@ -961,14 +962,12 @@
 			}
 		});
 
-		if (!error) {
-			await supabase.auth.refreshSession();
-		}
+		if (error) throw new Error('Samtycket kunde inte sparas.');
 	}
 
 	/**
 	 * Servern är facit i båda lägena, men på två skilda sätt:
-	 *   inloggad → raden i user_ai_consents (V3.2)
+	 *   inloggad → aktuellt hälsosamtycke i Auth och separat chatt-scope
 	 *   gäst     → den signerade HttpOnly-cookien (V3.3)
 	 *
 	 * localStorage används fortfarande av äldre ytor, men styr inte längre om
@@ -1005,16 +1004,14 @@
 		// sitt meddelande, och chatten förblir låst (fail-closed). Inget nedan
 		// körs förrän servern beviljat samtycket.
 		await requestChatAiConsent(fetch, session?.access_token ?? null);
-		hasSensitiveDataConsent = true;
+		if (session) await persistUserConsent(createHealthConsentRecord());
 
-		// localStorage och user_metadata skrivs kvar för äldre ytor
-		// (analys, framsteg, insikter, incheckningen), men är inte
-		// auktorisation för AI-anropet. Skrivs först när servern beviljat,
-		// så en avvisad begäran aldrig lämnar en lokal post efter sig.
+		// Den lokala hälsoposten finns kvar för andra ytor. Den skrivs först
+		// efter godkänt AI-scope och, för konton, sparat hälsosamtycke i Auth.
 		// Gästens lokala post behövs så att en gäst som samtyckt i chatten inte
 		// tillfrågas igen på de äldre ytorna.
-		const consent = grantSensitiveConsent();
-		if (session) void persistUserConsent(consent);
+		grantSensitiveConsent();
+		hasSensitiveDataConsent = true;
 	}
 
 	/**

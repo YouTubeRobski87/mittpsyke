@@ -171,7 +171,7 @@ function loadGtagScript(): Promise<void> {
  * körs lämnas med en hel sidladdning när besökaren går till en känslig sida.
  */
 export function shouldLoadAhrefs(pathname: string) {
-	return !/^\/(chat|sok)(\/|$)/i.test(pathname);
+	return !/^\/(chat|sok|qr)(\/|$)/i.test(pathname);
 }
 
 type AhrefsWindow = Window & { AhrefsAnalytics?: { sendEvent: (name: string) => void } };
@@ -273,10 +273,12 @@ export async function initializeAnalytics() {
 
 	analyticsInitPromise = Promise.all([loadGtagScript(), loadAhrefsScript()])
 		.then(() => {
+			if (!hasAnalyticsConsent()) return false;
 			gtag('consent', 'update', {
 				analytics_storage: 'granted'
 			});
 			gtag('js', new Date());
+			setSanitizedPageContext(gtag, new URL(window.location.href));
 			gtag('config', GA_MEASUREMENT_ID, { send_page_view: false });
 			analyticsInitialized = true;
 			return true;
@@ -349,23 +351,39 @@ const CAMPAIGN_FIELD_BY_PARAM = {
 	utm_content: 'campaign_content',
 	utm_id: 'campaign_id'
 } as const;
-const MAX_CAMPAIGN_VALUE_LENGTH = 100;
+// Värdena definieras här. Lägg bara till godkända, icke-personliga kampanjkoder.
+const CAMPAIGN_VALUES = {
+	utm_source: ['qr', 'tiktok', 'instagram', 'facebook', 'google', 'newsletter'],
+	utm_medium: ['qr', 'paid', 'social', 'email', 'print'],
+	utm_campaign: ['host'],
+	utm_term: [],
+	utm_content: ['video_a'],
+	utm_id: []
+} satisfies Record<keyof typeof CAMPAIGN_FIELD_BY_PARAM, readonly string[]>;
+
+const QR_SOURCES = ['qr', 'flyer', 'poster', 'kort', 'affisch', 'visitkort', 'event'] as const;
+
+export function getAnalyticsQrParams(src?: string | null): { src?: string } {
+	const value = src?.trim().toLowerCase();
+	const approved = QR_SOURCES.find((source) => source === value);
+	return approved ? { src: approved } : {};
+}
 
 type CampaignField = (typeof CAMPAIGN_FIELD_BY_PARAM)[keyof typeof CAMPAIGN_FIELD_BY_PARAM];
 
 /**
  * Eftersom sidadressen skickas utan query kan GA4 inte läsa utm_* ur den, och
  * varje kampanjbesök hamnade som (direct). Kampanjen följer i stället med som
- * GA4:s egna kampanjfält. Värdena är etiketter som länkens avsändare satt, inte
- * användarens text; något som liknar en e-postadress tas ändå bort. Saknade
- * fält blir undefined, vilket i gtag tar bort ett tidigare satt värde.
+ * GA4:s egna kampanjfält. Bara godkända etiketter skickas. undefined tar
+ * bort ett tidigare satt värde i gtag.
  */
 export function getAnalyticsCampaignFields(url: URL): Record<CampaignField, string | undefined> {
 	const fields = {} as Record<CampaignField, string | undefined>;
 
-	for (const [param, field] of Object.entries(CAMPAIGN_FIELD_BY_PARAM) as [string, CampaignField][]) {
-		const value = url.searchParams.get(param)?.trim().slice(0, MAX_CAMPAIGN_VALUE_LENGTH);
-		fields[field] = value && !value.includes('@') ? value : undefined;
+	for (const [param, field] of Object.entries(CAMPAIGN_FIELD_BY_PARAM) as [keyof typeof CAMPAIGN_FIELD_BY_PARAM, CampaignField][]) {
+		const value = url.searchParams.get(param)?.trim().toLowerCase();
+		const allowed: readonly string[] = CAMPAIGN_VALUES[param];
+		fields[field] = allowed.find((candidate) => candidate === value);
 	}
 
 	return fields;
@@ -738,15 +756,15 @@ export function trackScrollToHowItWorks() {
 }
 
 export function trackQrLandingView(src?: string | null) {
-	trackEvent('qr_landing_view', src ? { src } : {});
+	trackEvent('qr_landing_view', getAnalyticsQrParams(src));
 }
 
 export function trackQrCtaPrimaryClick(src?: string | null) {
-	trackEvent('qr_cta_primary_click', src ? { src } : {});
+	trackEvent('qr_cta_primary_click', getAnalyticsQrParams(src));
 }
 
 export function trackQrCtaSecondaryClick(src?: string | null) {
-	trackEvent('qr_cta_secondary_click', src ? { src } : {});
+	trackEvent('qr_cta_secondary_click', getAnalyticsQrParams(src));
 }
 
 export function trackDiaryCtaClick(variant: string) {

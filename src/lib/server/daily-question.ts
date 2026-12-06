@@ -227,19 +227,22 @@ function isValidQuestion(value: string) {
 	return question.length > 0 && question.length <= 200 && !question.includes('!') && words.length <= 15;
 }
 
-async function generateQuestionWithClaude(context: DailyQuestionContext) {
+async function generateQuestionWithClaude(context: DailyQuestionContext, hasConsent: () => Promise<boolean>) {
 	// Två försök: modellen kan svara med en fråga som inte klarar isValidQuestion
 	// (för lång, utropstecken, för många ord). Ett tekniskt fel ger däremot null
 	// och då är ett omtag meningslöst — då går vi direkt på reservfrågan.
 	for (let attempt = 0; attempt < 2; attempt += 1) {
+		if (!(await hasConsent())) return null;
 		const text = await callClaude({
 			label: 'daily-question',
+			maxRetries: 0,
 			system: SYSTEM_PROMPT,
 			prompt: JSON.stringify(context),
 			maxTokens: AI_MAX_TOKENS,
 			timeoutMs: AI_TIMEOUT_MS
 		});
 
+		if (!(await hasConsent())) return null;
 		if (!text) break;
 
 		const question = cleanQuestion(text);
@@ -320,7 +323,7 @@ export async function readTodaysDailyQuestion(
 	return existing.data ?? null;
 }
 
-export async function getOrCreateDailyQuestion(supabase: SupabaseClient, user: User) {
+export async function getOrCreateDailyQuestion(supabase: SupabaseClient, user: User, hasConsent: () => Promise<boolean>) {
 	const today = getStockholmDateKey();
 	const cached = await readTodaysDailyQuestion(supabase, user.id);
 	if (cached) return { question: cached, safety: false };
@@ -341,7 +344,8 @@ export async function getOrCreateDailyQuestion(supabase: SupabaseClient, user: U
 		};
 	}
 
-	const questionText = await generateQuestionWithClaude(context);
+	const questionText = await generateQuestionWithClaude(context, hasConsent);
+	if (questionText === null) return null;
 	const inserted = await supabase
 		.from('daily_questions')
 		.insert({
@@ -372,9 +376,10 @@ export async function getOrCreateDailyQuestion(supabase: SupabaseClient, user: U
 	return { question: inserted.data, safety: false };
 }
 
-export async function regenerateDailyQuestion(supabase: SupabaseClient, user: User) {
+export async function regenerateDailyQuestion(supabase: SupabaseClient, user: User, hasConsent: () => Promise<boolean>) {
 	const today = getStockholmDateKey();
-	const current = await getOrCreateDailyQuestion(supabase, user);
+	const current = await getOrCreateDailyQuestion(supabase, user, hasConsent);
+	if (!current) return null;
 
 	if (current.safety) return current;
 	if (current.question.regenerations >= MAX_REGENERATIONS) {
@@ -395,7 +400,8 @@ export async function regenerateDailyQuestion(supabase: SupabaseClient, user: Us
 		};
 	}
 
-	const questionText = await generateQuestionWithClaude(context);
+	const questionText = await generateQuestionWithClaude(context, hasConsent);
+	if (questionText === null) return null;
 	const updated = await supabase
 		.from('daily_questions')
 		.update({
