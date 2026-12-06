@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArticleImage from '$lib/components/ArticleImage.svelte';
 	import ArticleEarlyStep from '$lib/components/ArticleEarlyStep.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
@@ -80,7 +81,7 @@
 	</header>
 
 	{#if article.image}
-		<img class="featured-image" src={article.image} alt={article.title} loading="eager" decoding="async" />
+		<ArticleImage class="featured-image" src={article.image} alt={article.title} sizes="(min-width: 820px) 775px, calc(100vw - clamp(2.1rem, 8vw, 2.8rem))" />
 	{/if}
 
 	<div class="article-content">
@@ -180,7 +181,7 @@
 		opacity: 0.64;
 	}
 
-	.featured-image {
+	.soro-article :global(.featured-image) {
 		width: 100%;
 		max-height: 420px;
 		margin-top: 1.35rem;
