@@ -141,7 +141,7 @@ for (const width of widths) {
 
 - Välj bredder utifrån bildrutorna i kort och artikel vid olika pixeltäthet. Ta bort bredder över originalets mått och kontrollera att varje bredd i `srcset` stämmer med filens faktiska bredd. Kontrollera EXIF-orientering, färgprofil och alfa på nya original innan kodning.
 - Registrera originalets exakta URL, faktiska dimensioner och variantbredder i `src/lib/components/ArticleImage.svelte`. Lägg till WebP-filerna och uppdatera bildtestet i samma ändring. Behåll originalfilen och dess URL i CMS och Open Graph.
-- Använd ett nytt filprefix vid en motivändring eller om varianterna behöver ersättas efter publicering. Granska den nya uppsättningen i mobil och desktop, kör bildtestet och kontrollera att varje kandidat hamnar under uild/client/uploads/article-variants/ och att webbläsaren hämtar en kandidat per bild.
+- Använd ett nytt filprefix vid en motivändring eller om varianterna behöver ersättas efter publicering. Granska den nya uppsättningen i mobil och desktop, kör bildtestet och kontrollera att varje kandidat hamnar under `build/client/uploads/article-variants/` och att webbläsaren hämtar en kandidat per bild.
 
 ## Slutkontroll inför pull request
 
