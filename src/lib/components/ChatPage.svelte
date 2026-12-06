@@ -136,6 +136,8 @@
 	<meta property="og:title" content={pageMeta.title} />
 	<meta property="og:description" content={pageMeta.description} />
 	<meta property="og:type" content="website" />
+	<meta name="twitter:title" content={pageMeta.title} />
+	<meta name="twitter:description" content={pageMeta.description} />
 	{@html `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',

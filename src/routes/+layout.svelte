@@ -32,6 +32,7 @@
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_CONTACT_PATH } from '$lib/contact';
 	import { GENERAL_SAFETY_COPY } from '$lib/safety-copy';
 	import { canonicalUrl, PUBLIC_SITE_ORIGIN } from '$lib/seo';
+	import { getPageHeadOwnership } from '$lib/seo-head-ownership';
 	import { positioningCopy } from '$lib/positioning-copy';
 	import { clearAccountChatHistory, getLocalStorageSafely } from '$lib/state/chat-memory';
 	import { page } from '$app/state';
@@ -153,6 +154,7 @@
 	const ogDescription = $derived(page.data?.description || fallbackDescription);
 	const ogImage = $derived(page.data?.ogImage ?? canonicalUrl('/og-image.png'));
 	const pageCanonical = $derived(page.data?.canonical ?? canonicalUrl(page.url.pathname));
+	const pageHead = $derived(getPageHeadOwnership(page.error ? null : page.route.id));
 
 	function getProfileName(profileDisplayName: string | null, sessionUser: User | null) {
 		const metadata = sessionUser?.user_metadata as Record<string, unknown> | undefined;
@@ -758,37 +760,48 @@
 			content="MittPsyke är tillfälligt under konstruktion medan vi arbetar med förbättringar."
 		/>
 	{:else}
-		<title>{page.data?.title ? `${page.data.title} | MittPsyke` : 'Psykiskt stöd online | Verktyg mot ångest | MittPsyke'}</title>
+		{#if !page.error && !pageHead.title}
+			<title>{page.data?.title ? `${page.data.title} | MittPsyke` : 'Psykiskt stöd online | Verktyg mot ångest | MittPsyke'}</title>
+		{/if}
 
-		<meta
-			name="description"
-			content={ogDescription}
-		/>
+		{#if !pageHead.description}
+			<meta name="description" content={ogDescription} />
+		{/if}
 
-		{#if isPrivateOrUtilityPage || page.data?.noindex}
+		{#if !pageHead.robots && (isPrivateOrUtilityPage || page.data?.noindex)}
 			<meta name="robots" content="noindex, nofollow" />
 		{/if}
 		<meta name="author" content="MittPsyke" />
 
-		<meta property="og:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
-		<meta
-			property="og:description"
-			content={ogDescription}
-		/>
-		<meta property="og:type" content={page.data?.ogType ?? 'website'} />
+		{#if !pageHead.ogText}
+			<meta property="og:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
+			<meta
+				property="og:description"
+				content={ogDescription}
+			/>
+		{/if}
+		{#if !pageHead.ogType}
+			<meta property="og:type" content={page.data?.ogType ?? 'website'} />
+		{/if}
 		<meta property="og:site_name" content="MittPsyke" />
 
-		<meta property="og:url" content={pageCanonical} />
+		{#if !pageHead.ogUrl}
+			<meta property="og:url" content={pageCanonical} />
+		{/if}
 		<meta property="og:image" content={ogImage} />
 
 		<link rel="alternate" hreflang="sv" href={pageCanonical} />
 
-		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
-		<meta
-			name="twitter:description"
-			content={ogDescription}
-		/>
+		{#if !pageHead.twitterCard}
+			<meta name="twitter:card" content="summary_large_image" />
+		{/if}
+		{#if !pageHead.twitterText}
+			<meta name="twitter:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
+			<meta
+				name="twitter:description"
+				content={ogDescription}
+			/>
+		{/if}
 		<meta name="twitter:image" content={ogImage} />
 		{@html `<script type="application/ld+json">${JSON.stringify(organizationJsonLd)}<\/script>`}
 		{@html `<script type="application/ld+json">${JSON.stringify(webApplicationJsonLd)}<\/script>`}
