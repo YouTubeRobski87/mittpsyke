@@ -1,0 +1,195 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+import { expect, it } from 'vitest';
+import { HEALTH_CONSENT_STORAGE_KEY, createHealthConsentRecord } from '$lib/consent';
+import { buildProgressAnalysis } from '$lib/server/progress-analysis';
+import { parseProgressPeriod } from '$lib/server/progress-rows';
+
+it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke', async () => {
+	let consent: ReturnType<typeof createHealthConsentRecord> | null = null;
+	let pending = false;
+	let holdNextRead = false;
+	let releaseRead = () => {};
+	const account = { id: 'synthetic-account', user_metadata: {} };
+	const authorizedResponse = (period: ReturnType<typeof parseProgressPeriod>) => ({
+		analysis: buildProgressAnalysis([], period), lighterDays: null, support: null
+	});
+
+	const fixtureDir = await mkdtemp(join(tmpdir(), 'mittpsyke-progress-consent-'));
+	const server = await createServer({
+		configFile: false,
+		cacheDir: join(fixtureDir, 'vite'),
+		envDir: fixtureDir,
+		logLevel: 'error',
+		server: { host: '127.0.0.1', port: 0 },
+		optimizeDeps: { entries: ['src/routes/+layout.svelte', 'src/routes/framsteg/+page.svelte'] },
+		plugins: [tailwindcss(), await sveltekit({
+			outDir: join(fixtureDir, 'kit'), preprocess: vitePreprocess()
+		}), {
+			name: 'progress-health-consent-fixture',
+			enforce: 'pre',
+			load(id) {
+				const file = id.replaceAll('\\', '/');
+				if (file.endsWith('/src/lib/supabase.ts')) return `
+					const user = ${JSON.stringify(account)};
+					const session = { user, access_token: 'synthetic-token' };
+					export const supabase = { auth: {
+						getUser: async () => ({ data: { user: { ...user, user_metadata: {
+							health_data_processing_consent: await fetch('/fixture/consent').then(r => r.json())
+						} } }, error: null }),
+						getSession: async () => ({ data: { session } }),
+						updateUser: async ({ data }) => {
+							await fetch('/fixture/consent', { method: 'PUT', body: JSON.stringify(data.health_data_processing_consent) });
+							return { error: null };
+						},
+						onAuthStateChange: () => {
+							window.progressFixtureHydrated = true;
+							return { data: { subscription: { unsubscribe() {} } } };
+						}
+					}, from: () => ({ select: () => ({ eq: () => ({
+						maybeSingle: async () => ({ data: null, error: null })
+					}) }) }) };
+				`;
+				if (file.endsWith('/src/hooks.server.ts')) return `
+					export const handle = ({ event, resolve }) => {
+						event.locals.supabase = { auth: { getUser: async () => ({ data: { user: ${JSON.stringify(account)} }, error: null }) } };
+						return resolve(event);
+					};
+				`;
+				if (file.endsWith('/src/routes/framsteg/+page.server.ts')) return `
+					export const load = () => ({ isAnonymous: false, entriesStatus: 'ready',
+						entryCount: 6, initialSceneBand: 'day', diaryActivityDays: {}, eveningPatternRows: [] });
+				`;
+			},
+			configureServer(vite) {
+				vite.middlewares.use(async (req, res, next) => {
+					const url = new URL(req.url ?? '/', 'http://localhost');
+					if (url.pathname === '/fixture/settings') {
+						res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Inställningar</title>');
+					} else if (url.pathname === '/fixture/consent') {
+						if (req.method === 'PUT') {
+							const chunks: Buffer[] = [];
+							for await (const chunk of req) chunks.push(chunk);
+							consent = JSON.parse(Buffer.concat(chunks).toString());
+						}
+						res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(consent));
+					} else if (url.pathname === '/api/diary/insights') {
+						if (holdNextRead) {
+							holdNextRead = false;
+							pending = true;
+							await new Promise<void>((resolve) => { releaseRead = resolve; });
+						}
+						const data = authorizedResponse(parseProgressPeriod(url.searchParams.get('period')));
+						res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data));
+					} else if (url.pathname.startsWith('/api/')) {
+						res.writeHead(200, { 'content-type': 'application/json' }).end('{}');
+					} else next();
+				});
+			}
+		}]
+	});
+	let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+	try {
+		await server.listen();
+		const address = server.httpServer?.address();
+		if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+		const base = `http://127.0.0.1:${address.port}`;
+		browser = await chromium.launch({
+			executablePath: process.env.CHROME_BIN ?? (process.platform === 'win32'
+				? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome')
+		});
+		const context = await browser.newContext();
+		await context.route('**/*', (route) =>
+			new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+		const insights = await context.newPage();
+		const pageErrors: string[] = [];
+		insights.on('pageerror', (error) => pageErrors.push(error.message));
+		insights.on('console', (message) => {
+			if (message.type() === 'error') pageErrors.push(message.text());
+		});
+		const settings = await context.newPage();
+		await settings.goto(`${base}/fixture/settings`);
+		await settings.evaluate(({ key, record }) => localStorage.setItem(key, JSON.stringify(record)),
+			{ key: HEALTH_CONSENT_STORAGE_KEY, record: createHealthConsentRecord() });
+		await insights.goto(`${base}/framsteg?tab=insights`);
+		const grant = insights.getByRole('dialog', { name: 'Se analys av dina mönster' }).getByRole('button');
+		const card = insights.getByTestId('lighter-days');
+		await expect.poll(async () => ({
+			hydrated: await insights.evaluate('window.progressFixtureHydrated === true'), errors: pageErrors
+		}), { timeout: 20000 }).toMatchObject({ hydrated: true });
+		await grant.waitFor();
+		expect(await card.count()).toBe(0);
+		await grant.click();
+		await expect.poll(() => consent?.accepted).toBe(true);
+		await card.waitFor();
+
+		holdNextRead = true;
+		await insights.locator('[aria-label="Välj tidsperiod"] button').nth(1).click();
+		await expect.poll(() => pending).toBe(true);
+		const abortedRead = insights.waitForEvent('requestfailed', {
+			predicate: (request) => new URL(request.url()).pathname === '/api/diary/insights'
+		});
+		await settings.evaluate(async (key) => {
+			await fetch('/fixture/consent', { method: 'PUT', body: 'null' });
+			localStorage.removeItem(key);
+		}, HEALTH_CONSENT_STORAGE_KEY);
+		await grant.waitFor();
+		await abortedRead;
+		releaseRead();
+		expect(await card.count()).toBe(0);
+		await grant.click();
+		await card.waitFor();
+		await expect.poll(() => consent?.accepted).toBe(true);
+
+		// Även en redan mottagen svarskropp kan bli färdig efter återkallelsen,
+		// trots att AbortController har avbrutit själva nätverksanropet.
+		await insights.evaluate(() => {
+			const request = window.fetch.bind(window);
+			window.fetch = async (input, init) => {
+				const response = await request(input, init);
+				if (typeof input !== 'string' || !input.startsWith('/api/diary/insights?')) return response;
+				window.fetch = request;
+				const read = response.json.bind(response);
+				response.json = async () => {
+					const payload = await read();
+					await new Promise<void>((resume) => {
+						document.addEventListener('release-insights-body', () => resume(), { once: true });
+						document.body.dataset.insightsBodyPending = 'true';
+					});
+					document.body.dataset.insightsBodyDelivered = 'true';
+					return new Proxy(payload, {
+						get(target, property) {
+							if (property === 'analysis') document.body.dataset.staleAnalysisRead = 'true';
+							return Reflect.get(target, property);
+						}
+					});
+				};
+				return response;
+			};
+		});
+		await insights.locator('[aria-label="Välj tidsperiod"] button').first().click();
+		await insights.locator('body[data-insights-body-pending="true"]').waitFor();
+		await settings.evaluate(async (key) => {
+			await fetch('/fixture/consent', { method: 'PUT', body: 'null' });
+			localStorage.removeItem(key);
+		}, HEALTH_CONSENT_STORAGE_KEY);
+		await grant.waitFor();
+		await insights.evaluate(() => document.dispatchEvent(new Event('release-insights-body')));
+		await insights.locator('body[data-insights-body-delivered="true"]').waitFor();
+		expect(await insights.locator('body[data-stale-analysis-read="true"]').count()).toBe(0);
+		expect(await card.count()).toBe(0);
+		expect(pageErrors).toEqual([]);
+	} finally {
+		releaseRead();
+		await browser?.close();
+		await server.close();
+		if (dirname(resolve(fixtureDir)) !== resolve(tmpdir())) throw new Error('Unexpected fixture directory');
+		await rm(fixtureDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
+	}
+}, 65000);

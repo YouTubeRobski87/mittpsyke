@@ -89,10 +89,12 @@
 		trackProgressViewOpened
 	} from '$lib/analytics';
 	import {
+		HEALTH_CONSENT_STORAGE_KEY,
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
+		createHealthConsentRecord,
 		grantSensitiveConsent,
-		hasSensitiveConsent
+		hasHealthConsentInMetadata
 	} from '$lib/consent';
 	import { supabase } from '$lib/supabase';
 	import RecentPeriodChart from '$lib/components/RecentPeriodChart.svelte';
@@ -542,7 +544,9 @@
 	let hasTrackedInsightOpened = false;
 	let insightsLoading = $state(false);
 	let insightsError = $state('');
-	let hasSensitiveDataConsent = $state(browser ? hasSensitiveConsent() : false);
+	let hasSensitiveDataConsent = $state(false);
+	let insightsRequest: AbortController | null = null;
+	let healthConsentCheck = 0;
 	let insightsVisible = $state(false);
 	// Samma serverkälla som Dashboard: alla sparade rader i diary, utan tidsgräns.
 	const entryCount = $derived(data.entryCount ?? 0);
@@ -956,6 +960,7 @@
 			!hasSensitiveDataConsent ||
 			!insightsVisible ||
 			insightsLoading ||
+			insightsError ||
 			loadedInsightsPeriod === selectedPeriod
 		) {
 			return;
@@ -1039,14 +1044,41 @@
 		}
 
 		void loadProgressData();
-		hasSensitiveDataConsent = hasSensitiveConsent();
 		if (browser) {
 			localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
 		}
 		insightsVisible = true;
-		maybeLoadInsights();
+		void refreshHealthConsent();
 
-		return cleanupSceneWatchers;
+		const onConsentStorage = (event: StorageEvent) => {
+			if (event.key === HEALTH_CONSENT_STORAGE_KEY || event.key === null) void refreshHealthConsent();
+		};
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) void refreshHealthConsent();
+		};
+		let authRefreshTimer: number | undefined;
+		const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+			if (event !== 'USER_UPDATED' && event !== 'SIGNED_OUT' && event !== 'SIGNED_IN') return;
+			clearInsights();
+			window.clearTimeout(authRefreshTimer);
+			// Auth-anropet körs utanför Supabase-callbacken så att dess lås kan släppas.
+			if (event !== 'SIGNED_OUT') authRefreshTimer = window.setTimeout(refreshHealthConsent);
+		});
+		window.addEventListener('storage', onConsentStorage);
+		window.addEventListener('focus', refreshHealthConsent);
+		window.addEventListener('pagehide', clearInsights);
+		window.addEventListener('pageshow', onPageShow);
+
+		return () => {
+			subscription.unsubscribe();
+			window.clearTimeout(authRefreshTimer);
+			window.removeEventListener('storage', onConsentStorage);
+			window.removeEventListener('focus', refreshHealthConsent);
+			window.removeEventListener('pagehide', clearInsights);
+			window.removeEventListener('pageshow', onPageShow);
+			clearInsights();
+			cleanupSceneWatchers();
+		};
 	});
 
 	// Ytan mäts om så fort scenrutan byts ut eller Balder flyttar till en annan
@@ -1076,10 +1108,37 @@
 		}
 	});
 
+	function clearInsights() {
+		healthConsentCheck++;
+		hasSensitiveDataConsent = false;
+		insightsRequest?.abort();
+		insightsRequest = null;
+		insightsLoading = false;
+		insightsError = '';
+		loadedInsightsData = null;
+		loadedInsightsPeriod = null;
+	}
+
+	async function refreshHealthConsent() {
+		clearInsights();
+		const check = healthConsentCheck;
+		try {
+			const { data: { user }, error } = await supabase.auth.getUser();
+			if (check !== healthConsentCheck) return;
+			hasSensitiveDataConsent = !error && Boolean(
+				user && !user.is_anonymous && hasHealthConsentInMetadata(user.user_metadata)
+			);
+		} catch {
+			// Vid Auth-fel förblir vyn tom tills en ny kontroll lyckas.
+		}
+	}
+
 	async function loadInsights() {
-		if (insightsLoading) return;
+		if (!hasSensitiveDataConsent || insightsLoading) return;
 		const requestedPeriod = selectedPeriod;
 
+		const insightsFetchController = new AbortController();
+		insightsRequest = insightsFetchController;
 		insightsLoading = true;
 		insightsError = '';
 
@@ -1088,18 +1147,18 @@
 				data: { session }
 			} = await supabase.auth.getSession();
 
+			if (insightsRequest !== insightsFetchController) return;
 			if (!session?.access_token) {
-				insightsError = 'Du behöver vara inloggad för att se din analys.';
-				loadedInsightsData = null;
+				clearInsights();
 				return;
 			}
 
-			const insightsFetchController = new AbortController();
 			const insightsFetchTimeout = setTimeout(() => {
 				insightsFetchController.abort();
 			}, 12000);
 
 			const response = await fetch(`/api/diary/insights?period=${requestedPeriod}`, {
+				cache: 'no-store',
 				headers: {
 					Authorization: `Bearer ${session.access_token}`,
 					[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
@@ -1114,6 +1173,11 @@
 				| { error?: string }
 				| null;
 
+			if (insightsRequest !== insightsFetchController) return;
+			if (response.status === 401 || response.status === 403) {
+				clearInsights();
+				return;
+			}
 			if (!response.ok || !result || !('analysis' in result)) {
 				insightsError =
 					result && 'error' in result && typeof result.error === 'string'
@@ -1142,26 +1206,27 @@
 				}
 			}
 		} catch {
-			insightsError = 'Kunde inte ladda analysen just nu.';
-			loadedInsightsData = null;
+			if (insightsRequest === insightsFetchController) {
+				insightsError = 'Kunde inte ladda analysen just nu.';
+				loadedInsightsData = null;
+				loadedInsightsPeriod = null;
+			}
 		} finally {
-			insightsLoading = false;
-			if (selectedPeriod !== requestedPeriod) void loadInsights();
+			if (insightsRequest === insightsFetchController) {
+				insightsRequest = null;
+				insightsLoading = false;
+				if (selectedPeriod !== requestedPeriod) void loadInsights();
+			}
 		}
 	}
 
-	function acceptSensitiveDataConsent() {
-		try {
-			grantSensitiveConsent();
-		} catch (error) {
-			console.error('Could not persist sensitive consent in localStorage:', error);
-		}
-		hasSensitiveDataConsent = true;
-		if (insightsVisible) {
-			void loadInsights();
-			return;
-		}
-		maybeLoadInsights();
+	async function acceptSensitiveDataConsent() {
+		const { error } = await supabase.auth.updateUser({
+			data: { health_data_processing_consent: createHealthConsentRecord() }
+		});
+		if (error) throw error;
+		grantSensitiveConsent();
+		await refreshHealthConsent();
 	}
 
 </script>
@@ -1276,6 +1341,7 @@
 								title="Se analys av dina mönster"
 								dataLabel="Dina sparade texter och humörvärden"
 								serviceLabel="MittPsykes regelbaserade mönsteranalys"
+									acceptLabel="Jag samtycker och vill se analysen"
 								onAccept={acceptSensitiveDataConsent}
 							/>
 						</section>

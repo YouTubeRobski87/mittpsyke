@@ -44,7 +44,7 @@ describe('Framstegsanalysens endpointkontrakt', () => {
 		expect(source).toContain('buildProgressAnalysis(rows, period');
 		expect(source).toContain('buildLighterDaysView(rows, period, themeOverrides)');
 		expect(source).toContain('buildSupportView(filterProgressRows(rows, period)');
-		expect(source).toMatch(/return json\(\{\s*analysis,\s*lighterDays,\s*support\s*\}\);/);
+		expect(source).toMatch(/return respond\(\{\s*analysis,\s*lighterDays,\s*support\s*\}\);/);
 		expect(source).not.toMatch(/openai|anthropic|generateAIText/i);
 	});
 

@@ -32,7 +32,7 @@ const endpoint = readFileSync(
 	'utf8'
 );
 
-/** Fälten endpointen faktiskt returnerar, lästa ur `return json({ ... })`. */
+/** Fälten endpointen faktiskt returnerar som JSON. */
 const SERVER_FIELDS = ['analysis', 'lighterDays', 'support'] as const;
 
 /**
@@ -64,7 +64,7 @@ function buildResponse(rows: DiaryInsightRow[], period: ProgressPeriodDays = 30)
 
 describe('svarsformen från /api/diary/insights', () => {
 	it('returnerar exakt analysis, lighterDays och support', () => {
-		expect(endpoint).toMatch(/return json\(\{\s*analysis,\s*lighterDays,\s*support\s*\}\);/);
+		expect(endpoint).toMatch(/return respond\(\{\s*analysis,\s*lighterDays,\s*support\s*\}\);/);
 		for (const field of REMOVED_RESPONSE_FIELDS) {
 			expect(endpoint).not.toContain(`${field}:`);
 		}
