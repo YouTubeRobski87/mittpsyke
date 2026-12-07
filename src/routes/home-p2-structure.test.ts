@@ -32,7 +32,7 @@ const sectionOf = (id: string) => {
 describe('Startsidans P2-struktur', () => {
 	it('har sektionerna i den nya ordningen', () => {
 		expect(h2s).toEqual([
-			'Så här kan det se ut efter en månad',
+			'Så här kan din återblick se ut efter en månad',
 			'Fyra steg, och sedan börjar det om',
 			'En lugn plats att komma tillbaka till',
 			'Kvällsincheckning',

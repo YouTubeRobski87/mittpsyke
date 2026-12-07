@@ -127,7 +127,7 @@
 					href="/chat"
 					onclick={() => trackCta('hero-primary')}
 				>
-					{data.content.cta_text}
+					{data.content.cta_text}{(/\bAI\b/i).test(data.content.cta_text) ? '' : ' med AI'}
 				</a>
 				<a
 					class="secondary-cta"

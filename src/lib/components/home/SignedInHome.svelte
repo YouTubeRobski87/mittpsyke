@@ -37,8 +37,8 @@
 	const canReadWritten = $derived(overview.entryCount >= MIN_PERIOD_SUMMARY_ENTRIES);
 	const signal = $derived(
 		hasEntries
-			? 'Det du sparar finns kvar. Efter några anteckningar till kan du i Framsteg läsa en text om det du har skrivit.'
-			: 'När du har sparat några anteckningar kan du i Framsteg läsa en text om det du har skrivit. Det finns inget att hålla igång.'
+			? 'Det du sparar finns kvar. Efter några anteckningar till kan du i Återblick läsa en text om det du har skrivit.'
+			: 'När du har sparat några anteckningar kan du i Återblick läsa en text om det du har skrivit. Det finns inget att hålla igång.'
 	);
 </script>
 
@@ -99,7 +99,7 @@
 					<span class="place-copy">
 						<span class="place-icon"><TrendingUp size={20} aria-hidden="true" /></span>
 						<span>
-							<strong>Framsteg</strong>
+							<strong>Återblick</strong>
 							<small>Se vad som återkommer i det du skrivit, över tid.</small>
 						</span>
 						<ArrowRight size={20} aria-hidden="true" />
@@ -114,7 +114,7 @@
 						</a>
 						<a href="/chat">
 							<MessageCircle size={19} aria-hidden="true" />
-							<span><strong>Chatta</strong><small>Prata en stund när det hjälper att sortera.</small></span>
+							<span><strong>Chatta med AI</strong><small>Prata en stund när det hjälper att sortera.</small></span>
 						</a>
 						<a href="/blogg">
 							<Newspaper size={19} aria-hidden="true" />

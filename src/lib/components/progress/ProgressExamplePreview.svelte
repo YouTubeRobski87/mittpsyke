@@ -1,18 +1,9 @@
 <script lang="ts">
-	// Märkt, påhittat exempel på vad Framstegs återblick kan visa efter en
-	// månad. Visas på startsidan (under "Se vad som återkommer.") och i Framsteg
-	// för den som inte är inloggad.
-	//
-	// Ersätter de tidigare suddiga korten, som antingen var tomma eller kunde
-	// läsas som riktiga värden. Allt här är påhittat och märkt som exempel på
-	// varje nivå: rubrik, etikett, siffror och citat. Dagarna heter "Exempeldag"
-	// i stället för riktiga datum, och inget hämtas från någon användare.
-	// Texterna ligger i $lib/progress-example så att språkreglerna kan testas.
+	import { Leaf, MoonStar } from 'lucide-svelte';
 	import {
 		EXAMPLE_PREVIEW_HEADING,
+		HOME_EXAMPLE_HEADING,
 		LIGHTER_DAYS_EXAMPLE,
-		PROSE_EXAMPLE,
-		PROSE_EXAMPLE_LABEL,
 		RECURRING_THEME_EXAMPLE,
 		RECURRING_THEME_EXAMPLE_COUNT,
 		RECURRING_THEME_EXAMPLE_OBSERVATION
@@ -24,7 +15,7 @@
 	}: {
 		/** 2 för en fristående sektion, 3 under en befintlig rubrik. */
 		headingLevel?: 2 | 3;
-		/** 'home' visar en kort återblick i ord och 'progress' visar hela exemplet. */
+		/** 'home' visar startsidans exempel och 'progress' visar underlaget för Återblick. */
 		context?: 'home' | 'progress';
 	} = $props();
 
@@ -40,37 +31,53 @@
 	data-testid="progress-example-preview"
 	data-context={context}
 >
-	<p class="example-badge">Exempel</p>
+	<p class="example-badge">{context === 'home' ? 'Fiktivt exempel' : 'Exempel'}</p>
 	<svelte:element this={headingTag} id={headingId} class="example-heading">
-		{EXAMPLE_PREVIEW_HEADING}
+		{context === 'home' ? HOME_EXAMPLE_HEADING : EXAMPLE_PREVIEW_HEADING}
 	</svelte:element>
 	{#if context === 'home'}
 		<p class="example-disclaimer">
-			Påhittat exempel. Texten och anteckningarna nedan kommer inte från någon riktig person.
+			Det här är ett fiktivt exempel. Din personliga återblick bygger på det du själv väljer att spara.
 		</p>
-		<div class="example-card example-prose">
-			<p class="example-card-label">Exempel · {PROSE_EXAMPLE_LABEL}</p>
-			{#each PROSE_EXAMPLE.sentences as sentence (sentence.text)}
-				<p class="example-prose-text">
-					{sentence.text}
-					<span class="example-sources">({sentence.days.join(', ')})</span>
+		<div class="example-cards">
+			<div class="example-card">
+				<svelte:element this={cardHeadingTag} class="example-card-title example-topic-title">
+					<MoonStar size={18} aria-hidden="true" />
+					<span>Sömn – ett återkommande tema</span>
+				</svelte:element>
+				<p class="example-body">
+					Sömn återkom i 6 av 14 dagboksinlägg under månaden. Ämnet nämndes oftare under månadens andra hälft.
 				</p>
-			{/each}
-			<p class="example-question">{PROSE_EXAMPLE.question}</p>
-			<ul class="example-evidence" aria-label="Exempelanteckningar som texten bygger på">
-				{#each PROSE_EXAMPLE.quotes as quote (quote.day)}
-					<li>
-						<strong>{quote.day}</strong>
-						<blockquote>Exempeltext: {quote.text}</blockquote>
-					</li>
-				{/each}
-			</ul>
+				<ul class="example-evidence" aria-label="Fiktiva dagbokscitat">
+					{#each RECURRING_THEME_EXAMPLE.quotes as quote (quote.day)}
+						<li>
+							<strong>{quote.day.replace('Exempeldag', 'Dag')}</strong>
+							<blockquote>{quote.text}</blockquote>
+						</li>
+					{/each}
+				</ul>
+			</div>
+			<div class="example-card">
+				<svelte:element this={cardHeadingTag} class="example-card-title example-topic-title">
+					<Leaf size={18} aria-hidden="true" />
+					<span>Promenader – ett mönster under lättare dagar</span>
+				</svelte:element>
+				<p class="example-body">
+					Promenader nämndes i 4 av 6 inlägg där humöret skattades högre, jämfört med 1 av 8 övriga inlägg.
+				</p>
+				<p class="example-body">
+					Det behöver inte betyda att promenaderna påverkade måendet, men det kan vara ett mönster värt att reflektera över.
+				</p>
+			</div>
 		</div>
-		<p class="example-footnote">
-			I <a href="/framsteg">Återblick</a> kan du be om en sådan text om dina egna sparade anteckningar.
-			Du ser först exakt vilka anteckningar som skulle skickas till OpenAI, och inget skickas förrän du
-			har godkänt dem. Din egen återblick kräver konto och bygger på anteckningar du sparar.
-		</p>
+		<div class="example-reflection">
+			<svelte:element this={cardHeadingTag} class="example-card-title">
+				Lär känna dina egna mönster
+			</svelte:element>
+			<p class="example-body">
+				Med tiden kan det du skriver hjälpa dig att upptäcka återkommande teman, förändringar och små saker i vardagen som du annars kanske inte hade lagt märke till.
+			</p>
+		</div>
 	{:else}
 		<p class="example-disclaimer">
 			Påhittat exempel. Siffrorna och texterna nedan är inte dina och kommer inte från någon riktig
@@ -132,12 +139,6 @@
 </section>
 
 <style>
-	.example-footnote a {
-		color: var(--ex-fg);
-		text-decoration: underline;
-		text-underline-offset: 0.2em;
-	}
-
 	/* Färgerna går via --example-*, så att en sida med egen palett (startsidan)
 	   kan ge exemplet sina färger. Utan dem gäller appens tema. */
 	.example-preview {
@@ -277,27 +278,28 @@
 		font-size: 0.9rem;
 	}
 
-	/* Återblicken i ord: löptext som i Framstegs "Det du har skrivit", med
-	   exempeldagarna i stället för klickbara datum. */
-	.example-prose-text {
+	.example-topic-title {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
+
+	.example-topic-title :global(svg) {
+		flex: none;
+		align-self: start;
+		margin-top: 0.15rem;
+		color: var(--ex-muted);
+	}
+
+	.example-body {
 		max-width: 62ch;
-		margin: 0 0 0.6rem;
+		margin: 0.65rem 0 0;
 		color: var(--ex-fg);
 		line-height: 1.6;
 		overflow-wrap: break-word;
 	}
 
-	/* Får bryta rad mellan dagarna, så att inget klipps vid förstorad text. */
-	.example-sources {
-		color: var(--ex-muted);
-		font-size: 0.88rem;
-	}
-
-	.example-question {
-		max-width: 62ch;
-		margin: 0.85rem 0 0;
-		color: var(--ex-fg);
-		font-style: italic;
-		line-height: 1.55;
+	.example-reflection {
+		margin-top: 1.25rem;
 	}
 </style>

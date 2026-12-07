@@ -115,7 +115,7 @@
 				kan ge ett extra lager av insikt.
 			</p>
 			<p>
-				Vill du samtala istället för att skriva? Öppna <a href="/chat">chatten</a> och reflektera
+				Vill du samtala istället för att skriva? Öppna <a href="/chat">AI-chatten</a> och reflektera
 				vidare i dialog.
 			</p>
 		</section>

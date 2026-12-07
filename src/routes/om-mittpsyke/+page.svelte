@@ -93,7 +93,7 @@
 					<span class="step-number" aria-hidden="true">4</span>
 					<div>
 						<h3>Se vad som återkommer.</h3>
-						<p>Dina egna ord sammanställda i Framsteg – ingen mätning av hur du sköter dig.</p>
+						<p>Dina egna ord sammanställda i Återblick – ingen mätning av hur du sköter dig.</p>
 					</div>
 				</li>
 			</ol>
@@ -107,7 +107,7 @@
 					<h3>Dagboken</h3>
 					<p>
 						Där du skriver, kort eller långt. Det du sparar samlas i Mitt Hem och är underlaget när
-						Framsteg visar vad som återkommer.
+						Återblick visar vad som återkommer.
 					</p>
 				</article>
 				<article class="part">

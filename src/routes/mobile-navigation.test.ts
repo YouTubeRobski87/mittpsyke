@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// Navigationen ska spegla kärnprodukten: Skriv/Dagbok och Framsteg kommer
+// Navigationen ska spegla kärnprodukten: Skriv/Dagbok och Återblick kommer
 // först, chatten finns kvar men dominerar inte. Testerna läser layoutens
 // källkod, som övriga layouttester.
 
@@ -62,7 +62,7 @@ describe('mobilmenyn för utloggade', () => {
 		expect(labels(navList('mobileGuestPrimaryNavItems'))).toEqual([
 			'Skriv',
 			'Återblick',
-			'Chatta',
+			'Chatta med AI',
 			'Läs',
 			'Så fungerar det'
 		]);
@@ -85,9 +85,9 @@ describe('mobilmenyn för utloggade', () => {
 });
 
 describe('mobilmenyn för inloggade', () => {
-	it('prioriterar Skriv, Framsteg och Kvällstugan i kärnordning', () => {
+	it('prioriterar Skriv, Återblick och Kvällstugan i kärnordning', () => {
 		const primary = navList('mobileSignedInPrimaryNavItems');
-		expect(labels(primary)).toEqual(['Skriv', 'Framsteg', 'Kvällstugan']);
+		expect(labels(primary)).toEqual(['Skriv', 'Återblick', 'Kvällstugan']);
 		expect(primary.map((item) => item.href)).toEqual([
 			'/dagbok/checkin#skriv-sjalv',
 			'/framsteg',
@@ -97,7 +97,7 @@ describe('mobilmenyn för inloggade', () => {
 
 	it('lägger Chatta först efter strecket och läsinnehållet därefter', () => {
 		expect(labels(navList('mobileSignedInSecondaryNavItems'))).toEqual([
-			'Chatta',
+			'Chatta med AI',
 			'Läs',
 			'Om MittPsyke',
 			'Inställningar'
@@ -183,18 +183,18 @@ describe('desktopnavigeringen', () => {
 		expect(labels(navList('primaryNavItems'))).toEqual([
 			'Dagbok',
 			'Återblick',
-			'Chatta',
+			'Chatta med AI',
 			'Läs',
 			'Så fungerar det'
 		]);
 	});
 
-	it('ordnar inloggade vägar efter Dagbok, Framsteg, Kvällstugan och Chatta', () => {
+	it('ordnar inloggade vägar efter Dagbok, Återblick, Kvällstugan och Chatta', () => {
 		expect(labels(navList('signedInPortalNavItems'))).toEqual([
 			'Dagbok',
-			'Framsteg',
+			'Återblick',
 			'Kvällstugan',
-			'Chatta',
+			'Chatta med AI',
 			'Läs',
 			'Inställningar'
 		]);
@@ -208,7 +208,7 @@ describe('inloggade undersidor', () => {
 		);
 		expect(tabs).toEqual([
 			{ label: 'Dagbok', href: '/dagbok/checkin' },
-			{ label: 'Framsteg', href: '/framsteg' },
+			{ label: 'Återblick', href: '/framsteg' },
 			{ label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
 			{ label: 'Inställningar', href: '/dashboard/installningar' }
 		]);
@@ -225,8 +225,8 @@ describe('sidfoten', () => {
 		const serviceStart = layout.indexOf('<p class="footer-col-heading">Tjänsten</p>');
 		const serviceEnd = layout.indexOf('</div>', serviceStart);
 		const service = layout.slice(serviceStart, serviceEnd);
-		expect(service.indexOf('>Dagbok</a>')).toBeLessThan(service.indexOf('>{currentUser ? \'Framsteg\' : \'Återblick\'}</a>'));
-		expect(service.indexOf('>{currentUser ? \'Framsteg\' : \'Återblick\'}</a>')).toBeLessThan(service.indexOf('>Chatta anonymt</a>'));
+		expect(service.indexOf('>Dagbok</a>')).toBeLessThan(service.indexOf('>Återblick</a>'));
+		expect(service.indexOf('>Återblick</a>')).toBeLessThan(service.indexOf('>Chatta anonymt med AI</a>'));
 		expect(service).not.toContain('Humörspårning');
 		expect(service).not.toContain('Premium');
 	});

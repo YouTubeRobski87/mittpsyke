@@ -1675,10 +1675,10 @@
 						</div>
 						<div class="progress-handoff-copy">
 							<h2 id="progress-handoff-title">Det du har skrivit</h2>
-							<p>Läs en sammanhängande text om dina anteckningar och se vad som återkommer, i Framsteg.</p>
+							<p>Se vad som återkommer i Återblick. Du kan också välja att låta AI skriva en sammanhängande text om dina anteckningar.</p>
 						</div>
 						<!-- Leder direkt till texten under Mina insikter, inte till Min plats. -->
-						<a class="auth-button progress-handoff-action" href="/framsteg?tab=insights">Öppna Framsteg</a>
+						<a class="auth-button progress-handoff-action" href="/framsteg?tab=insights">Öppna Återblick</a>
 					</section>
 
 					<section class="auth-panel daily-question-panel" aria-label="En fråga att skriva utifrån">
@@ -1917,7 +1917,7 @@
 						<section class="auth-panel auth-panel-success">
 							<h2 class="text-base font-semibold">Inlägget är sparat</h2>
 							<p class="mt-2 text-sm">
-								Din text är nu en del av underlaget i Framsteg. När något faktiskt återkommer eller
+								Din text är nu en del av underlaget i Återblick. När något faktiskt återkommer eller
 								förändras visas det där – inte innan.
 							</p>
 							<p class="mt-2 text-sm" data-testid="save-theme-timing">{RECURRING_THEME_TIMING_COPY}</p>
@@ -1925,7 +1925,7 @@
 								<p class="mt-2 text-sm" data-testid="diary-list-refresh-notice">{draftListNotice}</p>
 							{/if}
 							<div class="actions-row mt-3">
-								<a href="/framsteg" class="auth-button primary">Gå till Framsteg</a>
+								<a href="/framsteg" class="auth-button primary">Gå till Återblick</a>
 								{#if !draftListNotice}
 									<button type="button" class="auth-button" onclick={openLatestEntries}>
 										Se inlägget
@@ -1953,7 +1953,7 @@
 							data-testid="linked-entry"
 						>
 							<p class="linked-entry-label auth-muted" id="lankad-anteckning-rubrik">
-								Anteckningen du öppnade från Framsteg
+								Anteckningen du öppnade från Återblick
 							</p>
 							<div class="entry-teaser-meta">
 								<p class="entry-date">{formatDate(linked.created_at)}</p>
@@ -1992,12 +1992,12 @@
 									</button>
 								{/if}
 							{/if}
-							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Framsteg</a>
+							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Återblick</a>
 						</section>
 					{:else if entriesState === 'ready' && linkedPlacement === 'missing'}
 						<section class="auth-panel" data-testid="linked-entry-missing">
 							<p class="text-sm">{LINKED_ENTRY_MISSING_MESSAGE}</p>
-							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Framsteg</a>
+							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Återblick</a>
 						</section>
 					{/if}
 
@@ -2158,7 +2158,7 @@
 												{expandedEntryId === entry.id ? 'Visa mindre' : 'Läs vidare'}
 											</button>
 											{#if linkedPlacement === 'list' && isLinkedEntry(entry.id)}
-												<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Framsteg</a>
+												<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Återblick</a>
 											{/if}
 
 											<div class="entry-actions">

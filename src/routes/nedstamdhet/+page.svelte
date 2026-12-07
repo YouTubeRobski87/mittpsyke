@@ -51,7 +51,7 @@
 
 		<!-- CTA Button -->
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/nedstamdhet">Starta ett samtal</a>
+			<a class="cta-button" href="/chat/nedstamdhet">Starta ett AI-samtal</a>
 		</div>
 
 		<!-- Additional Support Info -->

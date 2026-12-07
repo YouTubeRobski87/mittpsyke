@@ -15,10 +15,10 @@ describe('inloggad startsida', () => {
 		});
 
 		expect(body).toContain('Välkommen tillbaka, Maja');
-		expect(body).toContain('Det du sparar finns kvar. Efter några anteckningar till kan du i Framsteg läsa en text om det du har skrivit.');
+		expect(body).toContain('Det du sparar finns kvar. Efter några anteckningar till kan du i Återblick läsa en text om det du har skrivit.');
 		expect(body).not.toMatch(/\d+ sparade texter/);
 		expect(body).toContain('Chatta');
-		expect(body).toContain('Framsteg');
+		expect(body).toContain('Återblick');
 		expect(body).toContain('Se vad som återkommer i det du skrivit, över tid.');
 		expect(body).toContain('>Kvällstugan</strong>');
 		expect(body).toContain('Stäm av kvällen och lägg undan det du inte behöver bära vidare just nu.');
@@ -51,7 +51,7 @@ describe('inloggad startsida', () => {
 		expect(body).not.toContain('sparade texter finns kvar');
 		expect(body).toContain('Se vad som återkommer i det du skrivit, över tid.');
 		// Ny användare: en lugn rad om vad som blir möjligt, utan krav och utan länk dit än.
-		expect(body).toContain('När du har sparat några anteckningar kan du i Framsteg läsa en text om det du har skrivit. Det finns inget att hålla igång.');
+		expect(body).toContain('När du har sparat några anteckningar kan du i Återblick läsa en text om det du har skrivit. Det finns inget att hålla igång.');
 		expect(body).not.toContain('href="/framsteg?tab=insights"');
 	});
 
@@ -62,7 +62,7 @@ describe('inloggad startsida', () => {
 		const enough = render5(MIN_PERIOD_SUMMARY_ENTRIES);
 		expect(enough).toContain('Dina anteckningar finns samlade.');
 		expect(enough).toMatch(/<a class="signal-link[^"]*" href="\/framsteg\?tab=insights">Läs det du har skrivit<\/a>/);
-		// Inga siffror i raden, och platskortet leder fortfarande till Framsteg.
+		// Inga siffror i raden, och platskortet leder fortfarande till Återblick.
 		expect(enough).not.toMatch(/\d+ sparade texter|\d+ anteckningar/);
 		expect(enough).toContain('href="/framsteg"');
 

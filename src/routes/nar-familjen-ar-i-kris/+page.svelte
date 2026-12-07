@@ -403,7 +403,7 @@
 					<span>om du vill fortsätta skriva över tid i stället för en enstaka gång.</span>
 				</li>
 				<li>
-					<a href="/chat">Samtalsstödet</a>
+					<a href="/chat">AI-samtalsstödet</a>
 					<span>om du vill sätta ord på det i ett samtal, anonymt och utan att boka tid.</span>
 				</li>
 			</ul>

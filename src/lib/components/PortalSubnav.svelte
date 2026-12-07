@@ -11,7 +11,7 @@
 	// mer precisa etiketten undviker två namn på samma destination i navigationen.
 	const tabs: TabItem[] = [
 		{ key: 'dagbok', label: 'Dagbok', href: '/dagbok/checkin' },
-		{ key: 'framsteg', label: 'Framsteg', href: '/framsteg' },
+		{ key: 'framsteg', label: 'Återblick', href: '/framsteg' },
 		{ key: 'hem', label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
 		{ key: 'installningar', label: 'Inställningar', href: '/dashboard/installningar' }
 	];

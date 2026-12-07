@@ -27,9 +27,9 @@ const lowDataWorldCopy = route.slice(
 
 describe('Framstegs första blick', () => {
 	it('gör kärnlöftet till sidans huvudrubrik', () => {
-		expect(route).toContain(`<p class="auth-eyebrow">{isAnonymous ? 'Återblick' : 'Framsteg'}</p>`);
+		expect(route).toContain(`<p class="auth-eyebrow">Återblick</p>`);
 		expect(route).toContain('<h1>Din historia, i dina egna ord</h1>');
-		expect(route).toContain(`<title>{isAnonymous ? 'Återblick' : 'Framsteg'} | MittPsyke</title>`);
+		expect(route).toContain(`<title>Återblick | MittPsyke</title>`);
 	});
 
 	it('samlar lågt underlag i en lugn modul och döljer tomma analyskort', () => {

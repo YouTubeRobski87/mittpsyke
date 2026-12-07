@@ -60,7 +60,7 @@
 	const primaryNavItems: NavItem[] = [
 		{ href: '/dagbok', label: 'Dagbok' },
 		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		{ href: '/guider', label: 'Läs' },
 		{ href: '/sa-fungerar-mittpsyke', label: 'Så fungerar det' }
 	];
@@ -85,19 +85,19 @@
 	const mobileGuestPrimaryNavItems: NavItem[] = [
 		GUEST_WRITE_NAV_ITEM,
 		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		MOBILE_READ_NAV_ITEM,
 		MOBILE_HOW_NAV_ITEM
 	];
 
 	const mobileSignedInPrimaryNavItems: NavItem[] = [
 		SIGNED_IN_WRITE_NAV_ITEM,
-		{ href: '/framsteg', label: 'Framsteg' },
+		{ href: '/framsteg', label: 'Återblick' },
 		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' }
 	];
 
 	const mobileSignedInSecondaryNavItems: NavItem[] = [
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		MOBILE_READ_NAV_ITEM,
 		MOBILE_ABOUT_NAV_ITEM,
 		{ href: '/dashboard/installningar', label: 'Inställningar' }
@@ -111,9 +111,9 @@
 
 	const signedInPortalNavItems: NavItem[] = [
 		{ href: '/dagbok/checkin', label: 'Dagbok' },
-		{ href: '/framsteg', label: 'Framsteg' },
+		{ href: '/framsteg', label: 'Återblick' },
 		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' },
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		{ href: '/guider', label: 'Läs' },
 		{ href: '/dashboard/installningar', label: 'Inställningar' }
 	];
@@ -961,7 +961,7 @@
 
 									<div class="profile-panel-links" aria-label="Snabbval">
 										<a href="/dagbok/checkin" class="profile-panel-link" onclick={closeProfilePanel}>Fortsätt i dagboken</a>
-										<a href="/chat" class="profile-panel-link" onclick={closeProfilePanel}>Starta chat</a>
+										<a href="/chat" class="profile-panel-link" onclick={closeProfilePanel}>Chatta med AI</a>
 										<a href="/dashboard/installningar" class="profile-panel-link" onclick={closeProfilePanel}>Inställningar</a>
 										<button type="button" class="profile-panel-link" onclick={logout} disabled={logoutPending}>Logga ut</button>
 									</div>
@@ -1095,8 +1095,8 @@
 				<div class="footer-col">
 					<p class="footer-col-heading">Tjänsten</p>
 					<a href="/dagbok" class="footer-link">Dagbok</a>
-					<a href="/framsteg" class="footer-link">{currentUser ? 'Framsteg' : 'Återblick'}</a>
-					<a href="/chat" class="footer-link">Chatta anonymt</a>
+					<a href="/framsteg" class="footer-link">Återblick</a>
+					<a href="/chat" class="footer-link">Chatta anonymt med AI</a>
 					<a href="/guider" class="footer-link">Guider</a>
 					<a href="/blogg" class="footer-link">Artiklar</a>
 					<!-- Månadens ord har ingen annan ingång i menyerna, så den står kvar här. -->
@@ -1671,7 +1671,7 @@
 
 	.profile-avatar-tooltip {
 		position: absolute;
-		right: 50%;
+		right: 0;
 		top: calc(100% + 0.5rem);
 		z-index: 50;
 		width: max-content;
@@ -1684,7 +1684,7 @@
 		line-height: 1.2;
 		opacity: 0;
 		pointer-events: none;
-		transform: translate(50%, -0.15rem);
+		transform: translateY(-0.15rem);
 		transition: opacity 0.15s ease, transform 0.15s ease;
 		white-space: nowrap;
 	}
@@ -1692,7 +1692,7 @@
 	.profile-avatar-link:hover .profile-avatar-tooltip,
 	.profile-avatar-link:focus-visible .profile-avatar-tooltip {
 		opacity: 1;
-		transform: translate(50%, 0);
+		transform: translateY(0);
 	}
 
 	:global(.dark) .profile-avatar-link {

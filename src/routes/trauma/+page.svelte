@@ -49,7 +49,7 @@
 
 		<!-- CTA Button -->
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/trauma">Starta ett samtal</a>
+			<a class="cta-button" href="/chat/trauma">Starta ett AI-samtal</a>
 		</div>
 
 		<!-- Callout -->

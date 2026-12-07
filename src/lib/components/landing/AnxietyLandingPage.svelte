@@ -122,7 +122,7 @@
 			</p>
 			<div class="hero__actions">
 				<a class="button button--primary" href="/chat/angest" onclick={trackPrimaryCta}>
-					{data.ctaText}
+					{data.ctaText}{(/\bAI\b/i).test(data.ctaText) ? '' : ' med AI'}
 				</a>
 				<a class="button button--ghost" href="/dagbok" onclick={trackSecondaryCta}>
 					Skriv av dig i dagboken
@@ -172,7 +172,7 @@
 
 		<div class="pathways__grid">
 			<a class="path-card" href="/chat/angest">
-				<h3>Prata anonymt</h3>
+				<h3>Prata med AI</h3>
 				<p>För dig som vill få ordning i tankarna i ett samtal direkt.</p>
 			</a>
 			<a class="path-card" href="/ovningar">
