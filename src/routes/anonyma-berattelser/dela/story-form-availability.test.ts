@@ -43,11 +43,21 @@ describe('formuläret för anonyma berättelser', () => {
 	});
 
 	it('kräver ett separat godkännande innan berättelsen skickas till OpenAI', () => {
-		expect(sharePage).toContain('skickas till OpenAI för en första AI-granskning');
+		expect(sharePage).toContain('texten till OpenAI för en första AI-granskning');
 		expect(sharePage).toMatch(
 			/<input type="checkbox" name="ai_processing_consent" value="accepted" required \/>/
 		);
 		expect(sharePage).toContain('Jag godkänner att MittPsyke skickar min berättelse till OpenAI');
+	});
+
+	it('förklarar publicering och möjlighet att begära borttagning före formuläret', () => {
+		const intro = sharePage.slice(0, sharePage.indexOf('<form'));
+		expect(intro).toContain('Vid publicering visas');
+		expect(intro).toContain('MittPsykes redaktion');
+		expect(intro).toContain('href="/kontakt">be oss ta bort en berättelse</a>');
+		expect(sharePage).toContain('id="story-sharing-guidance"');
+		expect(sharePage).toContain('aria-describedby="story-sharing-guidance"');
+		expect(sharePage).toContain('role="status" aria-atomic="true"');
 	});
 
 	it.each([

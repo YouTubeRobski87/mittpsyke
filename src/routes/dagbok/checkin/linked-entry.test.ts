@@ -1,4 +1,4 @@
-// En länk från Framsteg till en anteckning i Dagboken.
+// En länk från Återblick till en anteckning i Dagboken.
 //
 // Testerna anropar den riktiga `load` med en mockad Supabase-klient. De tre
 // fallen: anteckningen finns redan i listan, den ligger längre bak och hämtas
@@ -146,16 +146,16 @@ describe('länkad anteckning i dagbokens mall', () => {
 
 	it('visar en äldre anteckning för sig överst, med väg tillbaka', () => {
 		const separate = page.slice(page.indexOf('data-testid="linked-entry"'), page.indexOf('data-testid="linked-entry-missing"'));
-		expect(separate).toContain('Anteckningen du öppnade från Framsteg');
+		expect(separate).toContain('Anteckningen du öppnade från Återblick');
 		expect(separate).toContain('href={progressBackHref}');
 	});
 
-	it('leder tillbaka till samma flik och period i Framsteg', () => {
-		// Startvärdet är vanliga /framsteg; flik och period tas bara från Framsteg.
+	it('leder tillbaka till samma flik och period i Återblick', () => {
+		// Startvärdet är vanliga /framsteg; flik och period tas bara från Återblick.
 		expect(page).toContain('let progressBackHref = $state(PROGRESS_PATH);');
 		expect(page).toContain('if (from?.url.pathname === PROGRESS_PATH) progressBackHref = progressReturnHref(from.url);');
-		expect(page.match(/href=\{progressBackHref\}>Tillbaka till Framsteg/g)).toHaveLength(3);
-		expect(page).not.toContain('href="/framsteg">Tillbaka till Framsteg');
+		expect(page.match(/href=\{progressBackHref\}>Tillbaka till Återblick/g)).toHaveLength(3);
+		expect(page).not.toContain('href="/framsteg">Tillbaka till Återblick');
 	});
 
 	it('säger lugnt att anteckningen inte hittas, utan att gissa varför', () => {

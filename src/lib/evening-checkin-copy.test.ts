@@ -54,14 +54,14 @@ describe('Kvällsincheckningens copy', () => {
 	});
 
 	it('beskriver den återblick som faktiskt finns, utan att lova en insikt', () => {
-		// Sedan "Kvällar över tid" finns på Framsteg räknas tema och kvällsval
+		// Sedan "Kvällar över tid" finns på Återblick räknas tema och kvällsval
 		// där. Copyn får därför nämna payoffen - men bara som något som KAN bli
 		// synligt, och bara vid sparvalet. Den gamla, vagare formuleringen är
 		// fortsatt borta: den lovade betydelse utan att säga av vad.
 		expect(flow).not.toContain('kan få betydelse när du tittar tillbaka');
 		expect(flow).toContain('Ingenting sparas förrän du själv väljer det.');
 		expect(flow).toContain(
-			'Sparade kvällar samlas i Framsteg, där det som återkommer kan börja synas med tiden.'
+			'Sparade kvällar samlas i Återblick, där det som återkommer kan börja synas med tiden.'
 		);
 	});
 

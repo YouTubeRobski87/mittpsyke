@@ -891,7 +891,7 @@
 			} = await supabase.auth.getSession();
 
 			if (!session?.access_token) {
-				progressError = 'Du behöver vara inloggad för att se framsteg.';
+				progressError = 'Du behöver vara inloggad för att öppna Återblick.';
 				return;
 			}
 
@@ -919,7 +919,7 @@
 			};
 			applyProgressPayload(payload);
 		} catch {
-			progressError = 'Kunde inte ladda framsteg just nu.';
+			progressError = 'Kunde inte ladda Återblick just nu.';
 		} finally {
 			progressLoading = false;
 		}
@@ -1168,7 +1168,7 @@
 
 <SEO canonical="https://mittpsyke.se/framsteg" />
 <svelte:head>
-	<title>{isAnonymous ? 'Återblick' : 'Framsteg'} | MittPsyke</title>
+	<title>Återblick | MittPsyke</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 <CompanionPresenceTracker enabled={!data.isAnonymous} />
@@ -1190,7 +1190,7 @@
 				{#if isAnonymous}
 					<a class="home-return-link" href="/">&larr; Till startsidan</a>
 				{/if}
-				<p class="auth-eyebrow">{isAnonymous ? 'Återblick' : 'Framsteg'}</p>
+				<p class="auth-eyebrow">Återblick</p>
 				<h1>Din historia, i dina egna ord</h1>
 				<p>
 					{isAnonymous
@@ -1204,7 +1204,7 @@
 	<div class="auth-shell framsteg-shell">
 		<div class="journey-container">
 			{#if loading}
-				<section class="auth-panel loading-state">Laddar din sida med framsteg...</section>
+				<section class="auth-panel loading-state">Laddar Återblick...</section>
 			{:else if error}
 				<section class="auth-panel auth-panel-error error-state">
 					<p>{error}</p>

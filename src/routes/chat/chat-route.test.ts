@@ -38,7 +38,7 @@ describe('direkt ingång till den befintliga chatten', () => {
 
 	it('låter huvudnavigationen och produktlänkar öppna /chat med chattlayout', () => {
 		// Desktop för gäst och inloggad, plus mobilmenyn för gäst och inloggad.
-		expect(layout.match(/\{ href: '\/chat', label: 'Chatta' \}/g)).toHaveLength(4);
+		expect(layout.match(/\{ href: '\/chat', label: 'Chatta med AI' \}/g)).toHaveLength(4);
 		expect(layout).toContain("page.url.pathname === '/chat' || page.url.pathname.startsWith('/chat/')");
 		for (const path of ['../../lib/components/home/SignedInHome.svelte', '../ai-samtalsstod-online/+page.svelte']) {
 			expect(read(path)).toContain('href="/chat"');
@@ -248,7 +248,7 @@ describe('direkt ingång till den befintliga chatten', () => {
 
 		for (const list of ['mobileGuestPrimaryNavItems', 'mobileSignedInSecondaryNavItems']) {
 			const start = layout.indexOf(`const ${list}: NavItem[] = [`);
-			expect(layout.slice(start, layout.indexOf('];', start))).toContain("{ href: '/chat', label: 'Chatta' }");
+			expect(layout.slice(start, layout.indexOf('];', start))).toContain("{ href: '/chat', label: 'Chatta med AI' }");
 		}
 	});
 

@@ -106,7 +106,7 @@
 			<p class="eyebrow">Anonyma berättelser</p>
 			<h1 class="text-2xl sm:text-3xl font-semibold mb-4">Berättelser från andra som känt något liknande</h1>
 			<p>
-				Här samlas anonyma berättelser om psykisk hälsa. De är inte råd eller vård, men
+				Här läser du berättelser om psykisk hälsa som MittPsykes redaktion har granskat och publicerat. De är inte råd eller vård, men
 				kan vara ett lugnt sätt att känna igen sig och inte behöva bära allt ensam.
 			</p>
 		</div>

@@ -8,8 +8,7 @@ import { findForbiddenProgressPhrase } from '$lib/progress-language';
 import {
 	EXAMPLE_PREVIEW_HEADING,
 	LIGHTER_DAYS_EXAMPLE,
-	PROSE_EXAMPLE,
-	PROSE_EXAMPLE_LABEL,
+	HOME_EXAMPLE_HEADING,
 	RECURRING_THEME_EXAMPLE,
 	RECURRING_THEME_EXAMPLE_COUNT,
 	RECURRING_THEME_EXAMPLE_OBSERVATION
@@ -29,22 +28,27 @@ const home = render(ProgressExamplePreview, { props: { context: 'home' } }).body
 const progress = render(ProgressExamplePreview, { props: {} }).body;
 
 describe('exemplet är omisskännligt ett exempel', () => {
-	for (const [name, body] of [['startsidan', home], ['Framsteg', progress]] as const) {
-		it(`märks som påhittat på ${name}`, () => {
-			const visible = text(body);
-			expect(visible).toContain(EXAMPLE_PREVIEW_HEADING);
-			expect(visible).toContain('Exempel');
-			expect(visible).toContain('Påhittat exempel.');
-			if (name === 'Framsteg') expect(visible).toContain('inte dina och kommer inte från någon riktig person');
-			if (name === 'Framsteg') expect(visible).toContain('Exempel · Det som återkommer');
-			// Varje citat är märkt och varje dag heter "Exempeldag".
-			const quotes = name === 'startsidan' ? PROSE_EXAMPLE.quotes : RECURRING_THEME_EXAMPLE.quotes;
-			for (const quote of quotes) {
-				expect(visible).toContain(`Exempeltext: ${quote.text}`);
-			}
-			expect(visible).not.toMatch(REAL_DATE);
-		});
-	}
+	it('märker hela startsidans exempel som fiktivt före temakorten', () => {
+		const visible = text(home);
+		const disclaimer = 'Det här är ett fiktivt exempel. Din personliga återblick bygger på det du själv väljer att spara.';
+		expect(visible).toContain(HOME_EXAMPLE_HEADING);
+		expect(visible).toContain('Fiktivt exempel');
+		expect(visible).toContain(disclaimer);
+		expect(visible.indexOf(disclaimer)).toBeLessThan(visible.indexOf('Sömn – ett återkommande tema'));
+		expect(visible).not.toMatch(REAL_DATE);
+	});
+
+	it('märker exemplet på Återblick och varje citat som påhittat', () => {
+		const visible = text(progress);
+		expect(visible).toContain(EXAMPLE_PREVIEW_HEADING);
+		expect(visible).toContain('Påhittat exempel.');
+		expect(visible).toContain('inte dina och kommer inte från någon riktig person');
+		expect(visible).toContain('Exempel · Det som återkommer');
+		for (const quote of RECURRING_THEME_EXAMPLE.quotes) {
+			expect(visible).toContain(` ${quote.day} Exempeltext: ${quote.text}`);
+		}
+		expect(visible).not.toMatch(REAL_DATE);
+	});
 
 	it('har inga suddiga eller låsta kort', () => {
 		for (const body of [home, progress]) {
@@ -52,44 +56,29 @@ describe('exemplet är omisskännligt ett exempel', () => {
 		}
 	});
 
-	it('visar lättare dagar bara i Framstegs version', () => {
-		expect(text(progress)).toContain('Exempel · Det som ofta fanns med under lättare dagar');
-		expect(text(home)).not.toContain('lättare dagar');
-	});
-
 	it('följer sidans rubrikhierarki', () => {
-		expect(home).toMatch(/<h2[^>]*id="example-preview-heading-home"[^>]*>\s*Så här kan det se ut efter en månad/);
-
+		expect(home).toMatch(/<h2[^>]*id="example-preview-heading-home"/);
+		expect(home.match(/<h3[ >]/g)).toHaveLength(3);
 		expect(progress).toMatch(/<h2[^>]*id="example-preview-heading-progress"/);
 	});
 });
 
-describe('startsidans exempel är en återblick i ord', () => {
+describe('startsidans månadsexempel', () => {
 	const visible = text(home);
 
-	it('visar löptexten med exempeldagar som underlag, som i Det du har skrivit', () => {
-		expect(visible).toContain(`Exempel · ${PROSE_EXAMPLE_LABEL}`);
-		for (const sentence of PROSE_EXAMPLE.sentences) {
-			expect(visible).toContain(sentence.text);
-			expect(visible).toContain(`(${sentence.days.join(', ')})`);
-			// Varje hänvisad dag finns med bland exempelanteckningarna.
-			for (const day of sentence.days) {
-				expect(PROSE_EXAMPLE.quotes.some((quote) => quote.day === day)).toBe(true);
-			}
-		}
-		expect(visible).toContain(PROSE_EXAMPLE.question);
+	it('visar två fiktiva dagbokscitat som blockcitat under sömntemat', () => {
+		expect(visible).toContain('Sömn återkom i 6 av 14 dagboksinlägg under månaden. Ämnet nämndes oftare under månadens andra hälft.');
+		expect(home.match(/<blockquote[ >]/g)).toHaveLength(2);
+		expect(visible).toContain('Dag 6 Somnade sent igen, tankarna fortsatte gå.');
+		expect(visible).toContain('Dag 23 Sov längre i natt och vaknade innan väckarklockan.');
 	});
 
-	it('visar inga siffror eller andelar, bara ord', () => {
-		const prose = [...PROSE_EXAMPLE.sentences.map((sentence) => sentence.text), PROSE_EXAMPLE.question].join(' ');
-		expect(prose).not.toMatch(/\d/);
-		expect(visible).not.toMatch(/\d+ av \d+|%|humör \d/);
-	});
-
-	it('säger hur den riktiga texten skapas och att inget skickas utan godkännande', () => {
-		expect(visible).toContain('skulle skickas till OpenAI');
-		expect(visible).toContain('inget skickas förrän du har godkänt dem');
-		expect(visible).toContain('kommer inte från någon riktig person');
+	it('jämför promenader under lättare och övriga dagar och förklarar begränsningen', () => {
+		expect(visible).toContain('Promenader – ett mönster under lättare dagar');
+		expect(visible).toContain('Promenader nämndes i 4 av 6 inlägg där humöret skattades högre, jämfört med 1 av 8 övriga inlägg.');
+		expect(visible).toContain('Det behöver inte betyda att promenaderna påverkade måendet, men det kan vara ett mönster värt att reflektera över.');
+		expect(visible).toContain('Lär känna dina egna mönster');
+		expect(visible).toContain('Med tiden kan det du skriver hjälpa dig att upptäcka återkommande teman, förändringar och små saker i vardagen som du annars kanske inte hade lagt märke till.');
 	});
 });
 
@@ -135,9 +124,9 @@ describe('placeringen på startsidan', () => {
 		const introduction = body.slice(heroEnd, howStart);
 
 		expect(introduction).toContain('data-context="home"');
-		expect(introduction).toContain(EXAMPLE_PREVIEW_HEADING);
-		expect(introduction).toMatch(/<a href="\/framsteg"[^>]*>Återblick<\/a>/);
-		expect(text(introduction)).toContain('Din egen återblick kräver konto och bygger på anteckningar du sparar.');
+		expect(introduction).toContain(HOME_EXAMPLE_HEADING);
+		expect(body).toMatch(/<a[^>]*href="\/framsteg"[^>]*>Återblick<\/a>/);
+		expect(text(introduction)).toContain('Din personliga återblick bygger på det du själv väljer att spara.');
 		expect(body.match(/data-context="home"/g)).toHaveLength(1);
 	});
 });

@@ -48,8 +48,8 @@
 			<h2>Vad MittPsyke erbjuder</h2>
 			<ul>
 				<li><a href="/dagbok">Dagbok</a> och <a href="/anonym-dagbok-online">anonym dagbok online</a> för att skriva av dig i din egen takt.</li>
-				<li><a href="/framsteg">Framsteg</a> för att se mönster och återkommande skiften.</li>
-				<li><a href="/chat">Chatten</a> när du vill reflektera vidare i samtal.</li>
+				<li><a href="/framsteg">Återblick</a> för att se mönster och återkommande skiften.</li>
+				<li><a href="/chat">AI-chatten</a> när du vill reflektera vidare i samtal.</li>
 				<li><a href="/guider">Guider</a> och <a href="/ovningar">övningar</a> som stöd kring det du skriver om.</li>
 			</ul>
 		</section>
