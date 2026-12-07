@@ -100,4 +100,4 @@ Det som fungerar i tre dagar men tar för mycket kraft brukar vara svårt att h�
 
 Förvänta dig inte tydlighet varje gång. Vissa dagar kommer texten kännas platt eller upprepad. Det betyder inte att den saknar värde. Att återkomma till samma sak kan vara ett sätt för hjärnan att försöka bearbeta den i små steg.
 
-Om du vill börja redan idag kan du skriva detta och fortsätta därifrån: "Det här är det jag bär på just nu." Sedan räcker det att vara ärlig i tre minuter. Mer än så behöver inte krävas för att något ska börja röra sig. Full anonymitet om så önskas pröva via [Öppna dagbok](https://www.mittpsyke.se/dagbok)
+Om du vill börja redan idag kan du skriva detta och fortsätta därifrån: "Det här är det jag bär på just nu." Sedan räcker det att vara ärlig i tre minuter. Mer än så behöver inte krävas för att något ska börja röra sig. Du kan [börja skriva ett lokalt dagboksutkast](/dagbok?action=new) utan konto. Vill du läsa tillbaka senare finns en guide till [dagbok och reflektion över tid](/guider/dagbok-och-reflektion).

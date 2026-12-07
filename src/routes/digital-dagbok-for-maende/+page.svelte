@@ -7,15 +7,15 @@
 <SEO canonical="https://mittpsyke.se/digital-dagbok-for-maende" />
 
 <svelte:head>
-	<title>Digital dagbok för mående – ett enkelt dagboksverktyg | MittPsyke</title>
+	<title>Digital dagbok för mående – så fungerar den | MittPsyke</title>
 	<meta
 		name="description"
-		content="En kravlös digital dagbok för ditt mående. Skriv av dig och se vad som återkommer över tid, med eller utan konto. Inga streaks att hålla."
+		content="Så fungerar MittPsykes digitala dagbok. Skriv ett lokalt utkast utan konto, välj vilka inlägg du sparar och se mönster över tid i Återblick."
 	/>
 	<meta property="og:title" content="Digital dagbok för mående | MittPsyke" />
 	<meta
 		property="og:description"
-		content="När du vill förstå ditt mående bättre kan en digital dagbok ge mer struktur, reflektion och kontinuitet."
+		content="Läs om lokala utkast, sparade anteckningar och återkommande teman i Återblick."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
@@ -48,7 +48,8 @@
 			<h2>Vad MittPsyke erbjuder</h2>
 			<ul>
 				<li><a href="/dagbok">Dagbok</a> och <a href="/anonym-dagbok-online">anonym dagbok online</a> för att skriva av dig i din egen takt.</li>
-				<li><a href="/framsteg">Återblick</a> för att se mönster och återkommande skiften.</li>
+				<li><a href="/framsteg">Exempel på Återblick</a>. Med konto kan du se teman som återkommer i de anteckningar du sparar.</li>
+				<li><a class="context-link" href="/guider/dagbok-och-reflektion">Så kan du reflektera över ditt mående över tid</a>.</li>
 				<li><a href="/chat">AI-chatten</a> när du vill reflektera vidare i samtal.</li>
 				<li><a href="/guider">Guider</a> och <a href="/ovningar">övningar</a> som stöd kring det du skriver om.</li>
 			</ul>
@@ -62,7 +63,7 @@
 			</p>
 			<p class="links-row">
 				<a href="/anonym-dagbok-online">Läs om anonym dagbok</a>
-				<a href="/framsteg">Se framsteg</a>
+				<a href="/framsteg">Se exempel på Återblick</a>
 				<a href="/dagbok?action=new">Börja skriva dagbok</a>
 				<a href="/register">Skapa konto</a>
 			</p>
@@ -73,14 +74,19 @@
 			<h3>Måste jag skriva varje dag?</h3>
 			<p>Nej. Dagboken är till för att användas i din egen takt, när det känns hjälpsamt.</p>
 			<h3>Kan jag följa mitt mående över tid?</h3>
-			<p>Ja. Med konto kan du spara innehåll och få mer kontinuitet genom historik och framsteg.</p>
+			<p>Ja. Med konto kan du välja att spara inlägg och se tillbaka på återkommande teman och förändringar i Återblick.</p>
 			<h3>Kan jag kombinera dagboken med chatten?</h3>
-			<p>Ja. Många använder dagboken för att skriva av sig och chatten för att reflektera vidare.</p>
+			<p>Ja. Du kan skriva av dig i dagboken och välja att öppna AI-chatten om du vill reflektera vidare i ett samtal.</p>
 		</section>
 	</div>
 </div>
 
 <style>
+	.context-link {
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+
 	.page {
 		padding: clamp(1.5rem, 4vw, 2rem) clamp(1.25rem, 4vw, 1.5rem) clamp(3.2rem, 8vw, 4rem);
 	}

@@ -22,7 +22,7 @@
 		{
 			question: 'Behöver jag skapa ett konto?',
 			answer:
-				'Nej, du kan skriva ett lokalt utkast utan konto. För att spara dagboksinlägg och följa stämningslogg och framsteg behöver du ett konto. Registreringen sparar inte utkastet som ett inlägg; du väljer själv att spara i dagboken efter inloggning.'
+				'Nej, du kan skriva ett lokalt utkast utan konto. För att spara dagboksinlägg och följa ditt mående i Återblick behöver du ett konto. Registreringen sparar inte utkastet som ett inlägg; du väljer själv att spara i dagboken efter inloggning.'
 		}
 	];
 
@@ -82,6 +82,7 @@
 					tankarna.
 				</p>
 				<a class="inline-cta" href="/dagbok?action=new">Börja skriva</a>
+				<p>Vill du ha en fråga att börja med? Läs <a class="context-link" href="/blogg/vad-ska-jag-skriva-i-dagbok">skrivfrågor för dagboken</a>.</p>
 			</article>
 		</section>
 
@@ -141,6 +142,11 @@
 	</div>
 
 <style>
+	.context-link {
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+
 	.seo-diary-page {
 		max-width: 1080px;
 		margin: 1.25rem auto 0;

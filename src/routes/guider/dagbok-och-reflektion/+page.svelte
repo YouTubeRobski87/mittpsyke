@@ -3,20 +3,24 @@
 	import DiaryHero from '$lib/components/DiaryHero.svelte';
 	import { dataflowCopy } from '$lib/dataflow-copy';
 
+	const title = 'Dagbok och reflektion över tid';
+	const description =
+		'Tre sätt att skriva dagbok och några frågor att återvända till när du vill upptäcka återkommande teman och förändringar i ditt mående.';
+
 	const faqItems = [
 		{
 			question: 'Hur hjälper dagboksskrivande mig att reflektera?',
 			answer:
-				'Att skriva aktiverar en annan del av hjärnan än att bara tänka. Det hjälper dig att externalasera tankar, se mönster och skapa lite distans till det som känns svårt.'
+				'När du skriver ner en tanke går det att läsa den igen senare. Prova att jämföra några anteckningar för att se vad som återkommer eller har förändrats.'
 		},
 		{
 			question: 'Vad är skillnaden mellan dagbok och AI-chatt på MittPsyke?',
 			answer: `${dataflowCopy.anonymousDiary.short} ${dataflowCopy.guestChat.aiTransfer}`
 		},
 		{
-			question: 'Hur ofta bör jag skriva för att se effekt?',
+			question: 'Hur ofta behöver jag skriva?',
 			answer:
-				'Det finns ingen minsta gräns. Forskning pekar på att redan 15 minuter om dagen under tre dagar kan ge mätbar effekt på välbefinnandet. Börja med vad som känns hanterbart.'
+				'Skriv när det känns hanterbart. Om du vill jämföra anteckningar kan du återvända till samma fråga ibland. Några rader räcker.'
 		}
 	];
 
@@ -36,9 +40,8 @@
 	const articleSchema = {
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',
-		headline: 'Dagbok och reflektion – skriv dig till klarhet',
-		description:
-			'Dagbok och reflektion hjälper dig att bearbeta tankar, se mönster och förstå ditt mående. Börja skriva anonymt direkt – inget konto krävs.',
+		headline: title,
+		description,
 		url: 'https://mittpsyke.se/guider/dagbok-och-reflektion',
 		publisher: {
 			'@type': 'Organization',
@@ -52,16 +55,10 @@
 <SEO canonical="https://mittpsyke.se/guider/dagbok-och-reflektion" />
 
 <svelte:head>
-	<title>Dagbok och reflektion – skriv dig till klarhet | MittPsyke</title>
-	<meta
-		name="description"
-		content="Skriv lokalt utan konto och välj senare om du vill spara. AI-reflektion är en separat funktion för sparade inlägg som du aktivt väljer."
-	/>
-	<meta property="og:title" content="Dagbok och reflektion | MittPsyke" />
-	<meta
-		property="og:description"
-		content="Skriv av dig, bearbeta tankar och följ ditt mående med dagbok och reflektion på MittPsyke."
-	/>
+	<title>{title} | MittPsyke</title>
+	<meta name="description" content={description} />
+	<meta property="og:title" content={`${title} | MittPsyke`} />
+	<meta property="og:description" content={description} />
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
 	{@html `<script type="application/ld+json">${JSON.stringify(articleSchema)}<\/script>`}
@@ -70,24 +67,22 @@
 
 <DiaryHero
 	variant="diary-landing"
-	title="Dagbok och reflektion"
-	subtitle="Skriv av dig, se mönster och förstå ditt mående – direkt, utan konto."
+	{title}
+	subtitle="Prova enkla sätt att skriva och läsa tillbaka när du vill förstå vad som återkommer i din vardag."
 	secondaryHref="/framsteg"
-	secondaryLabel="Se framsteg"
+	secondaryLabel="Se exempel på Återblick"
 />
 
 <div class="page">
 	<div class="page-container">
 		<section class="section">
-			<h2>Varför dagbok och reflektion fungerar</h2>
+			<h2>Från en första anteckning till något att läsa tillbaka</h2>
 			<p>
-				Att skriva ner tankar och känslor är ett av de mest beforskade och lättillgängliga sätten att
-				bearbeta svåra upplevelser. Det kostar inget, kräver ingen utrustning och kan göras när som
-				helst.
+				Skriv gärna något om vad som hände och hur det kändes. När du läser tillbaka kan du jämföra
+				anteckningar från olika dagar och fundera på vad som återkommer.
 			</p>
 			<p>
-				Reflekterande dagboksskrivande – att aktivt försöka förstå och tolka det man skriver – ger
-				starkare effekt än att bara ventilera känslor. Om du har konto kan du också aktivt välja
+				Du kan börja skriva ett lokalt utkast utan konto. Om du har konto kan du också aktivt välja
 				AI-reflektion för ett sparat inlägg. Då ber MittPsyke först om ett separat samtycke.
 			</p>
 		</section>
@@ -102,9 +97,21 @@
 					<strong>Strukturerad reflektion:</strong> Svara på en fråga, t.ex. "Vad var svårt idag och varför?"
 				</li>
 				<li>
-					<strong>Stämningslogg:</strong> Notera ditt mående kort varje dag och se mönster över tid.
+					<strong>Stämningslogg:</strong> Notera ditt mående ibland och läs tillbaka när du vill se vad som återkommer.
 				</li>
 			</ul>
+		</section>
+
+		<section class="section">
+			<h2>Läs tillbaka och leta efter mönster</h2>
+			<p>
+				Välj några anteckningar från olika tillfällen. Vad nämner du ofta? Vad verkar ha ändrats?
+				Ett återkommande tema kan ge dig något att fundera på. Anteckningarna visar vad du lade märke till just då.
+			</p>
+			<p>
+				I <a class="context-link" href="/framsteg">Återblick</a> kan du se ett fiktivt exempel. Med konto bygger din egen återblick
+				på det du väljer att spara. Du kan också prova <a class="context-link" href="/ovningar/daglig-reflektionsmall">en enkel reflektionsmall</a>.
+			</p>
 		</section>
 
 		<section class="section">
@@ -137,8 +144,11 @@
 			<p>
 				Börja med <a href="/dagbok">dagboken</a>, läs om
 				<a href="/anonym-dagbok-online">anonym dagbok online</a> eller se
-				<a href="/framsteg">framsteg och mönster</a>. Redo att spara din historia?
+				<a href="/framsteg">ett exempel på Återblick</a>. Redo att spara din historia?
 				<a href="/register">Skapa konto</a>.
+			</p>
+			<p>
+				Vill du läsa vidare? Hitta fler <a class="context-link" href="/blogg/amne/dagbok-och-reflektion">artiklar om dagbok och reflektion</a>.
 			</p>
 			<p>
 				För den som vill skriva mer fritt finns även en
@@ -154,6 +164,11 @@
 </div>
 
 <style>
+	.context-link {
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+
 	.page {
 		padding: clamp(1.5rem, 4vw, 2rem) clamp(1.25rem, 4vw, 1.5rem) clamp(3.2rem, 8vw, 4rem);
 	}
