@@ -95,6 +95,8 @@ Chromium och Firefox kontrollerades vid 320, 375, 390, 430, 768, 1024 och 1920 p
 - npm run check gav noll fel och noll varningar efter månadsexemplet. git diff --check passerade.
 - Ordinarie npm run build stoppade lokalt i prebuild. Schemasviten gav ett syntaxfel som också reproducerades på samma källträd som origin/main. Sitemaptestet överskred fem sekunder under hela sviten och passerade isolerat med 25 sekunders testgräns. Produktionskompileringen med npm --ignore-scripts run build passerade efter månadsexemplet. Inga testinställningar ändrades.
 
+- Den första GitHub CI-körningen fångade en kvarvarande förväntan på den gamla rubriken i home-p2-structure.test.ts. Det exakta rubrikvärdet uppdaterades till den godkända texten, med samma kontroll av sidans sektionsordning. [Första CI-körningen](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47756186639)
+
 ## Kvarstående kontrollpunkter
 
 - Stäm av mot originalrapportens F8-del när den finns tillgänglig. Inventeringen ovan täcker de bifogade kraven.
