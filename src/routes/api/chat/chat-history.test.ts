@@ -163,7 +163,10 @@ function authenticatedClient(rows: StoredMessage[], options: { historyError?: { 
 		client: {
 			auth: {
 				getUser: vi.fn().mockResolvedValue({
-					data: { user: { id: USER_ID, user_metadata: {}, created_at: '2025-01-01T00:00:00.000Z' } },
+					data: { user: { id: USER_ID, user_metadata: { health_data_processing_consent: {
+						accepted: true, type: 'health_data_processing', policy_version: SENSITIVE_CONSENT_VERSION,
+						timestamp: '2026-08-15T08:00:00.000Z'
+					} }, created_at: '2025-01-01T00:00:00.000Z' } },
 					error: null
 				})
 			},

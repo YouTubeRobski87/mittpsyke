@@ -63,6 +63,14 @@ describe.each(['vanligt anrop', 'strömmande anrop'] as const)('Claude-kompatibi
 		expect(sent().max_tokens).toBe(2000);
 	});
 });
+it('stänger av SDK-omtag när varje försök kräver samtyckeskontroll', async () => {
+	await callClaude({ ...request, maxRetries: 0 });
+	expect(mocks.create).toHaveBeenCalledWith(
+		expect.not.objectContaining({ maxRetries: expect.anything() }),
+		{ maxRetries: 0 }
+	);
+});
+
 it('returnerar fortfarande null vid fel och vid refusal', async () => {
 	mocks.create.mockRejectedValueOnce(new Error('synthetic failure'));
 	await expect(callClaude(request)).resolves.toBeNull();

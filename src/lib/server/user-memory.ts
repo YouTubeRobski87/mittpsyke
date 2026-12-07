@@ -163,6 +163,7 @@ export async function refreshUserMemories(params: {
 	client: SupabaseClient;
 	userId: string;
 	history: MemoryHistoryMessage[];
+	hasCurrentConsent: () => Promise<boolean>;
 }): Promise<void> {
 	const { client, userId, history } = params;
 
@@ -180,10 +181,13 @@ export async function refreshUserMemories(params: {
 		.map((message) => `${message.role === 'user' ? 'Användare' : 'Stöd'}: ${message.content}`)
 		.join('\n');
 
+	if (!(await params.hasCurrentConsent())) return;
+
 	let raw: string;
 	try {
 		const result = await generateAIText({
 			purpose: 'user-memory',
+			maxRetries: 0,
 			temperature: 0.2,
 			outputFormat: 'json_object',
 			systemInstructions: [MEMORY_SYSTEM_PROMPT],
@@ -201,7 +205,7 @@ export async function refreshUserMemories(params: {
 	}
 
 	const memories = parseMemoryList(raw);
-	if (memories.length === 0) return;
+	if (memories.length === 0 || !(await params.hasCurrentConsent())) return;
 
 	// Ersätt hela uppsättningen – vi lagrar aldrig fler än MAX_USER_MEMORIES korta teman.
 	const { error: deleteError } = await client.from(MEMORY_TABLE).delete().eq('user_id', userId);

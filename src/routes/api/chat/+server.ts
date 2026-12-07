@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { CONVERSATION_UNAVAILABLE_CODE } from '$lib/chat/chat-error-codes';
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
-import { hasHealthConsentInMetadata, hasSensitiveConsentHeader } from '$lib/consent';
+import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
 import { CHAT_CONTEXT_LIMIT, getChatContextMessages } from '$lib/state/chat-memory';
 import { resolveDeterministicRiskGuard } from '$lib/ai/crisis-guard';
 import {
@@ -586,10 +586,9 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				return errorResponse('Unauthorized.', 401);
 			}
 
-			// Serverägt samtycke för AI-chatten (scope chat_ai_support).
-			// Klientheadern och user_metadata är båda skrivbara av användaren och
-			// duger därför inte som säkerhetsbeslut. Grinden ligger före all
-			// lagring av meddelandet och före varje leverantörsanrop.
+			// Chattens AI-scope måste vara serverbeviljat. Hälsoposten hämtas
+			// separat från Auth och ersätter aldrig chattens scope. Den första
+			// kontrollen görs före lagring, därefter kontrolleras båda vid AI-anrop.
 			//
 			// Krisgrinden ovan är avsiktligt kvar före den här punkten: den är
 			// deterministisk, körs lokalt och skickar ingenting vidare. Ett
@@ -600,9 +599,21 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				return errorResponse('Server configuration error', 500);
 			}
 
-			if (!(await hasChatAiConsent(consentServiceClient, user.id))) {
-				return errorResponse('Consent required for sensitive AI features.', 403);
+			const consentRequired = () => errorResponse('Consent required for sensitive AI features.', 403);
+			const healthConsent = user.user_metadata?.health_data_processing_consent;
+			if (!hasHealthConsentRecord(healthConsent) || !(await hasChatAiConsent(consentServiceClient, user.id))) {
+				return consentRequired();
 			}
+
+			// getUser() hämtar aktuell Auth-data även med en äldre åtkomsttoken.
+			// Ett nytt samtycke får inte återuppta en pågående begäran från ett äldre val.
+			const hasCurrentConsent = async () => {
+				if (!(await hasChatAiConsent(consentServiceClient, user.id))) return false;
+				const { data: { user: current }, error } = await authClient.auth.getUser();
+				const record = current?.user_metadata?.health_data_processing_consent;
+				return !error && current?.id === user.id && hasHealthConsentRecord(record) &&
+					record.timestamp === healthConsent.timestamp;
+			};
 
 			if (conversationId) {
 				const { data: existingConversation, error: existingConversationError } = await authClient
@@ -749,7 +760,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 			// slagit på inställningen och redan lämnat samtycke för känsliga uppgifter.
 			const userMetadata = (user.user_metadata ?? {}) as Record<string, unknown>;
 			const diaryContextEnabled =
-				userMetadata.ai_diary_context_enabled === true && hasHealthConsentInMetadata(userMetadata);
+				userMetadata.ai_diary_context_enabled === true;
 			const diaryContextBlock = diaryContextEnabled
 				? formatDiaryContextForPrompt(
 						await loadRecentDiaryEntries(authClient, user.id),
@@ -772,15 +783,18 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				contextSource,
 				messages: completionMessages
 			});
+			if (!(await hasCurrentConsent())) return consentRequired();
 			let reply: string;
 			try {
-				const result = await generateAIText(generationRequest);
+				const result = await generateAIText({ ...generationRequest, maxRetries: 0 });
 				reply = result.text;
 			} catch (error) {
 				const aiError = error instanceof AITextGenerationError ? error : new AITextGenerationError('provider', 'AI-tjänsten kunde inte svara.');
 				logAIError({ guest: false, category, conversationId }, aiError);
 				throw aiError;
 			}
+
+			if (!(await hasCurrentConsent())) return consentRequired();
 
 			const { error: assistantMessageError } = await authClient.from('messages').insert({
 				conversation_id: conversationId,
@@ -812,7 +826,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				void refreshUserMemories({
 					client: authClient,
 					userId: user.id,
-					history: memoryHistory
+					history: memoryHistory,
+					hasCurrentConsent
 				}).catch((err) =>
 					console.error('[chat] bakgrundsuppdatering av minne misslyckades', err)
 				);

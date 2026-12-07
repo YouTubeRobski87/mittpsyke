@@ -162,7 +162,7 @@ describe('inloggad chatt: serverägt samtycke', () => {
 		mocks.generateAIText.mockReset();
 		mocks.createClient.mockReset();
 
-		client = authClient({ id: 'user-1' });
+		client = authClient({ id: 'user-1', user_metadata: VALID_METADATA });
 		mocks.createClient.mockReturnValue(client);
 		mocks.createServiceClient.mockReturnValue({});
 		mocks.hasChatAiConsent.mockResolvedValue(true);
@@ -196,6 +196,12 @@ describe('inloggad chatt: serverägt samtycke', () => {
 				metadata: VALID_METADATA
 			}
 		];
+
+		it('saknat aktuellt hälsosamtycke trots aktivt chatt-scope → 403', async () => {
+			mocks.createClient.mockReturnValue(authClient({ id: 'user-1' }));
+			expect((await callChat()).status).toBe(403);
+			expect(mocks.generateAIText).not.toHaveBeenCalled();
+		});
 
 		for (const testCase of cases) {
 			it(`${testCase.name} → 403 och inget leverantörsanrop`, async () => {
@@ -234,11 +240,20 @@ describe('inloggad chatt: serverägt samtycke', () => {
 		expect(client.spies.from).not.toHaveBeenCalled();
 	});
 
+	it('kontrollerar Auth på nytt när samtycke försvinner efter initial kontroll', async () => {
+		client.auth.getUser
+			.mockResolvedValueOnce({ data: { user: { id: 'user-1', user_metadata: VALID_METADATA } }, error: null })
+			.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+		expect((await callChat()).status).toBe(403);
+		expect(mocks.generateAIText).not.toHaveBeenCalled();
+	});
+
 	it('samtycket prövas efter autentiseringen men före leverantören', () => {
 		const source = readFileSync(new URL('./+server.ts', import.meta.url), 'utf8');
 		const authIndex = source.indexOf('await authClient.auth.getUser()');
 		const consentIndex = source.indexOf('hasChatAiConsent(consentServiceClient');
-		const providerIndex = source.indexOf('await generateAIText(generationRequest)', consentIndex);
+		const providerIndex = source.indexOf('await generateAIText({ ...generationRequest, maxRetries: 0 })', consentIndex);
 
 		expect(authIndex).toBeGreaterThan(-1);
 		expect(consentIndex).toBeGreaterThan(authIndex);

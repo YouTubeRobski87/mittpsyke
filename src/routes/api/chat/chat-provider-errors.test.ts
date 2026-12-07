@@ -43,7 +43,7 @@ vi.mock('@supabase/supabase-js', async (importOriginal) => {
 import { POST as chatPost } from './+server';
 import { normalizeOpenAIError } from '$lib/server/ai/providers/openai-text-provider';
 import { ANONYMOUS_CHAT_CONSENT_COOKIE, issueAnonymousChatConsentToken } from '$lib/server/anonymous-chat-consent';
-import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
+import { createHealthConsentRecord, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
 
 const USER_TEXT = 'Jag vill bara skriva av mig';
 const OVERLOADED = 'Tjänsten är hårt belastad just nu. Vänta en liten stund och försök igen.';
@@ -56,6 +56,7 @@ function cookieJar(initial: Record<string, string> = {}) {
 
 /** Minimal inloggad Supabase-klient: konversation, tom historik, sparade meddelanden. */
 function authClient(user: { id: string } | null) {
+	const consent = createHealthConsentRecord();
 	const ok = { error: null };
 	const from = vi.fn((table: string) => {
 		if (table === 'conversations') {
@@ -83,7 +84,7 @@ function authClient(user: { id: string } | null) {
 		};
 	});
 	return {
-		auth: { getUser: vi.fn().mockResolvedValue({ data: { user }, error: user ? null : new Error('invalid token') }) },
+		auth: { getUser: vi.fn().mockResolvedValue({ data: { user: user && { ...user, user_metadata: { health_data_processing_consent: consent } } }, error: user ? null : new Error('invalid token') }) },
 		from
 	};
 }

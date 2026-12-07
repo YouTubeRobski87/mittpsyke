@@ -208,6 +208,7 @@ function isValidQuestion(value: string) {
 function callClaude(system: string, userContent: string, maxTokens = AI_MAX_TOKENS) {
 	return callClaudeShared({
 		label: 'spegelvattnet',
+		maxRetries: 0,
 		system,
 		prompt: userContent,
 		maxTokens,
@@ -391,9 +392,12 @@ export async function generateWeeklyReflection(
 	const previous = await loadPosts(supabase, userId, addDays(weekStart, -7));
 	const previousWordsRaw = topRecurringWords(previous.posts);
 	const previousWords = previousWordsRaw.length >= 3 ? previousWordsRaw : [];
+	if (!(await hasWeeklySummaryAiConsent(supabase, userId))) return { skipped: true, reason: 'consent_required' };
 	const quoted = await selectQuotedSentence(posts);
 	const summary = buildSummary(posts, displayWords);
+	if (!(await hasWeeklySummaryAiConsent(supabase, userId))) return { skipped: true, reason: 'consent_required' };
 	const openQuestion = await generateOpenQuestion(summary);
+	if (!(await hasWeeklySummaryAiConsent(supabase, userId))) return { skipped: true, reason: 'consent_required' };
 	const movement = buildMovement(displayWords, previousWords);
 
 	const { error } = await supabase.from('weekly_reflections').insert({
