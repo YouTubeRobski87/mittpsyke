@@ -83,7 +83,7 @@ describe('redirect tillbaka till Dagboken', () => {
 
 describe('Google-inloggning följer samma säkra redirect', () => {
 	it('registreringssidan skickar med samma validerade ?redirect= till Google', () => {
-		const register = read('src/routes/register/+page.svelte');
+		const register = read('src/routes/register/+page.svelte').replace(/\r\n/g, '\n');
 		expect(register).toMatch(
 			/redirectTo:\s*getStableOAuthCallbackUrl\(\s*safeInternalRedirect\(page\.url\.searchParams\.get\('redirect'\)\)\s*\)/
 		);

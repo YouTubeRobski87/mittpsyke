@@ -8,8 +8,24 @@ const { default: Page } = await import('./+page.svelte');
 const pageSource = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 
 describe('direkt in i Kvällstugan', () => {
+	it.each([false, true])('serverrenderar julbilden utan dubbla lager (upplåst: %s)', (unlocked) => {
+		const { body } = render(Page, { props: { data: {
+			sceneStartedAt: Date.parse('2026-11-30T23:00:00Z'),
+			companionDaily: null,
+			interiorMemory: { hasBook: unlocked, hasRug: unlocked, hasBlanket: unlocked, hasVeranda: unlocked }
+		} } });
+		expect(body).toContain('christmas-cabin-interior.webp');
+		expect(body).not.toMatch(/cabin-interior-evening-resting|rug\.png|blanket\.png|boken\.png|sleeping-bag-v1/);
+		expect(body).toContain('Öppna adventskalendern');
+		expect(body).toContain('Öppna lucka 1');
+		expect(body).toContain('disabled="" aria-label="Lucka 2, öppnar 2 december"');
+		expect(body.includes('aria-label="Öppna min dagbok"')).toBe(unlocked);
+		expect(body.includes('aria-label="Gå ut på verandan"')).toBe(unlocked);
+	});
+
 	it('serverrenderar insidan och låter användaren själv öppna incheckningen', () => {
 		const { body } = render(Page, { props: { data: {
+			sceneStartedAt: Date.parse('2026-11-30T22:59:59Z'),
 			companionDaily: null,
 			interiorMemory: EMPTY_EVENING_INTERIOR_MEMORY,
 			hasEveningCheckinToday: false
@@ -50,6 +66,7 @@ describe('direkt in i Kvällstugan', () => {
 
 	it('visar ett lugnt klart-läge efter en redan sparad incheckning samma kväll', () => {
 		const { body } = render(Page, { props: { data: {
+			sceneStartedAt: Date.parse('2026-11-30T22:59:59Z'),
 			companionDaily: null,
 			interiorMemory: EMPTY_EVENING_INTERIOR_MEMORY,
 			hasEveningCheckinToday: true

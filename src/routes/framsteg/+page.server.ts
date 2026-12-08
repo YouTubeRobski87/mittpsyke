@@ -19,7 +19,9 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	// Balders startplats väljs på servern och följer med till klienten. Den är
 	// tidsberoende, och hydreringen kräver att server och klient är överens -
 	// se getProgressInitialSceneSpot.
-	const initialSceneSpotId = getProgressInitialSceneSpot().id;
+	const sceneStartedAt = Date.now();
+	const sceneDate = new Date(sceneStartedAt);
+	const initialSceneSpotId = getProgressInitialSceneSpot(sceneDate).id;
 
 	// Samma sak för scenens dygnsband, och av exakt samma skäl: bandet avgör
 	// vilken scenbild som renderas, och Svelte skriver aldrig om en bilds
@@ -28,7 +30,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	// etiketten på klientens band medan bilden satt kvar på serverns, utan att
 	// något någonsin rättade det. Klienten startar därför från det här värdet
 	// och låter sedan sin minutuppdatering ta över.
-	const initialSceneBand = getProgressSceneBand();
+	const initialSceneBand = getProgressSceneBand(sceneDate);
 
 	if (!user || user.is_anonymous) {
 		return {
@@ -36,6 +38,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 			entriesStatus: 'ready' as const,
 			initialSceneSpotId,
 			initialSceneBand,
+			sceneStartedAt,
 			accountCreatedAt: null,
 			streak: { currentStreak: 0, longestStreak: 0, lastEntryDate: null, lastEntryDaysAgo: 0 },
 			milestones: { achieved: [], sections: [], nextMilestone: null, totalEntries: 0 },
@@ -97,6 +100,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 		entriesStatus: entryCountResult.status,
 		initialSceneSpotId,
 		initialSceneBand,
+		sceneStartedAt,
 		// Kontots ålder är en av världens tidssignaler. Den läses här i stället
 		// för via ett extra anrop; user finns redan.
 		accountCreatedAt: user.created_at ?? null,

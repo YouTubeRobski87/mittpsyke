@@ -22,6 +22,7 @@ const route = readFileSync(join(process.cwd(), 'src/routes/dashboard/kvallsstuga
 
 const baseData = (companionDaily: CompanionDailyState | null) => ({
 	companionDaily,
+	sceneStartedAt: Date.parse('2026-11-30T22:59:59Z'),
 	interiorMemory: { hasBook: true, hasRug: true, hasBlanket: true, hasVeranda: true }
 });
 
