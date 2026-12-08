@@ -41,6 +41,17 @@ function expectedContainGeometry(containerWidth: number, containerHeight: number
 }
 
 describe('stugans klickyta', () => {
+	it.each([320, 390, 1440])('förankrar julstugans klickyta vid dörren på %d px', (viewportWidth) => {
+		const input = heroBox(viewportWidth);
+		const door = getProgressCabinPlacement({ ...input, christmas: true });
+		expect(door).not.toBeNull();
+		if (!door) return;
+		expect(door.width).toBeGreaterThanOrEqual(44);
+		expect(door.height).toBeGreaterThanOrEqual(44);
+		expect((door.left + door.width / 2) / input.containerWidth).toBeCloseTo(0.215, 3);
+		expect((door.top + door.height / 2) / input.containerHeight).toBeCloseTo(0.535, 3);
+	});
+
 	it.each([
 		[1920, 1080],
 		[1440, 900],

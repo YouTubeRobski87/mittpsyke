@@ -48,6 +48,7 @@
 		recurringFauna = false,
 		faunaPhase,
 		eventsBlocked = false,
+		snow = false,
 		imageAnchors,
 		class: className = ''
 	}: {
@@ -63,6 +64,7 @@
 		recurringFauna?: boolean;
 		faunaPhase?: ProgressFaunaPhase;
 		eventsBlocked?: boolean;
+		snow?: boolean;
 		/**
 		 * Bildankrade lager, per effekt-id. Ett ankare uttrycks som andelar av
 		 * scenens bakgrundsbild (0-1) i stället för procent av scenrutan, så
@@ -78,6 +80,15 @@
 	} = $props();
 
 	const motion = createMotionAwareness();
+	const snowFlakes = [
+		{ x: 7, duration: 21, delay: -6, size: 2 },
+		{ x: 22, duration: 25, delay: -17, size: 1.5 },
+		{ x: 35, duration: 19, delay: -9, size: 2 },
+		{ x: 49, duration: 27, delay: -22, size: 1 },
+		{ x: 61, duration: 22, delay: -4, size: 2 },
+		{ x: 74, duration: 26, delay: -15, size: 1.5 },
+		{ x: 87, duration: 23, delay: -11, size: 2 }
+	];
 	let activeEvent = $state<ActiveWorldEvent | null>(null);
 	let activeFauna = $state<ActiveWorldEvent | null>(null);
 	let activeWindEvent = $state(false);
@@ -330,6 +341,19 @@
 	style={`--world-wind: ${scene.wind}; --gust-strength: ${gustStrength}`}
 	aria-hidden="true"
 >
+	{#if snow && !motion.reducedMotion}
+		<div class="ambient-snow">
+			{#each snowFlakes as flake (flake.x)}
+				<span
+					class="ambient-snow-flake"
+					style:left={`${flake.x}%`}
+					style:width={`${flake.size}px`}
+					style:animation-duration={`${flake.duration}s`}
+					style:animation-delay={`${flake.delay}s`}
+				></span>
+			{/each}
+		</div>
+	{/if}
 	{#each skyEffects as effect (effect.id)}
 		{@const anchor = anchorFor(effect)}
 		<span
@@ -413,6 +437,21 @@
 	.living-world { inset: 0; z-index: 1; overflow: hidden; contain: layout paint style; isolation: isolate; }
 	.world-effect { left: var(--x, 0); top: var(--y, 0); width: var(--w, auto); height: var(--h, auto); opacity: 0; will-change: transform, opacity; }
 	.is-paused :global(.world-effect) { animation-play-state: paused !important; }
+	.ambient-snow { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+	.ambient-snow-flake {
+		position: absolute;
+		top: -2px;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: rgb(236 244 255 / 0.6);
+		animation: snow-fall linear infinite;
+	}
+	.is-paused .ambient-snow-flake { animation-play-state: paused; }
+	@keyframes snow-fall {
+		from { transform: translate3d(0, 0, 0); }
+		to { transform: translate3d(calc(3px + var(--world-wind) * 9px), calc(100cqh + 4px), 0); }
+	}
+	@media (prefers-reduced-motion: reduce) { .ambient-snow { display: none; } }
 
 	/* ── Bildankrade lager ────────────────────────────────────────────────
 	   Samma matematik som `object-fit: cover`, uttryckt i scenrutans egna

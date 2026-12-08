@@ -26,7 +26,9 @@
 	import FramstegComprehensionCard from '$lib/components/progress/FramstegComprehensionCard.svelte';
 	import type { LighterDaysView } from '$lib/progress-lighter-days-types';
 	import AmbientWorld from '$lib/components/world/AmbientWorld.svelte';
+	import { getAdventDay } from '$lib/christmas-advent';
 	import {
+		PROGRESS_CHRISTMAS_SCENE_SOURCES,
 		PROGRESS_COMPANION_SCENE_SOURCES,
 		PROGRESS_SCENE_SOURCES,
 		PROGRESS_SCENE_CROSSFADE_MS,
@@ -34,6 +36,7 @@
 		completeProgressSceneTransition,
 		getProgressSceneBand,
 		getProgressSceneLabel,
+		placeProgressChristmasEffects,
 		prepareProgressSceneTransition,
 		type ProgressSceneBand,
 		type ProgressSceneTransitionState
@@ -146,8 +149,10 @@
 
 	type CompanionTimeOfDay = ProgressCompanionDayState;
 
-	let season = $state<ProgressCompanionSeason>(getProgressCompanionSeason());
-	let timeOfDay = $state<CompanionTimeOfDay>(getProgressCompanionDayState());
+	let sceneDate = $state(new Date(untrack(() => data.sceneStartedAt ?? Date.now())));
+	const isChristmas = $derived(getAdventDay(sceneDate) > 0);
+	const season = $derived<ProgressCompanionSeason>(getProgressCompanionSeason(sceneDate));
+	const timeOfDay = $derived<CompanionTimeOfDay>(getProgressCompanionDayState(sceneDate));
 	// Tidsläget styr etikett, scenbild och lokala ambient-toner. Morgon- och
 	// nattbilden är relights av samma sjöbild, så kompositionen är densamma
 	// genom alla spann.
@@ -172,7 +177,9 @@
 	const sceneSources = $derived(
 		data.isAnonymous ? PROGRESS_SCENE_SOURCES : PROGRESS_COMPANION_SCENE_SOURCES
 	);
-	const visibleSceneSources = $derived(sceneSources[sceneTransition.visibleBand]);
+	const visibleSceneSources = $derived(
+		isChristmas ? PROGRESS_CHRISTMAS_SCENE_SOURCES : sceneSources[sceneTransition.visibleBand]
+	);
 	const companionRelationshipStage = $derived(data.companionRelationshipStage ?? 0);
 
 	function prepareSceneTransition(nextBand: ProgressSceneBand) {
@@ -192,7 +199,13 @@
 	}
 
 	$effect(() => {
-		prepareSceneTransition(sceneBand);
+		if (isChristmas) {
+			if (sceneBand !== sceneTransition.visibleBand || sceneTransition.pendingBand || sceneTransition.outgoingBand) {
+				sceneTransition = { visibleBand: sceneBand, pendingBand: null, outgoingBand: null };
+			}
+		} else {
+			prepareSceneTransition(sceneBand);
+		}
 	});
 
 	const sceneCompanionId: CompanionId = COMPANION.id;
@@ -357,6 +370,7 @@
 		initialSceneSpotId?: string;
 		// Scenens dygnsband vid render, av samma skäl.
 		initialSceneBand?: ProgressSceneBand;
+		sceneStartedAt?: number;
 		diaryActivityDays?: Record<string, number>;
 		worldProgress?: { marks: WorldMarkId[]; stage: WorldStage } | null;
 		isAnonymous?: boolean;
@@ -632,14 +646,18 @@
 	// Avstängningen är lokal via
 	// features; Mitt Hem och Kvällstugan väljer in moon/cloud själva och rörs
 	// inte. Vatten, dimma, lövverk och drift är kvar som ambient rörelse.
-	const livingWorldScene = $derived(
-		getLivingWorldScene({
+	const livingWorldScene = $derived.by(() => {
+		const scene = getLivingWorldScene({
+			date: isChristmas ? sceneDate : undefined,
 			season,
 			timeOfDay,
 			growthLevel,
-			features: { cloud: false, sun: false, moon: false }
-		})
-	);
+			features: isChristmas
+				? { cloud: true, moon: true, sun: false, foliage: false }
+				: { cloud: false, sun: false, moon: false }
+		});
+		return isChristmas ? placeProgressChristmasEffects(scene) : scene;
+	});
 	// ── Kvällar över tid ──
 	// Egen dataväg: kvällsincheckningarnas struktur, aldrig dagbokens humör och
 	// aldrig kvällens fritext. Räknas om lokalt när perioden byts - servern har
@@ -809,10 +827,10 @@
 	function updateProgressScenePlacement(element = sceneEl) {
 		if (!browser || !element) return;
 		const { width, height } = element.getBoundingClientRect();
-		const input = { containerWidth: width, containerHeight: height };
+		const input = { containerWidth: width, containerHeight: height, christmas: isChristmas };
 		cabinPlacement = getProgressCabinPlacement(input);
 		cabinPlacementStyle = getProgressCabinPlacementStyle(input);
-		companionPlacementStyle = data.isAnonymous
+		companionPlacementStyle = data.isAnonymous && !isChristmas
 			? ''
 			: getProgressCompanionPlacementStyle({ ...input, spot: sceneSpot });
 	}
@@ -1003,10 +1021,9 @@
 
 		const updateSceneTimeOfDay = () => {
 			const now = new Date();
-			timeOfDay = getProgressCompanionDayState(now);
+			sceneDate = now;
 			const nextSceneBand = getProgressSceneBand(now);
 			sceneBand = nextSceneBand;
-			season = getProgressCompanionSeason(now);
 
 			// Ett nytt val görs bara när rotationsfönstret löpt ut. Minskad rörelse
 			// behåller det första ihågkomna valet under resten av sidbesöket.
@@ -1027,9 +1044,11 @@
 		};
 		const sceneSpotTimer = window.setInterval(rotateSceneSpot, 60 * 1000);
 		const companionTimeTimer = window.setInterval(updateSceneTimeOfDay, 60 * 1000);
+		window.addEventListener('focus', updateSceneTimeOfDay);
 		const cleanupSceneWatchers = () => {
 			window.clearInterval(sceneSpotTimer);
 			window.clearInterval(companionTimeTimer);
+			window.removeEventListener('focus', updateSceneTimeOfDay);
 			if (clearSceneTransitionTimer !== null) window.clearTimeout(clearSceneTransitionTimer);
 			cleanupNarrowQuery();
 		};
@@ -1475,6 +1494,7 @@
 								bind:this={sceneEl}
 								data-season={season}
 								data-time={sceneTransition.visibleBand}
+								data-christmas={isChristmas}
 								style={progressSceneStyle}
 							>
 								<!-- width/height ger proportionerna innan bilden laddats så scenen
@@ -1482,7 +1502,7 @@
 									<!-- Samma responsiva sjöscen används genom dygnet. Den synliga
 										 bilden behålls tills nästa responsiva asset är klar, så scenen
 										 aldrig blir tom under följeslagare eller world marks. -->
-									{#if sceneTransition.outgoingBand}
+									{#if !isChristmas && sceneTransition.outgoingBand}
 										{@const outgoingSceneSources = sceneSources[sceneTransition.outgoingBand]}
 										<img
 											class="companion-world-scene companion-world-scene--outgoing"
@@ -1503,7 +1523,7 @@
 											srcset={visibleSceneSources.srcset}
 											sizes="(max-width: 640px) calc(100vw - 28px), (max-width: 980px) calc(100vw - 44px), (max-width: 1216px) calc(100vw - 96px), 1120px"
 											src={visibleSceneSources.fallback}
-											alt={isAnonymous
+											alt={isChristmas ? 'En snötäckt stuga vid sjön med varmt ljus från fönstren.' : isAnonymous
 												? 'Du sitter vid sjön tillsammans med följeslagaren Balder, med stugan och lägerelden i närheten.'
 												: 'Vid sjön finns stugan och lägerelden i närheten.'}
 											width="1672"
@@ -1513,7 +1533,7 @@
 											decoding="async"
 										/>
 									{/key}
-									{#if sceneTransition.pendingBand}
+									{#if !isChristmas && sceneTransition.pendingBand}
 										{#each [sceneTransition.pendingBand] as pendingBand (pendingBand)}
 											{@const pendingSceneSources = sceneSources[pendingBand]}
 											<img
@@ -1531,7 +1551,7 @@
 											/>
 										{/each}
 									{/if}
-									{#if !isAnonymous}
+									{#if !isAnonymous && !isChristmas}
 										<img
 											class="progress-human-layer"
 											src={humanPose.src}
@@ -1560,8 +1580,7 @@
 										data-testid="progress-cabin-link"
 									></a>
 								{/if}
-								{#if !isAnonymous}
-									<!-- Den inloggades egen följeslagare ligger bara på den artneutrala bilden. -->
+								{#if !isAnonymous || isChristmas}
 									<CompanionPose
 										class="progress-companion-pose"
 										basePose={scenePose}
@@ -1577,6 +1596,8 @@
 									relationshipStage={isAnonymous ? 0 : companionRelationshipStage}
 									recurringFauna
 									faunaPhase={sceneTransition.visibleBand}
+									snow={isChristmas}
+									visibleEventKinds={isChristmas ? [] : undefined}
 								/>
 								<WorldReturnTraces class="progress-return-traces" traces={returnTraces} seed={visitSeed} />
 								<WorldMarks class="progress-world-marks" marks={worldMarks} {visitSeed} />
@@ -1598,7 +1619,7 @@
 								{:else}
 									<h2>Din plats idag</h2>
 									<p>
-										{isAnonymous
+										{isChristmas ? 'Balder är vid stugan där snön ligger mjuk längs stranden.' : isAnonymous
 											? 'Här vid stranden finns stugan, lägerelden och följeslagaren Balder, en lugn närvaro som följer platsen över tid.'
 											: sceneSpot.presence}
 									</p>
@@ -2542,6 +2563,10 @@
 	.companion-media[data-time='night'] .progress-scene-tone {
 		opacity: 0;
 	}
+	.companion-media[data-christmas='true'][data-time='night'] .progress-scene-tone {
+		background-color: rgb(137 163 205);
+		opacity: 0.26;
+	}
 
 	/* Nattens världslager. Lagren är avstämda mot solnedgångsbilden; ovanpå den
 	   mörka nattbilden blev vattenytans ljusa ränder en strimma över sjön och
@@ -2654,6 +2679,18 @@
 			radial-gradient(0.22% 0.75% at 17.46% 38.42%, rgb(255 200 130 / 0.18), rgb(255 200 130 / 0.1) 55%, transparent),
 			radial-gradient(2.4% 0.7% at 18.42% 43.04%, rgb(255 200 130 / 0.12), rgb(255 200 130 / 0.06) 55%, transparent);
 		animation: cabinWindowLight 23s ease-in-out -15s infinite;
+	}
+	.companion-media[data-christmas='true'] .progress-cabin-light { opacity: 0.6; }
+	.companion-media[data-christmas='true']:is([data-time='evening'], [data-time='night']) .progress-cabin-light { opacity: 1; }
+	.companion-media[data-christmas='true'] .progress-cabin-light::before {
+		background:
+			radial-gradient(ellipse 4% 12% at 8% 44%, rgb(255 179 98 / 0.25), transparent 95%),
+			radial-gradient(ellipse 4% 10% at 33% 44%, rgb(255 198 127 / 0.3), transparent 95%);
+	}
+	.companion-media[data-christmas='true'] .progress-cabin-light::after {
+		background:
+			radial-gradient(ellipse 15% 4% at 23% 29%, rgb(255 182 96 / 0.18), transparent 95%),
+			radial-gradient(ellipse 9% 5% at 58% 60%, rgb(255 182 96 / 0.2), transparent 95%);
 	}
 
 	/* Ojämna steg och långa platåer, så det aldrig blir en jämn puls: ljuset
@@ -2912,6 +2949,10 @@
 		animation-duration: 21s;
 		animation-delay: -14.2s;
 	}
+	.companion-media[data-christmas='true'] .progress-ripple--one { left: 80%; top: 62%; }
+	.companion-media[data-christmas='true'] .progress-ripple--two { left: 90%; top: 66%; }
+	.companion-media[data-christmas='true'] .progress-ripple--three { left: 76%; top: 71%; }
+	.companion-media[data-christmas='true'] :global(.world-presence-sign) { left: 84%; top: 68%; }
 
 	/* Spåren hör till scenens omgivning: ovanpå bakgrunden och de beständiga
 	   lagren, men alltid bakom bildens huvudmotiv och texten. */

@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 const chatWindow = readFileSync(
 	join(process.cwd(), 'src/lib/components/ChatWindow.svelte'),
 	'utf8'
-);
+).replace(/\r\n/g, '\n');
 const voiceInput = readFileSync(
 	join(process.cwd(), 'src/lib/components/VoiceInput.svelte'),
 	'utf8'

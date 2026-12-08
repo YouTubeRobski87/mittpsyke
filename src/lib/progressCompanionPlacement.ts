@@ -21,6 +21,7 @@ export const PROGRESS_SCENE_IMAGE_SIZE = { width: 1672, height: 941 } as const;
 export type ProgressSceneGeometryInput = {
 	containerWidth: number;
 	containerHeight: number;
+	christmas?: boolean;
 };
 
 type SceneGeometry = {
@@ -70,6 +71,8 @@ function getSceneGeometry({
  * väggar och farstubro, utan att nå vattnet eller trädlinjen bakom.
  */
 export const PROGRESS_CABIN_SOURCE_BOX = { x: 3, y: 8, width: 26, height: 42 } as const;
+// Karm och dörr i julfasaden, i procent av den obeskurna bilden.
+const CHRISTMAS_CABIN_SOURCE_BOX = { x: 16, y: 29, width: 11, height: 49 };
 
 /** Minsta synliga motivyta respektive färdiga interaktiva träffyta. */
 const MIN_CABIN_VISIBLE_SIZE = 24;
@@ -89,17 +92,18 @@ export function getProgressCabinPlacement(
 	if (!geometry) return null;
 
 	const { renderedWidth, renderedHeight, offsetX, offsetY } = geometry;
-	const rawLeft = offsetX + renderedWidth * (PROGRESS_CABIN_SOURCE_BOX.x / 100);
-	const rawTop = offsetY + renderedHeight * (PROGRESS_CABIN_SOURCE_BOX.y / 100);
+	const box = input.christmas ? CHRISTMAS_CABIN_SOURCE_BOX : PROGRESS_CABIN_SOURCE_BOX;
+	const rawLeft = offsetX + renderedWidth * (box.x / 100);
+	const rawTop = offsetY + renderedHeight * (box.y / 100);
 	const left = Math.max(0, rawLeft);
 	const top = Math.max(0, rawTop);
 	const right = Math.min(
 		input.containerWidth,
-		rawLeft + renderedWidth * (PROGRESS_CABIN_SOURCE_BOX.width / 100)
+		rawLeft + renderedWidth * (box.width / 100)
 	);
 	const bottom = Math.min(
 		input.containerHeight,
-		rawTop + renderedHeight * (PROGRESS_CABIN_SOURCE_BOX.height / 100)
+		rawTop + renderedHeight * (box.height / 100)
 	);
 	const visibleWidth = right - left;
 	const visibleHeight = bottom - top;
@@ -474,11 +478,11 @@ export function getProgressCompanionPlacement(
 
 	// Markpunkten, översatt från originalbilden till den renderade ytan. Både x
 	// och y kommer från platsen, så strandkanten och banken kan ha olika höjd.
-	const groundX = offsetX + spec.groundX * scaleX;
-	const groundY = offsetY + spec.groundY * scaleY;
+	const groundX = offsetX + (input.christmas ? 1280 + (spec.groundX - 1240) * 2 : spec.groundX) * scaleX;
+	const groundY = offsetY + (input.christmas ? 875 + (spec.groundY - 700) * 0.6 : spec.groundY) * scaleY;
 
 	// Elementet är större än motivet i exakt den mån duken har tomma marginaler.
-	const height = (spec.motifHeight * scaleY * bounds.canvasHeight) / motifHeight;
+	const height = (spec.motifHeight * (input.christmas ? 0.69 : 1) * scaleY * bounds.canvasHeight) / motifHeight;
 	const width = (height * bounds.canvasWidth) / bounds.canvasHeight;
 
 	return {

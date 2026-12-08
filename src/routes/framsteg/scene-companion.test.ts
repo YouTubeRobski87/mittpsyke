@@ -44,7 +44,7 @@ describe('Framstegs scen och följeslagare', () => {
 	});
 
 	it('renderar människan som ett eget dekorativt lager endast för inloggade', () => {
-		expect(scene).toMatch(/\{#if !isAnonymous\}[\s\S]*?class="progress-human-layer"/);
+		expect(scene).toMatch(/\{#if !isAnonymous && !isChristmas\}\s*<img\s+class="progress-human-layer"/);
 		expect(scene.match(/class="progress-human-layer"/g) ?? []).toHaveLength(1);
 		expect(scene).toContain('data-pose={humanPose.id}');
 		expect(scene).toContain('aria-hidden="true"');

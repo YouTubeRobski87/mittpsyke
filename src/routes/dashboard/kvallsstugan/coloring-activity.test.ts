@@ -73,7 +73,7 @@ describe('Måla i världen i Kvällstugan', () => {
 
 	it('skiljer Klar för nu från kontrollen som lämnar hela Kvällstugan', () => {
 		expect(coloringExercise).toContain('<button type="button" class="done-button" onclick={onDone}>Klar för nu</button>');
-		expect(route).toContain('<a class="evening-exit" href="/framsteg">');
+		expect(route).toMatch(/<a class="evening-exit" href="\/framsteg"[^>]*>/);
 		expect(route).toContain('<span>Lämna Kvällstugan</span>');
 		expect(route).not.toContain('href="/dashboard"');
 	});

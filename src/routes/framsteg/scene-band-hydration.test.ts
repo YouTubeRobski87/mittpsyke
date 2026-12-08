@@ -45,7 +45,8 @@ function stateFromServer(band: ProgressSceneBand): ProgressSceneTransitionState 
 describe('servern äger scenens startband', () => {
 	it('räknar ut bandet i laddaren och skickar det i båda grenarna', () => {
 		expect(loader).toContain("import { getProgressSceneBand } from '$lib/progressScene'");
-		expect(loader).toContain('const initialSceneBand = getProgressSceneBand();');
+		expect(loader).toContain('const initialSceneBand = getProgressSceneBand(sceneDate);');
+		expect(loader.match(/^\t+sceneStartedAt,$/gm) ?? []).toHaveLength(2);
 		// Både gästgrenen och den inloggade grenen måste skicka det - annars
 		// faller den ena tillbaka på klientens eget val igen.
 		expect(loader.match(/^\t+initialSceneBand,$/gm) ?? []).toHaveLength(2);
@@ -98,7 +99,7 @@ describe('startbandet och dess bild hör ihop', () => {
 		// glida isär.
 		expect(route).toContain('data-time={sceneTransition.visibleBand}');
 		expect(route).toContain('getProgressSceneLabel(sceneTransition.visibleBand)');
-		expect(route).toContain('const visibleSceneSources = $derived(sceneSources[sceneTransition.visibleBand]);');
+		expect(route).toContain('isChristmas ? PROGRESS_CHRISTMAS_SCENE_SOURCES : sceneSources[sceneTransition.visibleBand]');
 	});
 });
 

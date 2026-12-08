@@ -216,7 +216,7 @@ describe('språk och integritet', () => {
 	const guestEntry = readFileSync(
 		join(process.cwd(), 'src/lib/components/GuestQuickEntry.svelte'),
 		'utf8'
-	);
+	).replace(/\r\n/g, '\n');
 
 	it('genererar ingen diagnos, identitet eller orsak', () => {
 		const result = buildLocalRetrospect([
