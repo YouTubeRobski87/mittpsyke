@@ -138,6 +138,7 @@ function chatRequest(options: { headers?: HeadersInit; message?: string } = {}) 
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
+			'x-mittpsyke-chat-protocol': '1',
 			[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 			authorization: 'Bearer access-token',
 			...options.headers

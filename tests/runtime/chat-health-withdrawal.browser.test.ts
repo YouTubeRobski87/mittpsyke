@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { chromium } from 'playwright-core';
 import { expect, it, vi } from 'vitest';
 import { createHealthConsentRecord, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 import { POST as chat } from '../../src/routes/api/chat/+server';
 
 const mocks = vi.hoisted(() => ({
@@ -108,14 +109,14 @@ it('rejects new AI work from an old tab after health consent is withdrawn', asyn
 		const oldTab = await context.newPage();
 		const settingsTab = await context.newPage();
 		await Promise.all([oldTab.goto(base), settingsTab.goto(base)]);
-		const send = () => oldTab.evaluate(async ({ header, version }) => {
+		const send = () => oldTab.evaluate(async (headers) => {
 			const response = await fetch('/api/chat', {
 				method: 'POST',
-				headers: { authorization: 'Bearer old-tab-token', [header]: version, 'content-type': 'application/json' },
+				headers: { authorization: 'Bearer old-tab-token', ...headers, 'content-type': 'application/json' },
 				body: JSON.stringify({ message: 'Jag har haft en lång vecka på jobbet.', category: 'A', conversationId: '11111111-1111-4111-8111-111111111111' })
 			});
 			return { status: response.status, text: await response.text() };
-		}, { header: SENSITIVE_CONSENT_HEADER, version: SENSITIVE_CONSENT_VERSION });
+		}, { [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION, [CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION });
 		const inFlight = send();
 		await expect.poll(() => mocks.generate.mock.calls.length).toBe(1);
 		expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));

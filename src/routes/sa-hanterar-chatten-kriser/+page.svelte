@@ -59,7 +59,7 @@
 				betydelse.
 			</li>
 			<li>
-				<strong>Ett meddelande i taget.</strong> Den tittar bara på meddelandet du just skickade.
+				<strong>Ett meddelande i taget.</strong> Spärren prövar varje text för sig, även när tidigare meddelanden kontrolleras inför ett AI-svar.
 			</li>
 			<li>
 				<strong>Ingen larmar.</strong> Ingen människa underrättas och ingen kontaktar dig.
@@ -69,7 +69,6 @@
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Det här händer när du skickar ett meddelande</h2>
 	<ol class="opacity-80 leading-relaxed mb-3 list-decimal pl-6 space-y-2">
-		<li>Servern kontrollerar att du har gett samtycke till AI-chatten.</li>
 		<li>
 			Meddelandet jämförs med listor över formuleringar som tyder på akut kris. Det sker innan
 			meddelandet sparas, innan gränsen för antal meddelanden kontrolleras och innan AI-modellen
@@ -78,7 +77,7 @@
 		<li>
 			Vid en träff avbryts allt där. Du får ett fast säkerhetssvar i stället för ett AI-svar.
 		</li>
-		<li>Utan träff går meddelandet vidare till AI-modellen som vanligt.</li>
+		<li>Utan träff kontrollerar servern samtycke och filtrerar tidigare meddelanden innan AI-modellen får underlaget.</li>
 	</ol>
 	<p class="opacity-80 leading-relaxed mb-3">
 		Att spärren ligger före gränsen för antal meddelanden är medvetet: den som skriver om en kris ska
@@ -104,21 +103,10 @@
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Vad som händer vid en träff</h2>
 	<ul class="opacity-80 leading-relaxed mb-3 list-disc pl-6 space-y-2">
-		<li>
-			Meddelandet skickas inte till AI-modellen för att skapa ett svar. När du skriver nästa gång
-			skickar chattfönstret med upp till tio av de senaste meddelandena som sammanhang, och då kan
-			krismeddelandet och säkerhetssvaret följa med till AI-modellen. Det gäller både gäster och
-			inloggade.
-		</li>
-		<li>Servern sparar inte meddelandet eller säkerhetssvaret bland chattens sparade meddelanden.</li>
-		<li>
-			Båda visas ändå i chattfönstret. Är du inloggad sparas chatthistoriken i din webbläsare.
-			Chattfönstret försöker även synka historiken till ditt konto. Om synkningen misslyckas finns den
-			lokala kopian kvar, men den senaste versionen av historiken har då inte sparats i kontot. Du kan
-			använda Rensa historik för att ta bort den lokala kopian och försöka radera den från kontot. Som
-			gäst sparas chatten inte i någon beständig historik. Den finns bara kvar tills du laddar om sidan
-			eller lämnar chatten.
-		</li>
+		<li>Meddelandet skickas inte till AI-modellen för att skapa ett svar. Det blockerade meddelandet och säkerhetssvaret utesluts även från senare AI-underlag.</li>
+		<li>Båda visas i den öppna chatten. De sparas inte i chattens ordinarie historik, nya återupptagningskopior eller nya AI-minnesunderlag.</li>
+		<li>Inloggades tillåtna återupptagningshistorik kan sparas i webbläsaren och synkas till kontot. Om synken misslyckas kan den lokala kopian finnas kvar. Rensa historik tar bort den lokala kopian och försöker radera återupptagningskopian från kontot. Som gäst sparas chatten inte i någon beständig historik.</li>
+		<li>Äldre sparat material kontrolleras när det ska användas igen. Kontrollen hittar det som matchar spärrens regler och kända säkerhetssvar. Den raderar inte äldre sparade kopior.</li>
 		<li>
 			Du får ett fast svar som hänvisar till 112, Mind Självmordslinjen 90101, 1177 och
 			Stödlinjer.se. Gäller det risk mot någon annan hänvisar svaret till 112, 1177 och Stödlinjer.se.
@@ -179,7 +167,7 @@
 			formuleringar kan passera.
 		</li>
 		<li>
-			Den tittar bara på det senaste meddelandet. Om något trappas upp gradvis över flera
+			Den bedömer meddelandena var för sig. Om något trappas upp gradvis över flera
 			meddelanden, utan att ett enskilt meddelande träffar listorna, fångas det inte.
 		</li>
 		<li>

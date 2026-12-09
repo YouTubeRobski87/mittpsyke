@@ -104,6 +104,7 @@ function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar> } 
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
+				'x-mittpsyke-chat-protocol': '1',
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 				...(who === 'inloggad' ? { authorization: 'Bearer access-token' } : {})
 			},

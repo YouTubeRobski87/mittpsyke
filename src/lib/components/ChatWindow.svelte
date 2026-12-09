@@ -29,20 +29,15 @@
 		CHAT_CONTEXT_LIMIT,
 		getChatHistoryStorageKey,
 		getChatTopic,
-		sanitizeChatMessages
+		getChatContextMessages,
+	getReusableChatMessages,
+	sanitizeChatMessages
 	} from '$lib/state/chat-memory';
 	import { supabase } from '$lib/supabase';
+	import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION, INITIAL_CHAT_HISTORY_GENERATION } from '$lib/chat/chat-protocol';
 	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import type { ChatMessage } from '$lib/types';
 	import type { Session } from '@supabase/supabase-js';
-
-	type ChatHistoryRow = {
-		id: string;
-		user_id: string;
-		topic: string;
-		messages: unknown;
-		updated_at: string;
-	};
 
 	let {
 		category,
@@ -83,6 +78,8 @@
 	let conversationId = $state<string | null>(null);
 	let historyNoticeVisible = $state(false);
 	let persistenceReady = $state(false);
+	let historySync = Promise.resolve();
+	let historyGeneration: string | null = null;
 	let persistenceUserId = $state<string | null>(null);
 	let clearingHistory = $state(false);
 	let voiceBusy = $state(false);
@@ -313,7 +310,7 @@
 		writeStorageValue(autoSendVoiceStorageKey, String(enabled));
 	}
 
-	function readLocalHistory(userId: string | null = null) {
+	function readLocalHistory(userId: string, generation: string | null = null) {
 		if (!browser) return [];
 
 		const primaryKey = getChatHistoryStorageKey(chatTopic, userId);
@@ -327,7 +324,11 @@
 				if (!raw) continue;
 
 				const parsed = JSON.parse(raw);
-				const nextMessages = sanitizeChatMessages(parsed);
+				const storedGeneration = Array.isArray(parsed) ? INITIAL_CHAT_HISTORY_GENERATION : parsed?.generation;
+				const lastClear = readStorageValue(historyClearKey(userId));
+				const expectedGeneration = generation ?? lastClear;
+				if (expectedGeneration && storedGeneration !== expectedGeneration) continue;
+				const nextMessages = getReusableChatMessages(Array.isArray(parsed) ? parsed : parsed?.messages);
 				if (nextMessages.length > 0) return nextMessages;
 			} catch (error) {
 				console.error('Could not parse local chat history:', error);
@@ -346,7 +347,7 @@
 			return;
 		}
 
-		writeStorageValue(storageKey, JSON.stringify(nextMessages));
+		writeStorageValue(storageKey, JSON.stringify({ generation: historyGeneration, messages: nextMessages }));
 	}
 
 	function clearLegacyGuestHistory() {
@@ -363,162 +364,110 @@
 		}
 	}
 
-	async function getActiveChatHistoryUserId(expectedUserId: string | null, context: string) {
-		if (!expectedUserId) return null;
-
-		try {
-			const {
-				data: { session },
-				error
-			} = await supabase.auth.getSession();
-
-			if (error) {
-				logChatCleanupError(context, error);
-				return null;
-			}
-
-			const sessionUserId = session?.user?.id?.trim();
-			if (!session?.access_token || !sessionUserId || sessionUserId !== expectedUserId) {
-				return null;
-			}
-
-			return sessionUserId;
-		} catch (error) {
-			logChatCleanupError(context, error);
-			return null;
-		}
+	function historyClearKey(userId: string) {
+		return `mittpsyke:chat-cleared:${chatTopic}:${userId}`;
 	}
 
-	/** Returnerar true bara när raderingen bekräftades utan fel. */
-	async function deletePersistedChatHistory(userId: string | null, context: string): Promise<boolean> {
-		const activeUserId = await getActiveChatHistoryUserId(userId, context);
-		if (!activeUserId) return false;
-
-		try {
-			const { error } = await supabase
-				.from('chat_history')
-				.delete()
-				.eq('user_id', activeUserId)
-				.eq('topic', chatTopic);
-
-			if (error) {
-				logChatCleanupError(context, error);
-				return false;
-			}
-			return true;
-		} catch (error) {
-			logChatCleanupError(context, error);
-			return false;
-		}
+	async function historyRequest(method: 'GET' | 'DELETE', userId: string) {
+		const { data: { session }, error } = await supabase.auth.getSession();
+		if (error || !session?.access_token || session.user.id !== userId) throw new Error('Session changed');
+		const response = await fetch(`/api/chat/history?topic=${chatTopic}`, {
+			method,
+			headers: { Authorization: `Bearer ${session.access_token}` },
+			cache: 'no-store',
+			signal: AbortSignal.timeout(10_000)
+		});
+		if (!response.ok) throw new Error('History unavailable');
+		const data: { generation?: string; messages?: unknown } = await response.json();
+		if (typeof data.generation !== 'string') throw new Error('Invalid history response');
+		return { generation: data.generation, messages: getReusableChatMessages(data.messages) };
 	}
 
 	async function loadPersistedHistory(userId: string | null) {
-		if (!userId) {
-			return {
-				messages: [],
-				loadedFromMemory: false,
-				failed: false
-			};
-		}
-
-		const localMessages = readLocalHistory(userId);
-
+		if (!userId) return { messages: [], loadedFromMemory: false, failed: false, generation: null };
 		try {
-			const { data, error } = await supabase
-				.from('chat_history')
-				.select('id, user_id, topic, messages, updated_at')
-				.eq('user_id', userId)
-				.eq('topic', chatTopic)
-				.maybeSingle();
-
-			if (error) {
-				throw error;
+			const clearKey = historyClearKey(userId);
+			const lastClear = readStorageValue(clearKey);
+			const stored = await historyRequest('GET', userId);
+			if (lastClear && readStorageValue(clearKey) === lastClear && stored.generation !== lastClear) {
+				writeStorageValue(clearKey, stored.generation);
 			}
-
-			const nextMessages = sanitizeChatMessages((data as ChatHistoryRow | null)?.messages);
-			if (nextMessages.length > 0) {
-				return {
-					messages: nextMessages,
-					loadedFromMemory: true,
-					failed: false
-				};
-			}
-
-			return {
-				messages: localMessages,
-				loadedFromMemory: localMessages.length > 0,
-				failed: false
-			};
-		} catch (error) {
-			console.error('Could not load Supabase chat history, using local fallback:', error);
-			return {
-				messages: localMessages,
-				loadedFromMemory: localMessages.length > 0,
-				failed: true
-			};
+			const messages = stored.messages.length > 0 ? stored.messages : readLocalHistory(userId, stored.generation);
+			return { messages, loadedFromMemory: messages.length > 0, failed: false, generation: stored.generation };
+		} catch {
+			const messages = readLocalHistory(userId);
+			return { messages, loadedFromMemory: messages.length > 0, failed: true, generation: null };
 		}
 	}
 
-	async function persistHistory(nextMessages: ChatMessage[], userId: string | null) {
-		// Gästläge är avsiktligt sessionsbaserat: ingen chatttext skrivs till
-		// webbläsarens lokala lagring eller till Supabase utan inloggat konto.
-		if (!userId) return;
-		// Har kontot loggats ut eller bytts (även i en annan flik) under tiden
-		// ska ingenting skrivas tillbaka till lokal lagring.
+	function persistHistory(nextMessages: ChatMessage[], userId: string, accessToken: string) {
+		if (!browser || !persistenceReady) return;
 		if (persistenceUserId !== userId) return;
 		if (messagesOwnerUserId !== userId) return;
 
-		const normalized = sanitizeChatMessages(nextMessages);
-
+		const normalized = getReusableChatMessages(nextMessages);
+		if (normalized.length === 0) return;
+		const generation = historyGeneration;
+		const lastClear = readStorageValue(historyClearKey(userId));
+		if (lastClear && lastClear !== generation) return;
 		writeLocalHistory(normalized, userId);
 
-		// Den sparade historiken gick inte att läsa. Servern lämnas orörd, så att
-		// ett läsfel aldrig leder till att kontots historik raderas eller skrivs över.
-		if (serverHistoryUnknown) return;
-
-		try {
-			if (normalized.length === 0) {
-				await deletePersistedChatHistory(userId, 'persist-empty-history');
-				return;
+		// A failed read must never overwrite the existing server history.
+		if (serverHistoryUnknown || !generation) return;
+		const epoch = privacyEpoch;
+		historySync = historySync.then(async () => {
+			if (epoch !== privacyEpoch || persistenceUserId !== userId || serverHistoryUnknown || generation !== historyGeneration) return;
+			try {
+				const response = await fetch('/api/chat/history', {
+					method: 'PUT',
+					headers: {
+						'Content-Type': 'application/json',
+						[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
+						Authorization: `Bearer ${accessToken}`
+					},
+					body: JSON.stringify({ topic: chatTopic, generation, messages: normalized }),
+					signal: AbortSignal.timeout(10_000)
+				});
+				if (response.status === 409 && epoch === privacyEpoch) {
+					const result = await response.json().catch(() => null);
+					if (epoch !== privacyEpoch) return;
+					if (result?.code === 'CHAT_HISTORY_STALE') {
+						historyGeneration = null;
+						serverHistoryUnknown = true;
+						chatError = 'Historiken har rensats i en annan session. Kopiera ditt utkast innan du laddar om sidan.';
+					} else if (typeof result?.error === 'string') {
+						chatError = result.error;
+					}
+				} else if (!response.ok) logChatCleanupError('sync-history', response.status);
+			} catch {
+				logChatCleanupError('sync-history', 'request failed');
 			}
-
-			const { error } = await supabase.from('chat_history').upsert(
-				{
-					user_id: userId,
-					topic: chatTopic,
-					messages: normalized,
-					updated_at: new Date().toISOString()
-				},
-				{ onConflict: 'user_id,topic' }
-			);
-
-			if (error) throw error;
-		} catch (error) {
-			console.error('Could not sync chat history to Supabase, local fallback kept:', error);
-			if (persistenceUserId === userId) writeLocalHistory(normalized, userId);
-		}
+		});
 	}
 
 	async function clearHistory() {
-		voiceInput?.cancel();
-		stopSpeaking();
+		clearPrivateChatState();
 		clearingHistory = true;
-		chatError = '';
-		input = '';
-		messages = [];
-		savePromptHidden = {};
-		historyNoticeVisible = false;
-		conversationId = null;
 
 		writeLocalHistory([], null);
-		if (persistenceUserId) {
-			writeLocalHistory([], persistenceUserId);
-			const clearedUserId = persistenceUserId;
-			const cleared = await deletePersistedChatHistory(persistenceUserId, 'clear-history');
-			// Användaren tömde själv historiken och raderingen bekräftades. Då finns
-			// ingen oläst sparad historik kvar att skydda, och autosparningen får
-			// skriva till servern igen.
-			if (cleared && persistenceUserId === clearedUserId) serverHistoryUnknown = false;
+		const userId = persistenceUserId;
+		if (userId) {
+			writeLocalHistory([], userId);
+			historyGeneration = null;
+			serverHistoryUnknown = true;
+			const epoch = privacyEpoch;
+			try {
+				const cleared = await historyRequest('DELETE', userId);
+				writeStorageValue(historyClearKey(userId), cleared.generation);
+				if (epoch === privacyEpoch && persistenceUserId === userId) {
+					messagesOwnerUserId = userId;
+					historyGeneration = cleared.generation;
+					serverHistoryUnknown = false;
+					persistenceReady = true;
+				}
+			} catch {
+				if (epoch === privacyEpoch) chatError = 'Historiken kunde inte rensas från kontot. Försök igen.';
+			}
 		}
 
 		await goto(page.url.pathname, {
@@ -566,9 +515,11 @@
 			if (seedBelongsToSession && (seededMessages.length > 0 || seededConversationId)) {
 				messages = seededMessages;
 				messagesOwnerUserId = sessionUserId;
-				// Samtalet lästes från servern. Kontots ämneshistorik lästes inte, men
-				// samtalet ersätter den medvetet, som tidigare.
-				serverHistoryUnknown = false;
+				// Ett uttryckligen öppnat samtal använder ämnets aktuella raderingsgeneration.
+				const persisted = await loadPersistedHistory(sessionUserId);
+				if (cancelled || epoch !== privacyEpoch || persistenceUserId !== sessionUserId) return;
+				historyGeneration = persisted.generation;
+				serverHistoryUnknown = persisted.failed;
 				conversationId = seededConversationId;
 				historyNoticeVisible = seededMessages.length > 0;
 			} else {
@@ -582,6 +533,7 @@
 
 				messages = persisted.messages;
 				messagesOwnerUserId = sessionUserId;
+				historyGeneration = persisted.generation;
 				serverHistoryUnknown = persisted.failed;
 				conversationId = null;
 				historyNoticeVisible = persisted.loadedFromMemory;
@@ -666,6 +618,19 @@
 				concealed = true;
 			});
 		};
+		function onHistoryClear(event: StorageEvent) {
+			const userId = persistenceUserId;
+			if (!userId || event.key !== historyClearKey(userId) || !event.newValue ||
+				event.newValue === historyGeneration) return;
+			const draft = input;
+			clearPrivateChatState();
+			input = draft;
+			messagesOwnerUserId = userId;
+			historyGeneration = event.newValue;
+			serverHistoryUnknown = false;
+			persistenceReady = true;
+		}
+		window.addEventListener('storage', onHistoryClear);
 		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('pagehide', onPageHide);
 
@@ -693,6 +658,7 @@
 				window.speechSynthesis.removeEventListener('voiceschanged', loadSpeechVoices);
 			}
 			subscription.unsubscribe();
+			window.removeEventListener('storage', onHistoryClear);
 			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('pagehide', onPageHide);
 			inFlightRequest?.abort();
@@ -705,11 +671,6 @@
 			showAccountNudge = true;
 			void trackEvent('view_chat_nudge');
 		}
-	});
-
-	$effect(() => {
-		if (!browser || !persistenceReady || clearingHistory) return;
-		void persistHistory(messages, persistenceUserId);
 	});
 
 	async function send() {
@@ -736,7 +697,7 @@
 				data: { session }
 			} = await supabase.auth.getSession();
 			if (epoch !== privacyEpoch) return;
-			const contextMessages = sanitizeChatMessages(messages, CHAT_CONTEXT_LIMIT);
+			const contextMessages = getChatContextMessages(messages, CHAT_CONTEXT_LIMIT);
 
 			messages.push({ role: 'user', content: text });
 			userMessageAdded = true;
@@ -748,6 +709,7 @@
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
+					[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 					[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 					...(session ? { Authorization: `Bearer ${session.access_token}` } : {})
 				},
@@ -815,6 +777,9 @@
 
 			const assistantReply =
 				data?.reply && data.reply.trim() ? data.reply : GENERIC_CHAT_ERROR;
+			if (data?.crisis === true) {
+				messages[messages.length - 1].crisis = true;
+			}
 			const assistantMessageIndex = messages.length;
 			const shouldFollowReply = isFollowingLatestMessage();
 
@@ -823,6 +788,10 @@
 				content: assistantReply,
 				crisis: data?.crisis ?? false
 			});
+
+			if (!data?.crisis && data?.reply?.trim() && session?.user?.id && session.access_token) {
+				persistHistory(messages, session.user.id, session.access_token);
+			}
 
 			await tick();
 			if (shouldFollowReply) scrollToBottom();
@@ -869,6 +838,7 @@
 		// Stoppar autosparningen så att den tomma listan inte skrivs över någon
 		// annans sparade historik.
 		persistenceReady = false;
+		historyGeneration = null;
 		messages = [];
 		messagesOwnerUserId = null;
 		conversationId = null;
@@ -900,6 +870,7 @@
 		if (epoch !== privacyEpoch || persistenceUserId !== nextUserId) return;
 		messages = persisted.messages;
 		messagesOwnerUserId = nextUserId;
+		historyGeneration = persisted.generation;
 		serverHistoryUnknown = persisted.failed;
 		historyNoticeVisible = persisted.loadedFromMemory;
 		persistenceReady = true;
@@ -1286,7 +1257,7 @@
 		     = false, så inuti grenen hade meddelandet aldrig kunnat visas. -->
 		{#if chatError}
 			<div class="mb-2 rounded-[var(--radius-card)] border border-rose-300/70 bg-rose-50 dark:bg-rose-900/20 px-3 py-2 text-sm">
-				<p id="chat-error-text" class="text-rose-900 dark:text-rose-100">{chatError}</p>
+				<p id="chat-error-text" role="alert" class="text-rose-900 dark:text-rose-100">{chatError}</p>
 			</div>
 		{/if}
 

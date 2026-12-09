@@ -10,7 +10,7 @@
 
 begin;
 
-select plan(84);
+select plan(85);
 
 -- ── Testanvändare ────────────────────────────────────────────────────────
 -- A = '…0a', B = '…0b'. Seed sker som tabellägare (förbi RLS).
@@ -147,6 +147,9 @@ select ok(pg_temp.try('authenticated', '00000000-0000-4000-8000-00000000000b',
 select is(pg_temp.try('authenticated', '00000000-0000-4000-8000-00000000000b',
   $q$insert into public.chat_history (user_id, topic) values ('00000000-0000-4000-8000-00000000000a', 'B')$q$), 'denied',
   'chat_history: B kan inte skapa rad med user_id=A');
+select ok(pg_temp.try('authenticated', '00000000-0000-4000-8000-00000000000b',
+  $q$insert into public.chat_history (user_id, topic) values ('00000000-0000-4000-8000-00000000000b', 'egen')$q$) = 'denied',
+  'chat_history: även ägaren måste skriva via servern');
 
 -- ── Kvällsincheckning och följeslagare ───────────────────────────────────
 select is(pg_temp.try('authenticated', '00000000-0000-4000-8000-00000000000a',

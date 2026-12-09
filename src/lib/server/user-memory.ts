@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateAIText } from '$lib/server/ai/text-generation';
+import { getReusableChatMessages, isBlockedChatContent } from '$lib/state/chat-memory';
 
 // ---------------------------------------------------------------------------
 // Användarminne – korta återkommande teman för kontinuitet mellan samtal.
@@ -88,7 +89,7 @@ export async function loadUserMemories(
 			return [];
 		}
 
-		return (data ?? []) as UserMemory[];
+		return ((data ?? []) as UserMemory[]).filter((memory) => !isBlockedChatContent(memory.content));
 	} catch (err) {
 		console.error('[memory] oväntat fel vid läsning av minnen', err);
 		return [];
@@ -100,9 +101,11 @@ export async function loadUserMemories(
  * Returnerar tom sträng om det inte finns några minnen.
  */
 export function formatMemoriesForPrompt(memories: UserMemory[]): string {
-	if (memories.length === 0) return '';
-
-	const lines = memories.map((memory) => `- ${memory.content}`).join('\n');
+	const lines = memories
+		.filter((memory) => !isBlockedChatContent(memory.content))
+		.map((memory) => `- ${memory.content}`)
+		.join('\n');
+	if (!lines) return '';
 
 	return [
 		'Bakgrund för kontinuitet (inte för analys eller profilering):',
@@ -116,7 +119,7 @@ function sanitizeMemoryContent(value: unknown): string | null {
 	if (typeof value !== 'string') return null;
 
 	const normalized = value.trim().replace(/\s+/g, ' ');
-	if (!normalized) return null;
+	if (!normalized || isBlockedChatContent(normalized)) return null;
 
 	return normalized.slice(0, MEMORY_CONTENT_MAX_LENGTH);
 }
@@ -167,7 +170,8 @@ export async function refreshUserMemories(params: {
 }): Promise<void> {
 	const { client, userId, history } = params;
 
-	const userTurns = history.filter((message) => message.role === 'user').length;
+	const safeHistory = getReusableChatMessages(history, MEMORY_CONTEXT_MESSAGES);
+	const userTurns = safeHistory.filter((message) => message.role === 'user').length;
 	if (userTurns < MIN_USER_TURNS_FOR_MEMORY) return;
 
 	const existing = await loadUserMemories(client, userId);
@@ -176,8 +180,7 @@ export async function refreshUserMemories(params: {
 			? existing.map((memory, index) => `${index + 1}. ${memory.content}`).join('\n')
 			: '(inga sparade teman ännu)';
 
-	const transcript = history
-		.slice(-MEMORY_CONTEXT_MESSAGES)
+	const transcript = safeHistory
 		.map((message) => `${message.role === 'user' ? 'Användare' : 'Stöd'}: ${message.content}`)
 		.join('\n');
 

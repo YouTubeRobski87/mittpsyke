@@ -1,4 +1,6 @@
 import { json } from '@sveltejs/kit';
+import { CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
+import { checkChatWrite } from '$lib/server/chat-write-gate';
 import { CONVERSATION_UNAVAILABLE_CODE } from '$lib/chat/chat-error-codes';
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
@@ -427,7 +429,15 @@ function buildConversationTitle(input: string): string {
 	return firstWords.slice(0, 60).trim() || 'Samtal';
 }
 
+export const GET: RequestHandler = () => json({
+	protocol: CHAT_PROTOCOL_VERSION,
+	paused: env.CHAT_WRITES_PAUSED === 'true',
+	revision: env.RENDER_GIT_COMMIT ?? null
+}, { headers: { 'cache-control': 'no-store' } });
+
 export const POST: RequestHandler = async ({ request, getClientAddress, cookies }) => {
+	const rejection = checkChatWrite(request);
+	if (rejection) return rejection;
 	if (!hasSensitiveConsentHeader(request)) {
 		return errorResponse('Consent required for sensitive AI features.', 403);
 	}
@@ -460,8 +470,6 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 	if (!message) {
 		return errorResponse('No message provided', 400);
 	}
-
-	const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
 
 	if (message.length > MAX_CHAT_MESSAGE_LENGTH) {
 		return errorResponse(CHAT_MESSAGE_TOO_LONG_ERROR, 413, {
@@ -530,6 +538,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				});
 			}
 
+			const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
 			const modelContext = contextMessages.map((row) => ({
 				role: row.role,
 				content: row.content
@@ -743,6 +752,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				CHAT_CONTEXT_LIMIT
 			);
 
+			const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
 			const contextSource = contextMessages.length > 0 ? 'client' : 'database';
 			const modelContext =
 				contextMessages.length > 0

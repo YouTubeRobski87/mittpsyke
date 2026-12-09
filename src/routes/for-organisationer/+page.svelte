@@ -120,7 +120,7 @@
 					<p>
 						Varje chattmeddelande kontrolleras först av ett separat säkerhetslager på servern. Vid tydliga
 						krissignaler svarar MittPsyke med hänvisning till 112, 1177 och stödlinjer, utan att meddelandet
-						skickas till AI-modellen.
+						skickas till AI-modellen. Blockerade turer utesluts också från senare AI-underlag. Spärren använder fasta regler och kan missa andra formuleringar.
 					</p>
 				</article>
 				<article class="card">

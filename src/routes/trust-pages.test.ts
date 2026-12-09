@@ -24,29 +24,27 @@ describe('trust pages', () => {
 	// databasskrivning och med conversationId: null. Sidan påstod tidigare att
 	// samtalet "sparas separat som ett gästsamtal", vilket beskrev en arkitektur
 	// som tagits bort. Bind påståendet till den verifierade dataflödestexten.
-	// Krisspärren skickar inte det träffade meddelandet till AI-modellen, men
-	// ChatWindow skickar med upp till tio senaste meddelanden (CHAT_CONTEXT_LIMIT)
-	// som sammanhang i nästa anrop. Sidan får inte påstå att meddelandet aldrig
-	// når AI-modellen.
-	it('describes crisis messages as possible AI context on the responsible-AI page', () => {
+	// Den blockerade turen visas i chatten och utesluts från senare AI-underlag.
+	// Behåll gränsen på tio återanvändbara meddelanden i klientens kontext.
+	it('describes exclusion of blocked turns from later AI context on the responsible-AI page', () => {
 		const source = projectFile('./ansvarsfull-ai/+page.svelte');
 		const text = source.replace(/\s+/g, ' ');
 		expect(text).not.toMatch(/utan att skicka meddelandet vidare till AI-modellen/);
 		expect(text).toContain('skickas meddelandet inte till AI-modellen för att skapa ett svar');
-		expect(text).toContain('upp till tio av de senaste meddelandena som sammanhang');
-		expect(text).toContain('krismeddelandet och säkerhetssvaret följa med till AI-modellen');
+		expect(text).toContain('Vid senare anrop kontrollerar servern även tidigare meddelanden');
+		expect(text).toContain('Blockerade meddelanden och deras säkerhetssvar utesluts från AI-underlaget');
+		expect(text).toContain('kan missa risksignaler som uttrycks på andra sätt');
 		expect(text).toContain('både gäster och inloggade');
 
 		expect(projectFile('../lib/state/chat-memory.ts')).toMatch(/CHAT_CONTEXT_LIMIT = 10;/);
 		expect(projectFile('../lib/components/ChatWindow.svelte')).toMatch(
-			/sanitizeChatMessages\(\s*messages,\s*CHAT_CONTEXT_LIMIT\s*\)/
+			/getChatContextMessages\(\s*messages,\s*CHAT_CONTEXT_LIMIT\s*\)/
 		);
 	});
 
 	// Snabböverblicken ska säga samma sak som avsnittet längre ner: det är en
 	// fast regel på servern som avgör, före anropet till AI-modellen. Den
-	// gamla meningen "innan någon AI kopplas in" kunde läsas som att AI aldrig
-	// får se meddelandet, vilket inte stämmer när det följer med som sammanhang.
+	// Texten ska ange den fasta serverspärren före modellanrop.
 	it('describes the crisis check as a fixed server rule in the quick overview', () => {
 		const source = projectFile('./ansvarsfull-ai/+page.svelte');
 		const overview = source.slice(source.indexOf('class="ai-quick"'), source.indexOf('</section>'));
