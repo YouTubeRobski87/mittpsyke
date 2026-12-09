@@ -13,6 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { checkChatWrite } from '$lib/server/chat-write-gate';
 
 const chromePath = process.env.CHROME_BIN ?? '/usr/bin/google-chrome';
 const CHAT = '/chat/samtal';
@@ -21,6 +22,8 @@ const USER_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const SECRET_A = 'SYNTETISK-HEMLIGHET-A';
 const SECRET_B = 'SYNTETISK-HISTORIK-B';
 const LATE_REPLY = 'SENT-AI-SVAR-EFTER-UTLOGGNING';
+const BLOCKED_TURN = 'SYNTHETIC-BLOCKED-TURN';
+const SAFETY_REPLY = 'SYNTHETIC-FIXED-SAFETY-REPLY';
 
 // Fejkad Supabase-klient för både server och webbläsare. Sessionen ligger i
 // en cookie, så alla flikar i samma webbläsarkontext delar den. Auth-händelser
@@ -35,6 +38,45 @@ const clientMock = `
 	const DB_KEY = '__test_db_chat_history';
 	const readDb = () => JSON.parse(localStorage.getItem(DB_KEY) || '{}');
 	const writeDb = (db) => localStorage.setItem(DB_KEY, JSON.stringify(db));
+	if (typeof window !== 'undefined') {
+		const networkFetch = window.fetch.bind(window);
+		window.fetch = async (input, init) => {
+			if (typeof input !== 'string' || !input.startsWith('/api/chat/history')) return networkFetch(input, init);
+			const id = readCookie(document.cookie);
+			if (!id || init.headers.Authorization !== 'Bearer syntetisk-token-' + id) {
+				return new Response(null, {status: 401});
+			}
+			const method = init.method;
+			const payload = method === 'PUT' ? { ...JSON.parse(init.body), user_id: id } : null;
+			const topic = payload?.topic ?? new URL(input, location.origin).searchParams.get('topic');
+			const key = id + ':' + topic;
+			const generationKey = '__test_db_generation:' + key;
+			if (method === 'GET') {
+				await wait(delayFor('history'));
+				if (localStorage.getItem('__test_fail_history') === '1') return new Response(null, {status: 503});
+			}
+			if (method === 'PUT') {
+				window.__testPendingSync = true;
+				await wait(delayFor('sync'));
+				window.__testPendingSync = false;
+			}
+			const db = readDb();
+			const generation = localStorage.getItem(generationKey) || '00000000-0000-0000-0000-000000000000';
+			if (method === 'GET') return Response.json({ generation, messages: db[key]?.messages ?? [] });
+			if (method === 'DELETE') {
+				const nextGeneration = crypto.randomUUID();
+				delete db[key];
+				writeDb(db);
+				localStorage.setItem(generationKey, nextGeneration);
+				return Response.json({ generation: nextGeneration });
+			}
+			if (generation !== payload.generation) return Response.json({ code: 'CHAT_HISTORY_STALE' }, {status: 409});
+			db[key] = payload;
+			writeDb(db);
+			window.__testUpserts = (window.__testUpserts || []).concat([{ user_id: id, topic: payload.topic, at: Date.now() }]);
+			return new Response(null, {status: 204});
+		};
+	}
 
 	// Fördröjningar (ms) styrs från testet via localStorage, så att de gäller
 	// även efter navigering: { history, conversation, session }.
@@ -149,6 +191,7 @@ let base = '';
 /** AI-svar som testet släpper fram när det vill. */
 let pendingChat: { response: ServerResponse; message: string }[] = [];
 let holdChatReplies = false;
+let receivedContext: unknown;
 
 // API-fejkar i Vite-servern (inte via Playwright-routing, som stänger av
 // webbläsarens bakåt-cache och då skulle dölja ett av scenarierna).
@@ -161,7 +204,7 @@ function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
 }
 
 function sendJson(res: ServerResponse, body: unknown) {
-	res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+	res.writeHead(res.statusCode, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
 }
 
 function apiFixtures(req: IncomingMessage, res: ServerResponse, next: () => void) {
@@ -170,8 +213,19 @@ function apiFixtures(req: IncomingMessage, res: ServerResponse, next: () => void
 	if (url.startsWith('/api/consent/chat-ai')) return sendJson(res, { status: 'granted' });
 	if (url === '/api/account/delete') return sendJson(res, { success: true });
 	if (url === '/api/chat' && req.method === 'POST') {
+		const protocol = req.headers['x-mittpsyke-chat-protocol'];
+		const rejection = checkChatWrite(new Request('http://localhost/api/chat', {
+			method: 'POST', headers: typeof protocol === 'string' ? { 'x-mittpsyke-chat-protocol': protocol } : {}
+		}));
+		if (rejection) {
+			res.statusCode = rejection.status;
+			void rejection.json().then((body) => sendJson(res, body));
+			return;
+		}
 		void readJson(req).then((body) => {
 			const message = String(body.message ?? '');
+			receivedContext = body.contextMessages;
+			if (message === BLOCKED_TURN) return sendJson(res, { reply: SAFETY_REPLY, crisis: true });
 			if (holdChatReplies) pendingChat.push({ response: res, message });
 			else sendJson(res, { reply: `Svar på: ${message}`, conversationId: null });
 		});
@@ -265,6 +319,7 @@ afterAll(async () => {
 beforeEach(() => {
 	pendingChat = [];
 	holdChatReplies = false;
+	receivedContext = undefined;
 });
 
 describe('chattinnehåll efter avslutad session', () => {
@@ -623,4 +678,92 @@ describe('läsfel i chatthistoriken (P3B-01)', () => {
 		expect(JSON.stringify(await serverRow(tab, USER_A))).toContain(SECRET_A);
 		await context.close();
 	}, 90_000);
+});
+
+it.each([null, USER_A])('old chat requests are rejected and the loaded client can send (account: %s)', async (userId) => {
+	const context = await newContext(userId);
+	try {
+		const tab = await context.newPage();
+		await tab.goto(base + CHAT);
+		const old = await tab.evaluate(async () => {
+			const res = await fetch('/api/chat', {
+				method: 'POST', headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ message: 'Gammal syntetisk klient' })
+			});
+			return { status: res.status, body: await res.json() };
+		});
+		expect(old.status).toBe(409);
+		expect(old.body.code).toBe('CHAT_RELOAD_REQUIRED');
+		expect(receivedContext).toBeUndefined();
+		await tab.waitForFunction(() => (window as unknown as { testHydrated?: boolean }).testHydrated === true);
+		const field = tab.locator('textarea').first();
+		await expect.poll(() => field.isEnabled()).toBe(true);
+		await sendMessage(tab, 'Ny syntetisk klient');
+		await expect.poll(() => bodyText(tab)).toContain('Svar på: Ny syntetisk klient');
+	} finally {
+		await context.close();
+	}
+}, 30_000);
+
+it('active clear fences a pending sync from another tab and preserves that tab’s draft', async () => {
+	const context = await newContext(USER_A);
+	try {
+		const sender = await context.newPage();
+		await openChat(sender);
+		await sendMessage(sender, 'Syntetisk historik före rensning');
+		await expect.poll(() => bodyText(sender)).toContain('Svar på: Syntetisk historik före rensning');
+		const clearer = await context.newPage();
+		await openChat(clearer);
+		await expect.poll(() => bodyText(clearer)).toContain('Syntetisk historik före rensning');
+		await sender.evaluate(() => localStorage.setItem('__test_delays', JSON.stringify({ sync: 2500 })));
+		await sendMessage(sender, 'Försenad syntetisk synk');
+		await sender.waitForFunction(() => (window as unknown as { __testPendingSync?: boolean }).__testPendingSync);
+		await sender.locator('textarea').first().fill('Oskickat syntetiskt utkast');
+		await clearer.getByRole('button', { name: 'Rensa den laddade chatthistoriken' }).click();
+		await expect.poll(() => bodyText(sender)).not.toContain('Försenad syntetisk synk');
+		await sender.waitForFunction(() => !(window as unknown as { __testPendingSync?: boolean }).__testPendingSync);
+		expect(await sender.locator('textarea').first().inputValue()).toBe('Oskickat syntetiskt utkast');
+		expect(await sender.evaluate((key) => JSON.parse(localStorage.getItem('__test_db_chat_history') ?? '{}')[key], USER_A + ':allmant')).toBeUndefined();
+	} finally {
+		await context.close();
+	}
+}, 30_000);
+
+it('F10A: shows blocked turns without sending or storing them as resume history', async () => {
+	const context = await newContext(USER_A);
+	try {
+		const page = await context.newPage();
+		await openChat(page);
+		const historySnapshot = () => page.evaluate((key) => ({
+			local: localStorage.getItem(key),
+			sync: localStorage.getItem('__test_db_chat_history')
+		}), `chat_history_allmant_${USER_A}`);
+		await sendMessage(page, 'Syntetisk tillåten inledning');
+		await page.getByText('Svar på: Syntetisk tillåten inledning', { exact: true }).waitFor();
+		await expect.poll(async () => (await historySnapshot()).sync).toContain('Syntetisk tillåten inledning');
+		const before = await historySnapshot();
+
+		await sendMessage(page, BLOCKED_TURN);
+		await page.getByText(SAFETY_REPLY, { exact: true }).waitFor();
+		expect(await page.getByText(BLOCKED_TURN, { exact: true }).count()).toBe(1);
+		expect(await historySnapshot()).toEqual(before);
+
+		await sendMessage(page, 'Syntetisk tillåten fortsättning');
+		await page.getByText('Svar på: Syntetisk tillåten fortsättning', { exact: true }).waitFor();
+		expect(JSON.stringify(receivedContext)).toContain('Syntetisk tillåten inledning');
+		expect(JSON.stringify(receivedContext)).not.toContain(BLOCKED_TURN);
+		expect(JSON.stringify(receivedContext)).not.toContain(SAFETY_REPLY);
+		await expect.poll(async () => (await historySnapshot()).sync).toContain('Syntetisk tillåten fortsättning');
+		for (const serialized of Object.values(await historySnapshot())) {
+			expect(serialized).not.toContain(BLOCKED_TURN);
+			expect(serialized).not.toContain(SAFETY_REPLY);
+		}
+
+		await page.reload();
+		await page.getByText('Svar på: Syntetisk tillåten fortsättning', { exact: true }).waitFor();
+		expect(await page.getByText(BLOCKED_TURN, { exact: true }).count()).toBe(0);
+		expect(await page.getByText(SAFETY_REPLY, { exact: true }).count()).toBe(0);
+	} finally {
+		await context.close();
+	}
 });

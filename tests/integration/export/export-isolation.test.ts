@@ -6,7 +6,8 @@
 //
 // Körs bara när EXPORT_IT_DATABASE_URL pekar på en tom databas, till exempel
 // via scripts/test-export-isolation.sh. Får aldrig pekas mot produktion.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,14 @@ const HERE = join(ROOT, 'tests/integration/export');
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
+const CHAT_OWNER = '33333333-3333-4333-8333-333333333333';
+const EMPTY_GENERATION = '00000000-0000-0000-0000-000000000000';
+const SYNTHETIC_HEALTH = `'{"accepted":true,"type":"health_data_processing","timestamp":"2026-12-01T10:00:00Z","policy_version":"2026-04-29"}'::jsonb`;
+const SYNTHETIC_MESSAGES = `'[{"role":"user","content":"syntetisk historik"}]'::jsonb`;
+const CHAT_RPC = 'public.chat_history_operation';
+const rpc = (operation: string, owner = CHAT_OWNER) => `${CHAT_RPC}('${operation}', '${owner}', 'allmant')`;
+const writeChat = (revision: string, generation = EMPTY_GENERATION) =>
+	`${CHAT_RPC}('write', '${CHAT_OWNER}', 'allmant', '${generation}', ${SYNTHETIC_MESSAGES}, ${SYNTHETIC_HEALTH}, '${revision}', 'synthetic-policy')`;
 
 type ExportTable = { key: string; table: string; columns: string; orderBy: string; tiebreak?: string; userColumn?: string };
 
@@ -186,6 +195,75 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 			expect(Number(unique), `${spec.table}: ${key} är inte unik per ${userColumn}`).toBeGreaterThan(0);
 		}
 	});
+
+	it('chat history keeps RLS and limits writes to the restricted service RPC', () => {
+		const direct = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'TRIGGER'];
+		for (const role of ['anon', 'authenticated', 'service_role']) {
+			for (const privilege of direct) {
+				const check = ['INSERT', 'UPDATE'].includes(privilege) ? 'has_any_column_privilege' : 'has_table_privilege';
+				expect(psql(`select ${check}('${role}', 'public.chat_history', '${privilege}')`)).toBe('f');
+			}
+			const signature = `${CHAT_RPC}(text,uuid,text,uuid,jsonb,jsonb,text,text)`;
+			expect(psql(`select has_function_privilege('${role}', '${signature}', 'execute')`))
+				.toBe(role === 'service_role' ? 't' : 'f');
+		}
+		expect(psql("select has_any_column_privilege('service_role', 'public.chat_history', 'SELECT')")).toBe('f');
+		expect(() => asUser(USER_A, `select ${rpc('clear', USER_B)}`)).toThrow(/permission denied/);
+		expect(() => asUser(USER_A, `update public.chat_history set messages = '[]' where user_id = '${USER_A}'`))
+			.toThrow(/permission denied/);
+		expect(asUser(USER_A, 'select count(*) from public.chat_history')).toBe('1');
+		expect(asUser(USER_A, `select count(*) from public.chat_history where user_id = '${USER_B}'`)).toBe('0');
+	});
+
+	it('chat history rejects consent changes, fences concurrent writes, and cascades on account deletion', async () => {
+		psql(`insert into auth.users (id, raw_user_meta_data)
+			values ('${CHAT_OWNER}', jsonb_build_object('health_data_processing_consent', ${SYNTHETIC_HEALTH}));
+			insert into public.user_ai_consents (user_id, scope, status, policy_version)
+			values ('${CHAT_OWNER}', 'chat_ai_support', 'granted', 'synthetic-policy')`);
+		const status = (expression: string) => asServiceRole(`select ${expression}->>'status'`);
+		const revision = () => asServiceRole(`select ${CHAT_RPC}('consent', '${CHAT_OWNER}', 'allmant',
+			p_health => ${SYNTHETIC_HEALTH}, p_policy => 'synthetic-policy')->>'revision'`);
+		const originalRevision = revision();
+		expect(originalRevision).toMatch(/^\d+:\d+$/);
+		expect(status(writeChat(originalRevision))).toBe('ok');
+		expect(asUser(CHAT_OWNER, 'select messages from public.chat_history')).toContain('syntetisk historik');
+
+		psql(`update public.user_ai_consents set status='revoked', revoked_at=now() where user_id='${CHAT_OWNER}'`);
+		expect(status(writeChat(originalRevision))).toBe('consent');
+		psql(`update public.user_ai_consents set status='granted', revoked_at=null where user_id='${CHAT_OWNER}'`);
+		const renewed = revision();
+		expect(renewed).not.toBe(originalRevision);
+		expect(status(writeChat(originalRevision))).toBe('consent');
+		expect(status(writeChat(renewed))).toBe('ok');
+		psql(`update auth.users set raw_user_meta_data = '{}' where id='${CHAT_OWNER}'`);
+		expect(status(writeChat(renewed))).toBe('consent');
+		psql(`update auth.users set raw_user_meta_data = jsonb_build_object('health_data_processing_consent', ${SYNTHETIC_HEALTH}) where id='${CHAT_OWNER}'`);
+		expect(status(writeChat(renewed))).toBe('consent');
+		const latest = revision();
+
+		const run = promisify(execFile);
+		const session = (name: string, ...commands: string[]) => run('psql', [
+			DATABASE_URL, '-X', '-q', '-tA', '-v', 'ON_ERROR_STOP=1', ...commands.flatMap((sql) => ['-c', sql])
+		], { env: { ...process.env, PGAPPNAME: name } });
+		const clearing = session('chat-clear-test', 'begin', 'set local role service_role',
+			`select ${rpc('clear')}`, 'select pg_sleep(3)', 'commit');
+		await expect.poll(() => psql(`select count(*) from pg_stat_activity where application_name='chat-clear-test' and wait_event='PgSleep'`))
+			.toBe('1');
+		const writing = session('chat-write-test', 'set role service_role', `select ${writeChat(latest)}->>'status'`);
+		await expect.poll(() => psql(`select count(*) from pg_stat_activity where application_name='chat-write-test' and wait_event='advisory'`))
+			.toBe('1');
+		expect((await writing).stdout.trim()).toBe('stale');
+		await clearing;
+
+		const snapshot = JSON.parse(asServiceRole(`select ${rpc('read')}`));
+		expect(snapshot.messages).toEqual([]);
+		expect(asUser(USER_B, 'select count(*) from public.chat_history')).toBe('1');
+		expect(status(writeChat(latest, snapshot.generation))).toBe('ok');
+		psql(`delete from auth.users where id='${CHAT_OWNER}'`);
+		for (const table of ['chat_history', 'chat_history_generations']) {
+			expect(psql(`select count(*) from public.${table} where user_id='${CHAT_OWNER}'`)).toBe('0');
+		}
+	}, 15_000);
 
 	it('stora datamängder: sidvis läsning som användare ger alla egna rader och inga andras', () => {
 		psql(

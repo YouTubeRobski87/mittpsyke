@@ -78,6 +78,7 @@ function callChat(
 	addressCounter += 1;
 	const headers: HeadersInit = {
 		'content-type': 'application/json',
+		'x-mittpsyke-chat-protocol': '1',
 		[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 		...(options.authenticated ? { authorization: 'Bearer access-token' } : {}),
 		...options.headers

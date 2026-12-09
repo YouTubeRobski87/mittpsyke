@@ -141,7 +141,8 @@ describe('rensningen är inkopplad i flödena', () => {
 	it('chatten skriver inte tillbaka historik för ett konto som inte längre är inloggat', () => {
 		const chat = read('../components/ChatWindow.svelte');
 		expect(chat).toContain('if (persistenceUserId !== userId) return;');
-		expect(chat).toContain('if (persistenceUserId === userId) writeLocalHistory(normalized, userId);');
+		expect(chat).toContain('if (epoch !== privacyEpoch || persistenceUserId !== userId || serverHistoryUnknown || generation !== historyGeneration) return;');
+		expect(chat).not.toMatch(/\.from\('chat_history'\)\.upsert/);
 	});
 
 	it('gästdagbokens rensning anropas inte från utloggningen', () => {

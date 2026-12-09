@@ -146,6 +146,7 @@ describe('POST /api/chat', () => {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
+				'x-mittpsyke-chat-protocol': '1',
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
 			},
 			body: JSON.stringify({
@@ -178,6 +179,7 @@ describe('POST /api/chat', () => {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
+				'x-mittpsyke-chat-protocol': '1',
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
 			},
 			body: JSON.stringify({

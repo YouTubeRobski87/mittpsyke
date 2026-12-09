@@ -50,9 +50,7 @@
 		svara.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
-		När du skriver nästa gång skickar chattfönstret med upp till tio av de senaste meddelandena som
-		sammanhang, och då kan krismeddelandet och säkerhetssvaret följa med till AI-modellen. Det gäller
-		både gäster och inloggade.
+		Vid senare anrop kontrollerar servern även tidigare meddelanden. Blockerade meddelanden och deras säkerhetssvar utesluts från AI-underlaget för både gäster och inloggade. Spärren använder fasta regler och kan missa risksignaler som uttrycks på andra sätt.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
 		Hur spärren fungerar i detalj, och vad den inte fångar, beskrivs på

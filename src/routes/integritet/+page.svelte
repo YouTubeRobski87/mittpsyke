@@ -137,6 +137,12 @@
 		tills du lämnar ett nytt samtycke.
 	</p>
 
+	<p class="opacity-80 leading-relaxed mb-3">
+		När chattens säkerhetsspärr stoppar en tur visas meddelandet och säkerhetssvaret i den öppna chatten.
+		De utesluts från senare AI-underlag och nya återupptagningskopior. Äldre sparat innehåll kontrolleras när det återanvänds.
+		Läs mer om <a href="/sa-hanterar-chatten-kriser" class="underline hover:no-underline">hur spärren fungerar och vad den kan missa</a>.
+	</p>
+
 	<!-- VILKA UPPGIFTER -->
 	<h2 class="text-lg font-semibold mt-8 mb-2">Vilka uppgifter som kan behandlas</h2>
 	<ul class="opacity-80 leading-relaxed mb-3 list-disc pl-6 space-y-2.5">
