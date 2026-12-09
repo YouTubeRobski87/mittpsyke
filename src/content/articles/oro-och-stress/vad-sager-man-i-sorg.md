@@ -1,7 +1,7 @@
 ---
 type: article
-title: "Vad säger man till någon i sorg efter dödsfall?"
-description: "Osäker på vad du ska säga till någon som sörjer? Här är enkla, äkta ord och exempel som hjälper – och det du helst undviker att säga"
+title: "Vad säger man till någon i sorg? Exempel på ord och sms"
+description: "Hitta exempel på vad du kan säga eller skriva när någon sörjer, och förslag på hur du kan höra av dig igen."
 image: "/uploads/soro-import/vad-sager-man-i-sorg.webp"
 date: "2026-05-31T20:46:05.379+00:00"
 author: MittPsyke-redaktionen
@@ -10,15 +10,16 @@ preserveBlogUrl: true
 draft: false
 ---
 
-Det viktigaste är inte att hitta de perfekta orden, utan att visa att du finns kvar. Korta, ärliga meningar som "Jag är så ledsen för din skull" eller "Jag tänker på dig" räcker nästan alltid längre än långa, välslipade försök. Var varm, var närvarande, och håll det enkelt.
+När någon har förlorat en närstående kan du börja med några enkla ord. Välj en formulering som passar er relation.
 
-Många känner sig handfallna inför någon som mist en närstående. Man är rädd att säga fel, låta tom eller råka göra sorgen tyngre, och då blir det lätt att man drar sig undan i stället. Den rädslan är vanlig och fullt förståelig. Men sorg behöver sällan lösas med kloka ord. Den behöver oftare bara få sällskap.
+- **När ni ses:** ”Jag är så ledsen för din skull. Jag finns här om du vill prata.”
+- **I ett sms:** ”Jag tänker på dig. Du behöver inte svara. Jag ville bara att du skulle veta att jag finns här.”
+- **Till en kollega eller bekant:** ”Jag beklagar din förlust. Jag tänker på dig och din familj.”
+- **När du hör av dig lite senare:** ”Jag tänkte på dig i dag. Vill du att jag hör av mig igen i veckan?”
 
-## Vad säger man till någon i sorg efter ett dödsfall?
+Om du vill erbjuda hjälp kan du föreslå något du har möjlighet att göra. ”Jag ska handla i morgon. Vill du att jag tar med något till dig?” ger personen en konkret fråga att ta ställning till.
 
-Börja med något tydligt och mänskligt. "Jag är så ledsen för din skull", "Jag tänker på dig", eller "Jag vet inte riktigt vad jag ska säga, men jag finns här" fungerar nästan alltid. Styrkan i dem är att de inte försöker styra känslan åt något håll. De lämnar plats åt den som sörjer att känna precis det den känner.
-
-Var inte rädd för att vara enkel. Det är en spridd missuppfattning att svåra stunder kräver djupa ord. I praktiken landar det avskalade ofta bäst. Ett kort sms kan kännas mer äkta än ett långt stycke där varje mening är genomtänkt.
+## Om du kände personen som har dött
 
 Kände du personen som gått bort får du gärna nämna det. "Jag kommer alltid minnas hennes skratt" eller "Han betydde så mycket för många" kan ge tröst, eftersom det visar att den döda lever vidare i andras minnen. Håll det ändå varsamt. Fokus bör fortfarande ligga hos den som sörjer, inte hos din egen saknad.
 
@@ -28,7 +29,7 @@ Vill du fördjupa dig i hur du lyssnar och bemöter någon i djup sorg finns mer
 
 Det som oftast hjälper är att bekräfta det som hänt utan att släta över det. Du behöver inte trösta bort sorgen eller förvandla den till något hanterbart. Meningar som visar att du ser och stannar kvar gör mer än de som försöker förklara eller mildra.
 
-Var gärna konkret. "Jag kommer förbi med mat i morgon" är lättare att ta emot än "Hör av dig om du behöver något". Den senare är snäll, men den lägger ansvaret på någon som redan är trött, chockad eller överväldigad. Ett färdigt erbjudande sänker tröskeln att tacka ja.
+Var gärna konkret. "Vill du att jag lämnar mat vid dörren i morgon?" är lättare att ta emot än "Hör av dig om du behöver något". Den senare är snäll, men den lägger ansvaret på någon som redan är trött, chockad eller överväldigad. Ett färdigt erbjudande sänker tröskeln att tacka ja.
 
 Kom också ihåg att sorg ser olika ut. En del vill prata i timmar, andra svarar enstavigt eller inte alls. Någon gråter, någon blir praktisk och rastlös. Inget av det är att sörja fel. Håll tonen öppen och kräv ingen särskild reaktion tillbaka.
 
@@ -110,7 +111,7 @@ Det gäller särskilt vid årsdagar, högtider och födelsedagar. Du behöver in
 
 Många som sörjer försöker dessutom fungera utåt. De jobbar, svarar och bär, och då kan ett lugnt bemötande göra stor skillnad, inte dramatiskt utan som en liten avlastning i stunden. Ibland är det precis det som behövs: några ord som inte kräver något tillbaka.
 
-Behöver du själv samla tankarna först kan det hjälpa att skriva ett utkast. Kort, enkelt och utan krav. Det behöver inte bli perfekt för att vara värdefullt. Ofta räcker det att den andra märker en enda sak: du försvann inte när det blev svårt.
+Behöver du samla tankarna först kan du skriva ett kort utkast. Du kan också läsa om [att lyssna utan att ta över ansvaret](/blogg/amne/oro-och-stress/empati-styrka-och-belastning). Om du själv har förlorat någon finns information och stöd i [1177:s text om sorg när någon har dött](https://www.1177.se/liv--halsa/psykisk-halsa/sorg-nar-nagon-har-dott/).
 
 ## Vanliga frågor
 
