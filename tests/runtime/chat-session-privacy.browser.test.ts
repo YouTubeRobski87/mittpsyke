@@ -59,22 +59,29 @@ const clientMock = `
 				window.__testPendingSync = true;
 				await wait(delayFor('sync'));
 				window.__testPendingSync = false;
+				const fail = localStorage.getItem('__test_fail_sync');
+				if (fail === 'network') throw new TypeError('Synthetic network failure');
+				if (fail === '403' || fail === '503') return new Response(null, {status: Number(fail)});
 			}
 			const db = readDb();
-			const generation = localStorage.getItem(generationKey) || '00000000-0000-0000-0000-000000000000';
-			if (method === 'GET') return Response.json({ generation, messages: db[key]?.messages ?? [] });
+			const initial = '00000000-0000-0000-0000-000000000000';
+			const generation = localStorage.getItem(generationKey) || initial;
+			const writeRevision = db[key]?.writeRevision ?? initial;
+			if (method === 'GET') return Response.json({ generation, writeRevision, messages: db[key]?.messages ?? [] });
 			if (method === 'DELETE') {
 				const nextGeneration = crypto.randomUUID();
 				delete db[key];
 				writeDb(db);
 				localStorage.setItem(generationKey, nextGeneration);
-				return Response.json({ generation: nextGeneration });
+				return Response.json({ generation: nextGeneration, writeRevision: initial });
 			}
 			if (generation !== payload.generation) return Response.json({ code: 'CHAT_HISTORY_STALE' }, {status: 409});
-			db[key] = payload;
+			if (writeRevision !== payload.writeRevision) return Response.json({ code: 'CHAT_HISTORY_CONFLICT' }, {status: 409});
+			const nextRevision = crypto.randomUUID();
+			db[key] = { ...payload, writeRevision: nextRevision };
 			writeDb(db);
 			window.__testUpserts = (window.__testUpserts || []).concat([{ user_id: id, topic: payload.topic, at: Date.now() }]);
-			return new Response(null, {status: 204});
+			return Response.json({ writeRevision: nextRevision });
 		};
 	}
 
@@ -620,6 +627,7 @@ describe('läsfel i chatthistoriken (P3B-01)', () => {
 
 		await sendMessage(tab, 'NYTT-MEDDELANDE-EFTER-LASFEL');
 		await expect.poll(() => bodyText(tab)).toContain('Svar på: NYTT-MEDDELANDE-EFTER-LASFEL');
+		await tab.getByRole('status').filter({ hasText: 'Vi kunde inte bekräfta' }).waitFor();
 		await tab.waitForTimeout(800);
 		expect(JSON.stringify(await serverRow(tab, USER_A))).toContain(SECRET_A);
 
@@ -679,6 +687,83 @@ describe('läsfel i chatthistoriken (P3B-01)', () => {
 		await context.close();
 	}, 90_000);
 });
+
+it.each(['network', '403', '503'])('visar obekräftad historiksynk (%s) tills servern accepterar en senare synk', async (failure) => {
+	const context = await newContext(USER_A);
+	try {
+		const tab = await context.newPage();
+		await tab.setViewportSize({ width: 360, height: 800 });
+		await openChat(tab);
+		await tab.evaluate((mode) => localStorage.setItem('__test_fail_sync', mode), failure);
+		await sendMessage(tab, 'Syntetiskt innehåll vid synkfel');
+		const notice = tab.getByRole('status').filter({ hasText: 'Vi kunde inte bekräfta' });
+		await notice.waitFor();
+		expect(await notice.innerText()).toContain('sparades på ditt konto');
+		expect(await bodyText(tab)).toContain('Svar på: Syntetiskt innehåll vid synkfel');
+		expect(await tab.evaluate(() => localStorage.getItem('__test_db_chat_history'))).toBeNull();
+		expect(await tab.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+		await tab.evaluate(() => localStorage.removeItem('__test_fail_sync'));
+		const input = tab.getByLabel('Skriv ditt meddelande');
+		await input.fill('Syntetiskt innehåll efter återhämtning');
+		await input.press('Tab');
+		expect(await tab.evaluate(() => document.activeElement?.matches(':focus-visible'))).toBe(true);
+		await sendMessage(tab, 'Syntetiskt innehåll efter återhämtning');
+		await notice.waitFor({ state: 'hidden' });
+		await expect.poll(() => tab.evaluate(() => localStorage.getItem('__test_db_chat_history')))
+			.toContain('Syntetiskt innehåll efter återhämtning');
+	} finally {
+		await context.close();
+	}
+}, 60_000);
+
+it.each(['bytt konto', 'utloggad'])('ignorerar svar från en pågående synk efter %s', async (change) => {
+	const context = await newContext(USER_A);
+	try {
+		const tab = await context.newPage();
+		await openChat(tab);
+		await tab.evaluate(() => {
+			localStorage.setItem('__test_fail_sync', '503');
+			localStorage.setItem('__test_delays', JSON.stringify({ sync: 2500 }));
+		});
+		await sendMessage(tab, SECRET_A);
+		await tab.waitForFunction(() => (window as unknown as { __testPendingSync?: boolean }).__testPendingSync);
+		await tab.evaluate(({ change, otherUser }) => {
+			const auth = (window as unknown as { __testAuth: { switchTo(id: string): void; expire(): void } }).__testAuth;
+			if (change === 'bytt konto') auth.switchTo(otherUser);
+			else auth.expire();
+		}, { change, otherUser: USER_B });
+		await expect.poll(() => bodyText(tab)).not.toContain(SECRET_A);
+		await tab.waitForFunction(() => !(window as unknown as { __testPendingSync?: boolean }).__testPendingSync);
+		expect(await tab.getByRole('status').filter({ hasText: 'Vi kunde inte bekräfta' }).count()).toBe(0);
+	} finally {
+		await context.close();
+	}
+}, 60_000);
+
+it('behåller ett konfliktdrabbat samtal utan att skriva över den andra flikens historik', async () => {
+	const context = await newContext(USER_A);
+	try {
+		const first = await context.newPage();
+		const second = await context.newPage();
+		await openChat(first);
+		await openChat(second);
+		await sendMessage(first, 'Syntetisk tur i första fliken');
+		const stored = () => first.evaluate(() => localStorage.getItem('__test_db_chat_history'));
+		await expect.poll(stored).toContain('Syntetisk tur i första fliken');
+		const saved = await stored();
+		await sendMessage(second, 'Syntetisk tur i andra fliken');
+		const notice = second.getByRole('status').filter({ hasText: 'Chatthistoriken på ditt konto har ändrats' });
+		await notice.waitFor();
+		expect(await bodyText(second)).toContain('Svar på: Syntetisk tur i andra fliken');
+		await sendMessage(second, 'Fortsättning i andra fliken');
+		await expect.poll(() => bodyText(second)).toContain('Svar på: Fortsättning i andra fliken');
+		expect(await notice.isVisible()).toBe(true);
+		expect(await stored()).toBe(saved);
+	} finally {
+		await context.close();
+	}
+}, 60_000);
 
 it.each([null, USER_A])('old chat requests are rejected and the loaded client can send (account: %s)', async (userId) => {
 	const context = await newContext(userId);

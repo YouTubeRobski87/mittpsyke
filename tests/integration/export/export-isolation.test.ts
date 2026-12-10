@@ -26,9 +26,9 @@ const EMPTY_GENERATION = '00000000-0000-0000-0000-000000000000';
 const SYNTHETIC_HEALTH = `'{"accepted":true,"type":"health_data_processing","timestamp":"2026-12-01T10:00:00Z","policy_version":"2026-04-29"}'::jsonb`;
 const SYNTHETIC_MESSAGES = `'[{"role":"user","content":"syntetisk historik"}]'::jsonb`;
 const CHAT_RPC = 'public.chat_history_operation';
-const rpc = (operation: string, owner = CHAT_OWNER) => `${CHAT_RPC}('${operation}', '${owner}', 'allmant')`;
-const writeChat = (revision: string, generation = EMPTY_GENERATION) =>
-	`${CHAT_RPC}('write', '${CHAT_OWNER}', 'allmant', '${generation}', ${SYNTHETIC_MESSAGES}, ${SYNTHETIC_HEALTH}, '${revision}', 'synthetic-policy')`;
+const rpc = (operation: string, owner = CHAT_OWNER) => `${CHAT_RPC}('${operation}', '${owner}', 'allmant', null)`;
+const writeChat = (consentRevision: string, generation = EMPTY_GENERATION, writeRevision = EMPTY_GENERATION) =>
+	`${CHAT_RPC}('write', '${CHAT_OWNER}', 'allmant', '${writeRevision}', '${generation}', ${SYNTHETIC_MESSAGES}, ${SYNTHETIC_HEALTH}, '${consentRevision}', 'synthetic-policy')`;
 
 type ExportTable = { key: string; table: string; columns: string; orderBy: string; tiebreak?: string; userColumn?: string };
 
@@ -203,7 +203,7 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 				const check = ['INSERT', 'UPDATE'].includes(privilege) ? 'has_any_column_privilege' : 'has_table_privilege';
 				expect(psql(`select ${check}('${role}', 'public.chat_history', '${privilege}')`)).toBe('f');
 			}
-			const signature = `${CHAT_RPC}(text,uuid,text,uuid,jsonb,jsonb,text,text)`;
+			const signature = `${CHAT_RPC}(text,uuid,text,uuid,uuid,jsonb,jsonb,text,text)`;
 			expect(psql(`select has_function_privilege('${role}', '${signature}', 'execute')`))
 				.toBe(role === 'service_role' ? 't' : 'f');
 		}
@@ -221,11 +221,16 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 			insert into public.user_ai_consents (user_id, scope, status, policy_version)
 			values ('${CHAT_OWNER}', 'chat_ai_support', 'granted', 'synthetic-policy')`);
 		const status = (expression: string) => asServiceRole(`select ${expression}->>'status'`);
-		const revision = () => asServiceRole(`select ${CHAT_RPC}('consent', '${CHAT_OWNER}', 'allmant',
+		const revision = () => asServiceRole(`select ${CHAT_RPC}('consent', '${CHAT_OWNER}', 'allmant', null,
 			p_health => ${SYNTHETIC_HEALTH}, p_policy => 'synthetic-policy')->>'revision'`);
+		const writeRevision = () => asServiceRole(`select ${rpc('read')}->>'writeRevision'`);
 		const originalRevision = revision();
 		expect(originalRevision).toMatch(/^\d+:\d+$/);
 		expect(status(writeChat(originalRevision))).toBe('ok');
+		const written = writeRevision();
+		expect(written).not.toBe(EMPTY_GENERATION);
+		expect(status(writeChat(originalRevision))).toBe('conflict');
+		expect(writeRevision()).toBe(written);
 		expect(asUser(CHAT_OWNER, 'select messages from public.chat_history')).toContain('syntetisk historik');
 
 		psql(`update public.user_ai_consents set status='revoked', revoked_at=now() where user_id='${CHAT_OWNER}'`);
@@ -234,12 +239,13 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 		const renewed = revision();
 		expect(renewed).not.toBe(originalRevision);
 		expect(status(writeChat(originalRevision))).toBe('consent');
-		expect(status(writeChat(renewed))).toBe('ok');
+		expect(status(writeChat(renewed, EMPTY_GENERATION, written))).toBe('ok');
 		psql(`update auth.users set raw_user_meta_data = '{}' where id='${CHAT_OWNER}'`);
 		expect(status(writeChat(renewed))).toBe('consent');
 		psql(`update auth.users set raw_user_meta_data = jsonb_build_object('health_data_processing_consent', ${SYNTHETIC_HEALTH}) where id='${CHAT_OWNER}'`);
 		expect(status(writeChat(renewed))).toBe('consent');
 		const latest = revision();
+		const lastWrite = writeRevision();
 
 		const run = promisify(execFile);
 		const session = (name: string, ...commands: string[]) => run('psql', [
@@ -249,7 +255,8 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 			`select ${rpc('clear')}`, 'select pg_sleep(3)', 'commit');
 		await expect.poll(() => psql(`select count(*) from pg_stat_activity where application_name='chat-clear-test' and wait_event='PgSleep'`))
 			.toBe('1');
-		const writing = session('chat-write-test', 'set role service_role', `select ${writeChat(latest)}->>'status'`);
+		const writing = session('chat-write-test', 'set role service_role',
+			`select ${writeChat(latest, EMPTY_GENERATION, lastWrite)}->>'status'`);
 		await expect.poll(() => psql(`select count(*) from pg_stat_activity where application_name='chat-write-test' and wait_event='advisory'`))
 			.toBe('1');
 		expect((await writing).stdout.trim()).toBe('stale');
@@ -257,6 +264,7 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 
 		const snapshot = JSON.parse(asServiceRole(`select ${rpc('read')}`));
 		expect(snapshot.messages).toEqual([]);
+		expect(snapshot.writeRevision).toBe(EMPTY_GENERATION);
 		expect(asUser(USER_B, 'select count(*) from public.chat_history')).toBe('1');
 		expect(status(writeChat(latest, snapshot.generation))).toBe('ok');
 		psql(`delete from auth.users where id='${CHAT_OWNER}'`);

@@ -2,8 +2,8 @@ import { json } from '@sveltejs/kit';
 import { hasHealthConsentRecord } from '$lib/consent';
 import { CHAT_AI_CONSENT_POLICY_VERSION } from '$lib/server/chat-ai-consent';
 import { checkChatWrite } from '$lib/server/chat-write-gate';
-import { createServiceClient, createTokenClient, isUuid } from '$lib/server/supabase-admin';
-import { INITIAL_CHAT_HISTORY_GENERATION } from '$lib/chat/chat-protocol';
+import { createServiceClient, createTokenClient } from '$lib/server/supabase-admin';
+import { CHAT_HISTORY_CONFLICT, isChatHistoryVersion } from '$lib/chat/chat-protocol';
 import { CHAT_HISTORY_LIMIT, getReusableChatMessages, isChatTopic } from '$lib/state/chat-memory';
 import type { RequestHandler } from './$types';
 
@@ -30,12 +30,12 @@ async function readOrClear(request: Request, topic: string | null, operation: 'r
 	if (!service) return unavailable();
 
 	const { data, error } = await service.rpc('chat_history_operation', {
-		p_operation: operation, p_user: auth.user.id, p_topic: topic
+		p_operation: operation, p_user: auth.user.id, p_topic: topic, p_write_revision: null
 	});
-	if (error || data?.status !== 'ok') return unavailable();
-	return respond(operation === 'clear' ? { generation: data.generation } : {
-		generation: data.generation, messages: getReusableChatMessages(data.messages)
-	});
+	if (error || data?.status !== 'ok' || !isChatHistoryVersion(data.generation) ||
+		!isChatHistoryVersion(data.writeRevision)) return unavailable();
+	const version = { generation: data.generation, writeRevision: data.writeRevision };
+	return respond(operation === 'clear' ? version : { ...version, messages: getReusableChatMessages(data.messages) });
 }
 
 export const GET: RequestHandler = ({ request, url }) => readOrClear(request, url.searchParams.get('topic'), 'read');
@@ -55,34 +55,38 @@ export const PUT: RequestHandler = async ({ request }) => {
 	if (!service) return unavailable();
 
 	const consentArgs = { p_user: user.id, p_health: health, p_policy: CHAT_AI_CONSENT_POLICY_VERSION };
-	const initial = await service.rpc('chat_history_operation', { ...consentArgs, p_topic: null, p_operation: 'consent' });
+	const initial = await service.rpc('chat_history_operation', {
+		...consentArgs, p_topic: null, p_operation: 'consent', p_write_revision: null
+	});
 	if (initial.error) return unavailable();
 	if (initial.data?.status !== 'ok' || typeof initial.data.revision !== 'string') return consentRequired();
 
 	const body: unknown = await request.json().catch(() => null);
 	if (!body || typeof body !== 'object' || !('topic' in body) || !isChatTopic(body.topic) ||
-		!('generation' in body) || typeof body.generation !== 'string' ||
-		(body.generation !== INITIAL_CHAT_HISTORY_GENERATION && !isUuid(body.generation)) ||
+		!('generation' in body) || !isChatHistoryVersion(body.generation) ||
+		!('writeRevision' in body) || !isChatHistoryVersion(body.writeRevision) ||
 		!('messages' in body) || !Array.isArray(body.messages) || body.messages.length > CHAT_HISTORY_LIMIT) {
 		return respond({ error: 'Invalid history.' }, 400);
 	}
 
 	const messages = getReusableChatMessages(body.messages);
-	if (messages.length === 0) return new Response(null, { status: 204, headers });
+	if (messages.length === 0) return respond({ error: 'No reusable history.' }, 422);
 
 	const { data: { user: current }, error } = await client.auth.getUser();
 	const currentHealth = current?.user_metadata?.health_data_processing_consent;
 	if (error || current?.id !== user.id || !hasHealthConsentRecord(currentHealth) ||
 		currentHealth.timestamp !== health.timestamp) return consentRequired();
 
-	// The RPC checks both consent rows and the clear generation under database locks.
+	// The RPC checks consent, the clear generation and the expected snapshot revision under database locks.
 	const result = await service.rpc('chat_history_operation', {
 		...consentArgs, p_operation: 'write', p_topic: body.topic, p_generation: body.generation,
-		p_messages: messages, p_consent_revision: initial.data.revision
+		p_write_revision: body.writeRevision, p_messages: messages, p_consent_revision: initial.data.revision
 	});
 	if (result.error) return unavailable();
 	if (result.data?.status === 'consent') return consentRequired();
 	if (result.data?.status === 'stale') return respond({ code: 'CHAT_HISTORY_STALE' }, 409);
-	if (result.data?.status !== 'ok') return unavailable();
-	return new Response(null, { status: 204, headers });
+	if (result.data?.status === 'conflict') return respond({ code: CHAT_HISTORY_CONFLICT }, 409);
+	if (result.data?.status !== 'ok' || !isChatHistoryVersion(result.data.writeRevision) ||
+		result.data.writeRevision === body.writeRevision) return unavailable();
+	return respond({ writeRevision: result.data.writeRevision });
 };

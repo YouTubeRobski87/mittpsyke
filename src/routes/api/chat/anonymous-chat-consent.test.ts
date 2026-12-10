@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 
 // Gästgrinden i /api/chat. Inloggad väg (V3.2) täcks av chat-consent.test.ts;
 // här bevakas att de två systemen aldrig auktoriserar varandra.
@@ -78,7 +79,7 @@ function callChat(
 	addressCounter += 1;
 	const headers: HeadersInit = {
 		'content-type': 'application/json',
-		'x-mittpsyke-chat-protocol': '1',
+		[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 		[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 		...(options.authenticated ? { authorization: 'Bearer access-token' } : {}),
 		...options.headers

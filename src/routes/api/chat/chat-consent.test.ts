@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Trust Pass V3.2: inloggad chatt bakom serverägt samtycke, scope
@@ -138,7 +139,7 @@ function chatRequest(options: { headers?: HeadersInit; message?: string } = {}) 
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
-			'x-mittpsyke-chat-protocol': '1',
+			[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 			[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 			authorization: 'Bearer access-token',
 			...options.headers
