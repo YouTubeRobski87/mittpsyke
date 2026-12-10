@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 
 type StoredMessage = {
 	id: string;
@@ -197,7 +198,7 @@ function request(options: {
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
-			...(options.legacyProtocol ? {} : { 'x-mittpsyke-chat-protocol': '1' }),
+			...(options.legacyProtocol ? {} : { [CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION }),
 			[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 			...(options.authenticated === false ? {} : { authorization: 'Bearer access-token' })
 		},

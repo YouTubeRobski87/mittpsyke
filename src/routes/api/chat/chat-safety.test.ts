@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
 import { CRISIS_RESPONSE } from '$lib/ai/crisis-responses';
 import { buildSupportChatSafetyInstructions } from '$lib/server/ai/safety-instructions';
@@ -146,7 +147,7 @@ describe('POST /api/chat', () => {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
-				'x-mittpsyke-chat-protocol': '1',
+				[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
 			},
 			body: JSON.stringify({
@@ -179,7 +180,7 @@ describe('POST /api/chat', () => {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
-				'x-mittpsyke-chat-protocol': '1',
+				[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
 			},
 			body: JSON.stringify({

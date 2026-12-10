@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 
 // Produktionsfelet efter omstarten: chatten svarade "Tjänsten är hårt
 // belastad" utan att det var verifierat att något var belastat. OpenAI ger
@@ -104,7 +105,7 @@ function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar> } 
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
-				'x-mittpsyke-chat-protocol': '1',
+				[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 				...(who === 'inloggad' ? { authorization: 'Bearer access-token' } : {})
 			},

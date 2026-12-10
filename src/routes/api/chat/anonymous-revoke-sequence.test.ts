@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 
 // Sammanhängande regressionstest för återkallning av anonymt chattsamtycke.
 //
@@ -97,7 +98,7 @@ function chatEvent(jar: ReturnType<typeof browserJar>) {
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
-				'x-mittpsyke-chat-protocol': '1',
+				[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 				// Den gamla headern skickas fortfarande av klienten. Den ska inte
 				// påverka utfallet i något steg av sekvensen.
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
