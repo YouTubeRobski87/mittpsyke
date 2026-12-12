@@ -17,6 +17,7 @@ describe('Fler platser att upptäcka', () => {
 	it('har överrubrik, rubrik och ingress', () => {
 		expect(section).toContain('Samarbeten &amp; rekommendationer');
 		expect(section).toContain('Fler platser att upptäcka');
+		expect(section).toMatch(/<details[^>]*>\s*<summary[^>]*>Visa alla tre webbplatser<\/summary>/);
 		expect(section).toContain('Webbplatser och initiativ som vi gärna vill lyfta fram.');
 	});
 
