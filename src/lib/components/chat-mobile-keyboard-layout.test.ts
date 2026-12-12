@@ -172,6 +172,11 @@ describe('introtexten syns helt ovanför samtyckesrutan på mobil', () => {
 		);
 	});
 
+	it('lämnar plats för fasta val när länkar och detaljer får fokus', () => {
+		expect(mobileBlock).toContain('.consent-intro-view :global(.consent-gate :is(a, summary))');
+		expect(mobileBlock).toContain('scroll-margin-block: 3rem min(18rem, 55vh)');
+	});
+
 	it('behåller kryssrutan och knappen fasta i botten av samtyckesrutan', () => {
 		const consentGate = readFileSync(
 			join(process.cwd(), 'src/lib/components/ConsentGate.svelte'),

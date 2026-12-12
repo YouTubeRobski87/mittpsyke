@@ -1102,8 +1102,12 @@
 		{#if messages.length === 0}
 			<div class="text-center mt-2">
 				<p class="chat-empty-copy text-sm opacity-70">
-					AI-stödet kan hjälpa dig att resonera och sätta ord på det du tänker. Det ersätter inte vård
-					eller en människa att prata med.
+					{#if consentGateVisible}
+						Här kan du sätta ord på dina tankar.
+					{:else}
+						AI-stödet kan hjälpa dig att resonera och sätta ord på det du tänker. Det ersätter inte vård
+						eller en människa att prata med.
+					{/if}
 				</p>
 			</div>
 		{/if}
@@ -1211,7 +1215,8 @@
 				<ConsentGate
 					title="Innan du chattar med AI"
 					dataLabel="Meddelanden du väljer att skicka i chatten"
-					serviceLabel="MittPsyke och OpenAI för att skapa ett svar"
+					serviceLabel="MittPsyke och OpenAI"
+					purposeLabel="för att skapa ett svar"
 					requireExplicitConfirmation
 					confirmationLabel="Jag samtycker uttryckligen till att MittPsyke och OpenAI behandlar meddelanden jag väljer att skicka i chatten för att kunna ge ett svar här, och att chatten sparar ett kort AI-minne när jag är inloggad."
 					showEmergencyGuidance
@@ -2112,6 +2117,11 @@
 			overflow-y: auto;
 			overscroll-behavior: contain;
 			-webkit-overflow-scrolling: touch;
+		}
+
+		.consent-intro-view :global(.consent-gate :is(a, summary)) {
+			/* Lämna plats för AI-raden och de fasta samtyckesvalen vid tabbning. */
+			scroll-margin-block: 3rem min(18rem, 55vh);
 		}
 
 		/* Över .chat-input-area, som har z-index: 30 i app.css. */

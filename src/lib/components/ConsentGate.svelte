@@ -7,6 +7,7 @@
 		idPrefix = 'health-consent',
 		dataLabel = '',
 		serviceLabel = '',
+		purposeLabel = 'för att kunna ge dig stöd här',
 		policyHref = '/integritet',
 		responsibilityHref = '/ansvar',
 		// Uttryckligt samtycke (GDPR art. 9) kräver en aktiv, separat handling.
@@ -24,6 +25,7 @@
 		idPrefix?: string;
 		dataLabel?: string;
 		serviceLabel?: string;
+		purposeLabel?: string;
 		policyHref?: string;
 		responsibilityHref?: string;
 		requireExplicitConfirmation?: boolean;
@@ -71,7 +73,7 @@
 		<p id={`${idPrefix}-copy`} class="mt-2 text-sm leading-relaxed opacity-85">
 			{GENERAL_SAFETY_COPY} {dataLabel || 'Det du delar här'} kan
 			innehålla känsliga uppgifter om mående och behandlas av {serviceLabel || 'AI- och tredjepartstjänster'}
-			för att kunna ge dig stöd här.
+			{purposeLabel}.
 		</p>
 		<p class="mt-2 text-xs opacity-65">
 			Läs mer i <a class="underline underline-offset-2" href={policyHref}>integritetspolicyn</a>
@@ -111,7 +113,7 @@
 
 	{#if showDataflowDetails}
 		<details class="consent-more mt-3">
-			<summary class="text-xs font-semibold underline underline-offset-2 cursor-pointer">Läs mer</summary>
+			<summary class="text-xs font-semibold underline underline-offset-2 cursor-pointer">Så hanteras dina meddelanden och ditt samtycke</summary>
 			<p class="mt-2 text-xs leading-relaxed opacity-80">
 				Samtycket gäller meddelanden du aktivt väljer att skicka i chatten. Det är separat för
 				känsliga uppgifter och sparas med tidpunkt och version. För anonym chatt kan du återkalla
