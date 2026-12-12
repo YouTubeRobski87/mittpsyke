@@ -19,9 +19,10 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 	const account = { id: 'synthetic-account', user_metadata: {} };
 	const authorizedResponse = (period: ReturnType<typeof parseProgressPeriod>) => ({
 		analysis: buildProgressAnalysis([
-			{ id: 's1', created_at: '2026-07-21T10:00:00Z', mood: null, text: 'Har sovit dåligt i natt.', tags: [] },
+			{ id: 'm1', created_at: '2026-07-22T10:00:00Z', mood: 6, text: '', tags: [] },
+			{ id: 's1', created_at: '2026-07-21T10:00:00Z', mood: 4, text: 'Har sovit dåligt i natt.', tags: [] },
 			{ id: 's2', created_at: '2026-07-29T10:00:00Z', mood: null, text: 'Jag var trött hela förmiddagen.', tags: [] },
-			{ id: 's3', created_at: '2026-08-06T10:00:00Z', mood: null, text: 'Somnade tidigt för en gångs skull.', tags: [] }
+			{ id: 's3', created_at: '2026-08-06T10:00:00Z', mood: 7, text: 'Somnade tidigt för en gångs skull.', tags: [] }
 		], period, new Date('2026-08-15T12:00:00Z')),
 		lighterDays: null, support: null
 	});
@@ -122,23 +123,45 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await settings.goto(`${base}/fixture/settings`);
 		await settings.evaluate(({ key, record }) => localStorage.setItem(key, JSON.stringify(record)),
 			{ key: HEALTH_CONSENT_STORAGE_KEY, record: createHealthConsentRecord() });
-		await insights.goto(`${base}/framsteg?tab=insights`);
+		await insights.goto(`${base}/framsteg?tab=insights`, { waitUntil: 'commit', timeout: 60000 });
 		const grant = insights.getByRole('dialog', { name: 'Se analys av dina mönster' }).getByRole('button');
 		const card = insights.getByTestId('lighter-days');
 		await expect.poll(async () => ({
 			hydrated: await insights.evaluate('window.progressFixtureHydrated === true'), errors: pageErrors
-		}), { timeout: 20000 }).toMatchObject({ hydrated: true });
+		}), { timeout: 45000 }).toMatchObject({ hydrated: true });
 		await grant.waitFor();
+		const observations = insights.getByTestId('period-observations');
+		expect(await observations.count()).toBe(0);
 		expect(await card.count()).toBe(0);
 		await grant.click();
 		await expect.poll(() => consent?.accepted).toBe(true);
 		await card.waitFor();
 
+		await observations.waitFor();
+		expect(await observations.locator('ol li span').allTextContents()).toEqual(['5,0 av 10', 'Inga svar', '7,0 av 10']);
+		expect(await observations.locator('ol small').first().innerText()).toContain('4,0 till 6,0');
+		const sleep = observations.locator('summary').filter({ hasText: /^Sömn$/ });
+		const help = observations.locator('summary').filter({ hasText: 'hjälpsamt' });
+		await help.focus();
+		await help.press('Enter');
+		for (const date of [0, 2]) {
+			const group = observations.locator('details details').nth(date);
+			await group.locator('summary').press('Enter');
+			const option = group.getByRole('checkbox', { name: 'Musik' });
+			await option.focus();
+			await option.press('Space');
+			expect(await option.isChecked()).toBe(true);
+			expect(await option.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none')).toBe(true);
+		}
+		expect(await observations.locator('[aria-live]').innerText()).toContain('2 av 3 delar');
+		await sleep.press('Enter');
+		expect(await observations.locator('ul li b').allTextContents()).toEqual(['1 av 1', '1 av 1', '1 av 1']);
 		const theme = insights.getByTestId('recurring-theme').first();
 		const toggle = theme.getByRole('button');
 		await toggle.waitFor();
 		for (const width of [320, 390, 1440]) {
 			await insights.setViewportSize({ width, height: 812 });
+			expect(await observations.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth)).toBe(true);
 			expect(await theme.locator('blockquote').count()).toBe(2);
 			await toggle.press('Enter');
 			expect(await theme.locator('blockquote').count()).toBe(3);
@@ -161,11 +184,16 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await grant.waitFor();
 		await abortedRead;
 		expect(await theme.count()).toBe(0);
+		expect(await observations.count()).toBe(0);
 		releaseRead();
 		expect(await card.count()).toBe(0);
 		await grant.click();
 		await card.waitFor();
 		await expect.poll(() => consent?.accepted).toBe(true);
+
+		await observations.waitFor();
+		expect(await observations.locator('input:checked').count()).toBe(0);
+		expect(await observations.innerText()).toContain('90 dagar');
 
 		// Även en redan mottagen svarskropp kan bli färdig efter återkallelsen,
 		// trots att AbortController har avbrutit själva nätverksanropet.
@@ -212,4 +240,4 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		if (dirname(resolve(fixtureDir)) !== resolve(tmpdir())) throw new Error('Unexpected fixture directory');
 		await rm(fixtureDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
 	}
-}, 65000);
+}, 90000);

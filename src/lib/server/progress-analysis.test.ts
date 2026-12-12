@@ -17,6 +17,36 @@ function days(start: string, values: number[], textForIndex: (index: number) => 
 	});
 }
 
+describe('Återblickens tidsintervall', () => {
+	it.each([30, 90, 180] as const)('täcker alla %i dagar en gång', period => {
+		const { start, end } = getProgressPeriodBounds(period, NOW);
+		const windows = buildProgressAnalysis([row(start, 1), row(end, 10)], period, NOW).windows;
+		expect(windows).toHaveLength(period === 180 ? 6 : 3);
+		expect(windows[0]).toMatchObject({ start, mean: 1 });
+		expect(windows.at(-1)).toMatchObject({ end, mean: 10 });
+		for (const [index, part] of windows.entries()) {
+			expect(Date.parse(part.end) - Date.parse(part.start)).toBe((period / windows.length - 1) * 86400000);
+			if (index) expect(Date.parse(part.start) - Date.parse(windows[index - 1].end)).toBe(86400000);
+		}
+	});
+
+	it('skiljer dagar från svar och lämnar luckor utan medelvärde', () => {
+		const rows = [row('2026-07-17', 3), row('2026-07-17', 7), row('2026-07-30', null, 'Privat rad')];
+		const { windows } = buildProgressAnalysis(rows, 30, NOW);
+		expect(windows[0]).toMatchObject({ mean: 5, range: { min: 3, max: 7 }, days: 1, samples: 2, entries: 0 });
+		expect(windows[1]).toMatchObject({ mean: null, days: 0, entries: 1 });
+		expect(JSON.stringify(windows)).not.toContain('Privat rad');
+		expect(buildProgressAnalysis(rows, 30, NOW, { truncated: true }).windows).toEqual([]);
+	});
+
+	it('räknar återkommande teman först efter användarens korrigeringar', () => {
+		const rows = ['2026-07-21', '2026-07-29', '2026-08-06'].map(date => row(date, null, 'Har sovit dåligt i natt.'));
+		expect(buildProgressAnalysis(rows, 30, NOW).windows.map(part => part.themes[0]?.count)).toEqual([1, 1, 1]);
+		const hidden = buildProgressAnalysis(rows, 30, NOW, { themeOverrides: { Sömn: { hidden: true } } });
+		expect(hidden.windows.flatMap(part => part.themes)).toEqual([]);
+	});
+});
+
 describe('Framstegsanalysens skala och riktning', () => {
 	it('tolkar högre värde som högre registrerat mående', () => {
 		const analysis = buildProgressAnalysis([
