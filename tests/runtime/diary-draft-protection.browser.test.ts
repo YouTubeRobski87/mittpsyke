@@ -130,6 +130,8 @@ const button = (label: string) => evaluate(`(() => {
 })()`, true);
 const value = (selector = field) => evaluate<string>(`document.querySelector(${JSON.stringify(selector)})?.value`);
 const openDialog = () => evaluate<boolean>('Boolean(document.querySelector("dialog[open]"))');
+const waitForGuestRecovery = () =>
+	until(() => evaluate<boolean>("document.activeElement?.matches('#guest-entry .prompt-primary-action')"), 'focused guest draft recovery');
 const waitForDialog = () => until(openDialog, 'discard dialog');
 const waitForEditor = () => until(() => evaluate(`Boolean(document.querySelector('${field}'))`), 'editor');
 const bodyIncludes = (label: string) => evaluate<boolean>('document.body?.innerText.includes(' + JSON.stringify(label) + ')');
@@ -462,7 +464,7 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 	await type(text, 'textarea');
 	await until(() => evaluate(`localStorage.getItem('mittpsyke_guest_entry') === ${JSON.stringify(text)}`), 'guest autosave');
 	await cdp('Page.reload');
-	await until(() => bodyIncludes('Fortsätt där jag var'), 'guest recovery');
+	await waitForGuestRecovery();
 	await button('Fortsätt där jag var');
 	await until(async () => await value('textarea') === text, 'restored guest text');
 	expect(await value('textarea')).toBe(text);
@@ -496,9 +498,22 @@ it('låter gästen skriva direkt från startsidan och hitta tillbaka till utkast
 		await cdp('Input.insertText', { text: sentence });
 		await until(() => evaluate(`localStorage.getItem('mittpsyke_guest_entry') === ${JSON.stringify(sentence)}`), 'guest draft saved');
 		await cdp('Page.reload');
-		await until(() => bodyIncludes('Fortsätt där jag var'), 'guest draft recovery');
+		await waitForGuestRecovery();
+		expect(await evaluate("document.querySelector('#guest-entry textarea') === null")).toBe(true);
+		expect(await bodyIncludes(sentence)).toBe(false);
 		await button('Fortsätt där jag var');
 		await until(async () => await value(guestField) === sentence, 'restored sentence');
+		await go('/dagbok');
+		await until(() => bodyIncludes('Fortsätt med utkastet'), 'diary draft shortcut');
+		await click('.diary-hero .primary-cta');
+		await waitForGuestRecovery();
+		await button('Börja på nytt');
+		await until(() => evaluate("document.activeElement?.matches('#guest-entry textarea')"), 'new empty guest field');
+		expect(await value(guestField)).toBe('');
+		await cdp('Input.insertText', { text: 'En annan anteckning.' });
+		await until(() => evaluate("document.querySelectorAll('.local-history-item').length === 2"), 'two separate guest entries');
+		await click('.local-history li:last-child button');
+		await until(async () => await value(guestField) === sentence, 'previous entry preserved');
 
 		await go('/');
 		await click('.hero-chat-choice a[href="/chat"]');
@@ -506,6 +521,7 @@ it('låter gästen skriva direkt från startsidan och hitta tillbaka till utkast
 		await until(() => bodyIncludes('Jag samtycker och vill fortsätta'), 'guest chat consent');
 
 		await go('/');
+		await until(() => evaluate("Boolean(document.querySelector('.evening-actions a'))"), 'evening link ready');
 		await click('.evening-actions a');
 		await until(() => evaluate(`location.pathname === '/login' &&
 			new URLSearchParams(location.search).get('redirect') === '/dashboard/kvallsstugan'`), 'evening check-in login');
