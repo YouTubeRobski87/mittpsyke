@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readDiaryDraft } from '$lib/diary-draft';
 	import { page } from '$app/stores';
 	import SEO from '$lib/components/SEO.svelte';
 	import DiaryHero from '$lib/components/DiaryHero.svelte';
@@ -6,6 +7,11 @@
 
 	// Visa snabbantecknings-yta direkt om användaren kommer in via CTA
 	const showQuickEntry = $derived($page.url.searchParams.get('action') === 'new');
+	let hasDraft = $state(false);
+	$effect(() => {
+		hasDraft = !showQuickEntry && Boolean(readDiaryDraft());
+	});
+
 	const privacyFaqQuestion = 'Kan någon annan läsa mina inlägg?';
 
 	const faqItems = [
@@ -50,7 +56,8 @@
 	variant="diary-main"
 	title="Dagbok för tankar, känslor och mönster"
 	lead="Skriv av dig, hitta inspiration och kom tillbaka till tidigare anteckningar när du vill."
-	ctaLabel="Börja skriva"
+	ctaLabel={showQuickEntry ? 'Till skrivytan' : hasDraft ? 'Fortsätt med utkastet' : 'Börja skriva'}
+	ctaHref={showQuickEntry ? '#guest-entry' : '/dagbok?action=new'}
 	secondaryHref="/framsteg"
 	secondaryLabel="Se återblick"
 />
