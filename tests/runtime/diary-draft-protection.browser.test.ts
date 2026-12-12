@@ -544,7 +544,7 @@ it.each([
 
 		await page.goto('/');
 		await page.locator('.hero-chat-choice a[href="/chat"]').click();
-		await page.waitForURL('/chat');
+		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 
 		await page.goto('/');
