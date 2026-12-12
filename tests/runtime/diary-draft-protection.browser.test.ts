@@ -359,6 +359,12 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	nativeDialogs = 0;
 	await edit();
 	await type();
+	await click('.helpful-picker summary');
+	const music = '.helpful-picker input[value="music"]';
+	expect(await evaluate("document.querySelectorAll('.helpful-picker input:checked').length")).toBe(0);
+	await evaluate(`document.querySelector('${music}').focus()`);
+	await key(' ', 32);
+	await until(() => evaluate(`document.querySelector('${music}').checked`), 'helpful choice');
 	await evaluate(`document.querySelector('#draft-mood').value = '7';
 		document.querySelector('#draft-mood').dispatchEvent(new Event('input', { bubbles: true }));
 		window.testSessionGate = new Promise(resolve => window.releaseTestSession = resolve);
@@ -379,17 +385,20 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	expect(await value()).toBe(text);
 	await evaluate('window.releaseTestSession()');
 	await until(() => posts.length === 1, 'first POST');
-	expect(posts[0].body).toMatchObject({ text, mood: '7', image_url: null, video_path: null });
+	expect(posts[0].body).toMatchObject({ text, mood: '7', tags: ['mp:helpful:v1:music'], image_url: null, video_path: null });
 	await click('.editor-primary');
 	expect(await value()).toBe(text);
 	reply(0, 500, { success: false, error: 'Syntetiskt sparfel' });
 	await until(() => bodyIncludes('Syntetiskt sparfel'), 'known failure');
 	expect(await value()).toBe(text);
 	expect(await value('#draft-mood')).toBe('7');
+	expect(await evaluate(`document.querySelector('${music}').checked`)).toBe(true);
+	await click(music);
 	expect(await evaluate(`document.querySelector('${field}').matches(':disabled')`)).toBe(false);
 	await button('Spara inlägg');
 	await until(() => posts.length === 2, 'second POST');
 	// Skicka ofullständigt svar så att Chrome får avbrottet efter svarshuvudena.
+	expect(posts[1].body).not.toHaveProperty('tags');
 	const interrupted = posts[1].response;
 	interrupted.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': 999 });
 	interrupted.write('{"success":');
@@ -398,6 +407,7 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	await until(() => bodyIncludes('Vi kunde inte bekräfta om inlägget sparades.'), 'unknown outcome');
 	expect(await value()).toBe(text);
 	expect(posts).toHaveLength(2);
+	await click(music);
 	await evaluate('window.testListFails = true');
 	await button('Spara inlägg');
 	await until(() => posts.length === 3, 'third POST');
@@ -406,6 +416,7 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	await until(() => bodyIncludes('Inlägget är sparat'), 'save receipt');
 	await until(() => evaluate(`Boolean(document.querySelector('[data-testid="diary-list-refresh-notice"]'))`), 'list refresh notice');
 	expect(await value()).toBe('');
+	expect(await evaluate("document.querySelectorAll('.helpful-picker input:checked').length")).toBe(0);
 	expect(await bodyIncludes('Syntetiskt sparfel')).toBe(false);
 	expect(await evaluate(`Object.values(localStorage).some(value => value.includes(${JSON.stringify(text)}))`)).toBe(false);
 	await click('footer a[href="/integritet"]');
