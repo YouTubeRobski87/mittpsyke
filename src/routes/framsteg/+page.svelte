@@ -752,7 +752,7 @@
 		!insightsError &&
 		!hasConcretePersonalAnalysis
 	);
-	const lowDataCopy = $derived(getProgressLowDataCopy(entryCount));
+	const lowDataCopy = $derived(getProgressLowDataCopy(progressAnalysis?.coverage.textEntryCount));
 	const supportExampleTopics = $derived(getExampleTopics(supportView));
 	const supportExamples = $derived(getExamplesForTopic(supportView, supportSelectedTopic));
 	// Vid akut risk visas ingenting. Sektionen är vardagligt reflektionsstöd och
@@ -1279,7 +1279,7 @@
 				<p>
 					{isAnonymous
 						? 'Se ett exempel på hur teman kan återkomma. Din egen återblick kräver konto och bygger på anteckningar du sparar.'
-						: 'Vad som återkommer och vad som har förändrats, utifrån det du själv har sparat.'}
+						: 'Under Mina insikter kan du se vad som återkommer i dina sparade anteckningar.'}
 				</p>
 			</div>
 		</header>
@@ -1337,12 +1337,12 @@
 						<AccountTeaser variant="progress" />
 					{:else if emptyProgress}
 						<section class="card empty-state" aria-labelledby="progress-empty-heading">
-							<h2 id="progress-empty-heading">Din utveckling börjar här</h2>
+							<h2 id="progress-empty-heading">Din första återblick</h2>
 							<p>
-								När du sparar stunder i dagboken kan förändringar och sådant som återkommer börja
-								synas här. Återvänd när det hjälper dig — det finns inget att hålla igång.
+								Här kan du med tiden se vilka teman som återkommer i din dagbok.
+								Skriv när du vill, det finns inget att hålla igång.
 							</p>
-							<a href="/dagbok/checkin" class="auth-button primary">Skriv i dagboken</a>
+							<a href="/dagbok/checkin#skriv-sjalv" class="auth-button primary">Skriv i dagboken</a>
 						</section>
 					{:else if hasSensitiveDataConsent}
 						<LighterDaysCard
@@ -1363,6 +1363,24 @@
 									acceptLabel="Jag samtycker och vill se analysen"
 								onAccept={acceptSensitiveDataConsent}
 							/>
+						</section>
+					{/if}
+					{#if !emptyProgress && showLowDataOverview && progressAnalysis}
+						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
+							<div class="card-header">
+								<div class="icon-badge milestone-leaf"><Leaf size={24} /></div>
+								<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
+							</div>
+							<p class="reflection-copy">{lowDataCopy.description}</p>
+							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
+							{#if entryCount > 0}
+								<a class="auth-button" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
+							{/if}
+						</section>
+					{/if}
+					{#if showRecurringThemes && progressAnalysis}
+						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
+							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
 						</section>
 					{/if}
 					<!-- Förslag och egen lista ligger här, under lättare dagar, inte i Min utveckling. -->
@@ -1460,21 +1478,6 @@
 						</section>
 					{/if}
 					{@render helpfulReminders()}
-					{#if showLowDataOverview}
-						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
-							<div class="card-header">
-								<div class="icon-badge milestone-leaf"><Leaf size={24} /></div>
-								<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
-							</div>
-							<p class="reflection-copy">{lowDataCopy.description}</p>
-							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
-						</section>
-					{/if}
-					{#if showRecurringThemes && progressAnalysis}
-						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
-							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
-						</section>
-					{/if}
 				</div>
 				<div
 					class="progress-tab-panel"

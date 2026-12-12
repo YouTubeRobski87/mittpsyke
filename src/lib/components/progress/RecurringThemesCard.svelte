@@ -1,5 +1,5 @@
 <script lang="ts">
-	// "Det som börjar synas i dina anteckningar" på Framsteg.
+	// "Teman som återkommer" på Framsteg.
 	//
 	// Användarens egna ord kommer först. Varje tema är redan godkänt av servern
 	// (samma trösklar som resten av analysen) och bär sina anteckningar: antal,
@@ -39,53 +39,39 @@
 </script>
 
 <div class="recurring-themes">
-	<h2 id="recurring-themes-heading">Det som börjar synas i dina anteckningar</h2>
+	<h2 id="recurring-themes-heading">Teman som återkommer</h2>
 	<p class="recurring-themes-intro">
-		Teman som återkommer i det du själv har skrivit {periodLabel}, med dina egna ord. Det
-		beskriver vad som nämns, inte varför eller vad det betyder för dig.
+		Här ser du vad du har nämnt flera gånger {periodLabel}. Temana bygger på ord och taggar i
+		dina anteckningar. Du avgör själv vad de betyder för dig.
 	</p>
 
 	<ul class="recurring-themes-list">
 		{#each themes as theme, index (theme.id)}
-			{@const quotes = previewQuotes(theme)}
+			{@const expanded = openEvidence[theme.id] === true}
+			{@const items = expanded ? theme.evidence : previewQuotes(theme)}
 			<li class="recurring-theme" data-testid="recurring-theme">
 				<h3>{theme.label}</h3>
 				<p class="recurring-theme-count">{recurringThemeCountCopy(theme)}</p>
 				<p class="recurring-theme-period">{recurringThemePeriodCopy(theme)}</p>
 
-				{#if quotes.length > 0}
-					<ul class="recurring-theme-quotes" aria-label={`Ur dina anteckningar om ${theme.label}`}>
-						{#each quotes as quote (`${quote.entryId ?? quote.date}-${quote.dateLabel}`)}
-							<li>
-								<blockquote>{quote.excerpt}</blockquote>
-								<time datetime={quote.date}>{quote.dateLabel}</time>
-								{#if diaryEntryHref(quote.entryId)}
-									<a
-										class="recurring-theme-entry-link"
-										href={diaryEntryHref(quote.entryId)}
-										aria-label={`Läs hela anteckningen från ${quote.dateLabel}`}
-									>Läs hela anteckningen</a>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
-
 				<button
 					type="button"
 					class="recurring-theme-action"
-					aria-expanded={openEvidence[theme.id] === true}
+					aria-expanded={expanded}
+					aria-label={expanded ? `Visa färre detaljer om ${theme.label}` : `Visa underlag för ${theme.label}`}
 					aria-controls={`recurring-evidence-${index}`}
 					onclick={() => toggle(theme.id)}
 				>
-					{openEvidence[theme.id] ? 'Dölj underlaget' : 'Vad bygger det här på?'}
+					{expanded ? 'Visa färre detaljer' : 'Visa underlag'}
 				</button>
 
-				{#if openEvidence[theme.id]}
-					<div class="recurring-theme-evidence" id={`recurring-evidence-${index}`}>
+				<div class="recurring-theme-evidence" id={`recurring-evidence-${index}`}>
+					{#if expanded}
 						<p>{recurringThemeEvidenceCopy(theme)}</p>
-						<ul>
-							{#each theme.evidence as item (`${item.entryId ?? item.date}-${item.dateLabel}`)}
+					{/if}
+					{#if items.length}
+						<ul aria-label={`Ur dina anteckningar om ${theme.label}`}>
+							{#each items as item, position (item.entryId ?? position)}
 								<li>
 									<time datetime={item.date}>{item.dateLabel}</time>
 									{#if item.excerpt}
@@ -103,14 +89,16 @@
 								</li>
 							{/each}
 						</ul>
+					{/if}
+					{#if expanded}
 						<p class="recurring-theme-muted">
 							{theme.firstHalfCount} av anteckningarna är från början av perioden och
 							{theme.secondHalfCount} från senare delen. Temat räknas fram ur orden i dina anteckningar
 							och dina egna taggar, utan AI.
 						</p>
 						<a class="recurring-theme-link" href="/dagbok">Öppna dagboken</a>
-					</div>
-				{/if}
+					{/if}
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -133,7 +121,7 @@
 		max-width: 62ch;
 		color: hsl(var(--muted-foreground));
 		line-height: 1.55;
-		overflow-wrap: break-word;
+		overflow-wrap: anywhere;
 	}
 
 	.recurring-themes-intro {
@@ -175,7 +163,6 @@
 		font-size: 0.92rem;
 	}
 
-	.recurring-theme-quotes,
 	.recurring-theme-evidence ul {
 		display: grid;
 		gap: 0.7rem;
@@ -190,22 +177,13 @@
 		border-left: 3px solid hsl(var(--border));
 		color: hsl(var(--foreground));
 		line-height: 1.5;
-		overflow-wrap: break-word;
+		overflow-wrap: anywhere;
 	}
 
 	.recurring-theme time {
 		display: block;
 		font-size: 0.85rem;
 		color: hsl(var(--muted-foreground));
-	}
-
-	.recurring-theme-quotes time {
-		margin-top: 0.2rem;
-		padding-left: 0.75rem;
-	}
-
-	.recurring-theme-quotes .recurring-theme-entry-link {
-		margin-left: 0.75rem;
 	}
 
 	.recurring-theme-evidence time {
@@ -237,7 +215,9 @@
 	}
 
 	.recurring-theme-entry-link {
-		display: inline-block;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 		margin-top: 0.3rem;
 		font-size: 0.88rem;
 		color: hsl(var(--primary));
@@ -250,7 +230,7 @@
 		outline-offset: 2px;
 	}
 
-	.recurring-theme-evidence {
+	.recurring-theme-evidence:has(> *) {
 		margin-top: 0.9rem;
 		padding-top: 0.8rem;
 		border-top: 1px solid hsl(var(--border));

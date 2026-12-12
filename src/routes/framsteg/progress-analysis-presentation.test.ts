@@ -68,24 +68,14 @@ describe('Framstegs första blick', () => {
 		expect(lowDataWorldCopy).not.toMatch(/har hittat|vi ser att|ditt mående har|beror på/i);
 	});
 
-	it('beskriver ett enda sparat inlägg utan att påstå att ett mönster finns', () => {
-		const copy = getProgressLowDataCopy(1);
-
-		expect(copy.heading).toBe('Din första text finns med');
-		expect(copy.description).toContain(
-			'Det är för tidigt att visa ett mönster, men texten finns med i underlaget här.'
-		);
-		expect(copy.description).not.toMatch(/har hittat|vi ser att|ditt mående har|beror på/i);
-	});
-
-	it('beskriver flera sparade texter med en saklig pluralvariant', () => {
-		const copy = getProgressLowDataCopy(2);
-
-		expect(copy.heading).toBe('Dina texter finns med');
-		expect(copy.description).toContain(
-			'Det är fortfarande för tidigt att visa ett mönster, men dina sparade texter finns med i underlaget här.'
-		);
-		expect(copy.description).not.toMatch(/har hittat|vi ser att|ditt mående har|beror på/i);
+	it('utgår från texterna i den valda perioden, inte kontots totala antal inlägg', () => {
+		expect(route).toContain('getProgressLowDataCopy(progressAnalysis?.coverage.textEntryCount)');
+		expect(getProgressLowDataCopy(0).heading).toContain('Inga texter');
+		expect(getProgressLowDataCopy(0).description).toContain('annan period');
+		expect(getProgressLowDataCopy(1).description).toContain('En anteckning med text');
+		expect(getProgressLowDataCopy(2).description).toContain('2 anteckningar med text');
+		expect(getProgressLowDataCopy().heading).not.toContain('Inga texter');
+		expect(insightsPanel).toContain('href="/dagbok/checkin#senaste-inlagg"');
 	});
 
 	it('visar inga nollor eller påhittade observationer i lågdataläget', () => {
@@ -103,9 +93,9 @@ describe('Framstegs första blick', () => {
 	});
 
 	it('visar ett enda lugnt nästa steg när ingen historik finns', () => {
-		expect(currentEmptyState).toContain('Din utveckling börjar här');
+		expect(currentEmptyState).toContain('Din första återblick');
 		expect(currentEmptyState).toContain('det finns inget att hålla igång');
-		expect(currentEmptyState).toContain('href="/dagbok/checkin"');
+		expect(currentEmptyState).toContain('href="/dagbok/checkin#skriv-sjalv"');
 		expect(currentEmptyState).toContain('Skriv i dagboken');
 		expect(currentEmptyState).not.toContain('RecentPeriodChart');
 		expect(currentEmptyState).not.toContain('ConsentGate');

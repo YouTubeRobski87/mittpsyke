@@ -53,7 +53,7 @@ const body = render(RecurringThemesCard, {
 
 describe('kortet med återkommande teman', () => {
 	it('har en rubrik som inte påstår vad som är viktigast', () => {
-		expect(body).toContain('Det som börjar synas i dina anteckningar');
+		expect(body).toContain('Teman som återkommer');
 		expect(body).not.toMatch(/viktigast/i);
 	});
 
@@ -79,7 +79,9 @@ describe('kortet med återkommande teman', () => {
 	});
 
 	it('har en tydlig väg till underlaget', () => {
-		expect(body).toContain('Vad bygger det här på?');
+		expect(body).toContain('aria-label="Visa underlag för Sömn"');
+		expect(body).toContain('aria-controls="recurring-evidence-0"');
+		expect(body).toContain('id="recurring-evidence-0"');
 		expect(body).toContain('aria-expanded="false"');
 	});
 
@@ -112,7 +114,6 @@ describe('kortets dataflöde', () => {
 		// Länkarna är antingen fasta eller byggs av anteckningens id, aldrig av text eller datum.
 		const hrefs = [...cardSource.matchAll(/href=("[^"]*"|\{[^}]*\})/g)].map((match) => match[1]);
 		expect(hrefs).toEqual([
-			'{diaryEntryHref(quote.entryId)}',
 			'{diaryEntryHref(item.entryId)}',
 			'"/dagbok"'
 		]);
@@ -158,6 +159,7 @@ describe('Framstegs ordning med egna ord först', () => {
 	it('samlar hjälpsamma mönster och återkommande teman under Mina insikter', () => {
 		expect(insights).toContain('<LighterDaysCard');
 		expect(insights).toContain('data-testid="recurring-themes"');
+		expect(insights.indexOf('<RecurringThemesCard')).toBeLessThan(insights.indexOf('data-testid="support-suggestions"'));
 		expect(insights).not.toContain('data-testid="mood-history"');
 		expect(insights).not.toContain('data-testid="week-summary"');
 	});
