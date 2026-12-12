@@ -33,7 +33,7 @@ const fixture = {
 
 const clientMock = `
 	const fixture = ${JSON.stringify(fixture)};
-	export function fixtureClient(signedOut) {
+	export function fixtureClient(signedOut, hasEntry = false) {
 		const session = signedOut ? null : fixture;
 		return {
 			auth: {
@@ -57,9 +57,12 @@ const clientMock = `
 			},
 			from: (table) => {
 				const fail = typeof window !== 'undefined' && window.testListFails && table === 'diary';
+				const rows = hasEntry && table === 'diary'
+					? [{ id: 'test-entry', text: 'Syntetisk anteckning', created_at: '2026-01-01T10:00:00Z' }]
+					: [];
 				let query;
 				query = new Proxy({}, { get: (_, key) => key === 'then'
-					? (next) => Promise.resolve({ data: [], error: fail ? { message: 'Synthetic list error' } : null, count: 0 }).then(next)
+					? (next) => Promise.resolve({ data: rows, error: fail ? { message: 'Synthetic list error' } : null, count: rows.length }).then(next)
 					: () => query });
 				return query;
 			}
@@ -178,7 +181,7 @@ beforeAll(async () => {
 				if (path.endsWith('/src/hooks.server.ts')) {
 					return `import { fixtureClient } from './lib/supabase';
 						export const handle = ({ event, resolve }) => {
-							event.locals.supabase = fixtureClient(event.cookies.get('test-signed-out') === 'yes');
+							event.locals.supabase = fixtureClient(event.cookies.get('test-signed-out') === 'yes', event.cookies.get('test-entry') === 'yes');
 							return resolve(event);
 						};`;
 				}
@@ -525,5 +528,28 @@ it('låter gästen skriva direkt från startsidan och hitta tillbaka till utkast
 		await click('.evening-actions a');
 		await until(() => evaluate(`location.pathname === '/login' &&
 			new URLSearchParams(location.search).get('redirect') === '/dashboard/kvallsstugan'`), 'evening check-in login');
+	}
+}, 90000);
+
+it('leder från Mitt Hem till anteckningarna utan att visa text på startsidan', async () => {
+	await evaluate("document.cookie = 'test-signed-out=no; path=/'; document.cookie = 'test-entry=yes; path=/'");
+	for (const width of [320, 390, 1440]) {
+		await cdp('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: width < 600 });
+		await go('/');
+		await until(() => evaluate("window.testHydrated && document.querySelector('.diary-actions .signal-link') !== null"), 'home ready');
+		expect(await bodyIncludes('Syntetisk anteckning')).toBe(false);
+		expect(await evaluate("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
+		await evaluate("document.querySelector('.diary-actions .primary-action').focus()");
+		await key('Tab', 9);
+		expect(await evaluate("document.activeElement?.matches('.diary-actions .signal-link')")).toBe(true);
+		expect(await evaluate("getComputedStyle(document.activeElement).outlineStyle")).not.toBe('none');
+		await click('.diary-actions .signal-link');
+		await until(() => evaluate("document.activeElement?.matches('#senaste-inlagg .flow-heading')"), 'focused diary heading');
+		await until(() => evaluate(`(() => {
+			const rect = document.activeElement.getBoundingClientRect();
+			return rect.top >= document.querySelector('.site-header').getBoundingClientRect().bottom
+				&& rect.bottom <= visualViewport.height;
+		})()`), 'visible diary heading');
+		expect(await bodyIncludes('Syntetisk anteckning')).toBe(true);
 	}
 }, 90000);

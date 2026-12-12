@@ -15,7 +15,9 @@ describe('inloggad startsida', () => {
 		});
 
 		expect(body).toContain('Välkommen tillbaka, Maja');
-		expect(body).toContain('Det du sparar finns kvar. Efter några anteckningar till kan du i Återblick läsa en text om det du har skrivit.');
+		expect(body).toContain('Mitt Hem');
+		expect(body).toContain('href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>');
+		expect(body).toContain('Skriv en stund');
 		expect(body).not.toMatch(/\d+ sparade texter/);
 		expect(body).toContain('Chatta');
 		expect(body).toContain('Återblick');
@@ -51,7 +53,8 @@ describe('inloggad startsida', () => {
 		expect(body).not.toContain('sparade texter finns kvar');
 		expect(body).toContain('Se vad som återkommer i det du skrivit, över tid.');
 		// Ny användare: en lugn rad om vad som blir möjligt, utan krav och utan länk dit än.
-		expect(body).toContain('När du har sparat några anteckningar kan du i Återblick läsa en text om det du har skrivit. Det finns inget att hålla igång.');
+		expect(body).toContain('Det finns inget att hålla igång.');
+		expect(body).not.toContain('#senaste-inlagg');
 		expect(body).not.toContain('href="/framsteg?tab=insights"');
 	});
 
@@ -60,15 +63,24 @@ describe('inloggad startsida', () => {
 			render(SignedInHome, { props: { overview: { displayName: null, entryCount } } }).body;
 
 		const enough = render5(MIN_PERIOD_SUMMARY_ENTRIES);
-		expect(enough).toContain('Dina anteckningar finns samlade.');
-		expect(enough).toMatch(/<a class="signal-link[^"]*" href="\/framsteg\?tab=insights">Läs det du har skrivit<\/a>/);
+		expect(enough).toContain('Vill du se vad som återkommer?');
+		expect(enough).toMatch(/<a class="signal-link[^"]*" href="\/framsteg\?tab=insights">Utforska din återblick<\/a>/);
 		// Inga siffror i raden, och platskortet leder fortfarande till Återblick.
 		expect(enough).not.toMatch(/\d+ sparade texter|\d+ anteckningar/);
 		expect(enough).toContain('href="/framsteg"');
 
 		const almost = render5(MIN_PERIOD_SUMMARY_ENTRIES - 1);
 		expect(almost).not.toContain('href="/framsteg?tab=insights"');
-		expect(almost).toContain('Efter några anteckningar till');
+		expect(almost).toContain('Läs dina anteckningar');
+	});
+
+	it('visar ingen tom dagbok vid läsfel', () => {
+		const { body } = render(SignedInHome, {
+			props: { overview: { displayName: null, entryCount: null } }
+		});
+		expect(body).toContain('Öppna dagboken');
+		expect(body).not.toContain('Skriv din första rad');
+		expect(body).not.toContain('#senaste-inlagg');
 	});
 
 	it('visar Månadens ord som ett lugnt kort när ett ord är publicerat', () => {
