@@ -166,8 +166,11 @@ beforeAll(async () => {
 	profile = await mkdtemp(join(tmpdir(), 'mittpsyke-diary-browser-'));
 	server = await createServer({
 		envDir: profile,
+		// Andra Vite-servrar i samma testkörning får inte utlösa en
+		// utvecklingsomladdning mitt i skrivandet. Testets egna reload är kvar.
+		cacheDir: join(profile, 'vite-cache'),
 		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0 },
+		server: { host: '127.0.0.1', port: 0, hmr: false },
 		optimizeDeps: { entries: [
 			'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/routes/dagbok/checkin/+page.svelte',
 			'src/routes/chat/+page.svelte',
