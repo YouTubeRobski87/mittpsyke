@@ -48,35 +48,29 @@
 				<p class="example-body">
 					Sömn återkom i 6 av 14 dagboksinlägg under månaden. Ämnet nämndes oftare under månadens andra hälft.
 				</p>
-				<ul class="example-evidence" aria-label="Fiktiva dagbokscitat">
-					{#each RECURRING_THEME_EXAMPLE.quotes as quote (quote.day)}
-						<li>
-							<strong>{quote.day.replace('Exempeldag', 'Dag')}</strong>
-							<blockquote>{quote.text}</blockquote>
-						</li>
-					{/each}
-				</ul>
+				<details>
+					<summary class="home-toggle">Läs citat och se ett exempel till</summary>
+					<ul class="example-evidence" aria-label="Fiktiva dagbokscitat">
+						{#each RECURRING_THEME_EXAMPLE.quotes as quote (quote.day)}
+							<li>
+								<strong>{quote.day.replace('Exempeldag', 'Dag')}</strong>
+								<blockquote>{quote.text}</blockquote>
+							</li>
+						{/each}
+					</ul>
+
+					<svelte:element this={cardHeadingTag} class="example-card-title example-topic-title">
+						<Leaf size={18} aria-hidden="true" />
+						<span>Promenader – ett mönster under lättare dagar</span>
+					</svelte:element>
+					<p class="example-body">
+						Promenader nämndes i 4 av 6 inlägg där humöret skattades högre, jämfört med 1 av 8 övriga inlägg.
+					</p>
+					<p class="example-body">
+						Det behöver inte betyda att promenaderna påverkade måendet, men det kan vara ett mönster värt att reflektera över.
+					</p>
+				</details>
 			</div>
-			<div class="example-card">
-				<svelte:element this={cardHeadingTag} class="example-card-title example-topic-title">
-					<Leaf size={18} aria-hidden="true" />
-					<span>Promenader – ett mönster under lättare dagar</span>
-				</svelte:element>
-				<p class="example-body">
-					Promenader nämndes i 4 av 6 inlägg där humöret skattades högre, jämfört med 1 av 8 övriga inlägg.
-				</p>
-				<p class="example-body">
-					Det behöver inte betyda att promenaderna påverkade måendet, men det kan vara ett mönster värt att reflektera över.
-				</p>
-			</div>
-		</div>
-		<div class="example-reflection">
-			<svelte:element this={cardHeadingTag} class="example-card-title">
-				Lär känna dina egna mönster
-			</svelte:element>
-			<p class="example-body">
-				Med tiden kan det du skriver hjälpa dig att upptäcka återkommande teman, förändringar och små saker i vardagen som du annars kanske inte hade lagt märke till.
-			</p>
 		</div>
 	{:else}
 		<p class="example-disclaimer">
@@ -299,7 +293,7 @@
 		overflow-wrap: break-word;
 	}
 
-	.example-reflection {
+	details .example-topic-title {
 		margin-top: 1.25rem;
 	}
 </style>

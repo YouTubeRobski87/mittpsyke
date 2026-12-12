@@ -98,12 +98,15 @@
 		<h2 id="recommendations-title">Fler platser att upptäcka</h2>
 		<p class="rec-intro">Webbplatser och initiativ som vi gärna vill lyfta fram.</p>
 
-		<ul class="rec-grid" role="list">
-			{@render card(featured, true)}
-			{#each others as item (item.id)}
-				{@render card(item, false)}
-			{/each}
-		</ul>
+		<details>
+			<summary class="home-toggle">Visa alla tre webbplatser</summary>
+			<ul class="rec-grid" role="list">
+				{@render card(featured, true)}
+				{#each others as item (item.id)}
+					{@render card(item, false)}
+				{/each}
+			</ul>
+		</details>
 	</div>
 </section>
 

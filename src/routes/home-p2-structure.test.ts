@@ -85,7 +85,7 @@ describe('Startsidans P2-struktur', () => {
 		expect(headings[1].level).toBe(2);
 	});
 
-	it('lägger fyra steg i en ordnad lista före kontosektionen', () => {
+	it('lägger tre steg i en ordnad lista före kontosektionen', () => {
 		const how = sectionOf('how-title');
 		expect(body.indexOf('aria-labelledby="how-title"')).toBeLessThan(
 			body.indexOf('aria-labelledby="account-title"')
@@ -96,10 +96,9 @@ describe('Startsidans P2-struktur', () => {
 			([, title, text]) => [title, text.replace(/\s+/g, ' ')]
 		);
 		expect(steps).toEqual([
-			['Skriv.', 'Några ord eller en hel sida. Det finns inget rätt sätt.'],
-			['Spara det du vill.', 'Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.'],
-			['Kom tillbaka när du vill.', 'Ingenting börjar om för att det gått en tid.'],
-			['Se vad som återkommer.', 'Dina egna ord sammanställda — ingen mätning av hur du sköter dig.']
+			['Skriv några ord', 'Prova att börja med ”Just nu tänker jag på …”'],
+			['Spara det du vill', 'Med konto väljer du vilka inlägg du vill spara.'],
+			['Se vad som återkommer', 'I Återblick ser du teman i dina sparade inlägg över tid.'],
 		]);
 	});
 

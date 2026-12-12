@@ -58,7 +58,7 @@ describe('exemplet är omisskännligt ett exempel', () => {
 
 	it('följer sidans rubrikhierarki', () => {
 		expect(home).toMatch(/<h2[^>]*id="example-preview-heading-home"/);
-		expect(home.match(/<h3[ >]/g)).toHaveLength(3);
+		expect(home.match(/<h3[ >]/g)).toHaveLength(2);
 		expect(progress).toMatch(/<h2[^>]*id="example-preview-heading-progress"/);
 	});
 });
@@ -77,8 +77,10 @@ describe('startsidans månadsexempel', () => {
 		expect(visible).toContain('Promenader – ett mönster under lättare dagar');
 		expect(visible).toContain('Promenader nämndes i 4 av 6 inlägg där humöret skattades högre, jämfört med 1 av 8 övriga inlägg.');
 		expect(visible).toContain('Det behöver inte betyda att promenaderna påverkade måendet, men det kan vara ett mönster värt att reflektera över.');
-		expect(visible).toContain('Lär känna dina egna mönster');
-		expect(visible).toContain('Med tiden kan det du skriver hjälpa dig att upptäcka återkommande teman, förändringar och små saker i vardagen som du annars kanske inte hade lagt märke till.');
+		const extra = home.match(/<details[^>]*>([\s\S]*?)<\/details>/)?.[1] ?? '';
+		expect(text(extra)).toContain('Läs citat och se ett exempel till');
+		expect(text(extra)).toContain('Promenader nämndes');
+		expect(text(home.split('<details')[0])).toContain('Sömn återkom i 6 av 14');
 	});
 });
 
