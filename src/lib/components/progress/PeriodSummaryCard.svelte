@@ -301,7 +301,9 @@
 {/snippet}
 
 <div class="period-summary" data-testid="period-summary">
+	<strong>Valfri AI-tolkning · Hela dagboken</strong>
 	<h2 id="period-summary-heading">Det du har skrivit</h2>
+	<p>Periodvalet ovan gäller inte här. AI kan misstolka det du skrivit. Du väljer själv vilka anteckningar som får ingå.</p>
 	<p class="period-summary-lead">
 		En sammanhängande text om allt du har skrivit i dagboken: det som återkommer, det som har förändrats och
 		det du själv lyft fram. Varje del länkar till anteckningarna den bygger på.

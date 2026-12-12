@@ -11,6 +11,8 @@
 	import CompanionPresenceTracker from '$lib/components/CompanionPresenceTracker.svelte';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
 	import type { HelpfulReminderState } from '$lib/progress-helpful-reminders';
+	import PeriodObservations from '$lib/components/progress/PeriodObservations.svelte';
+	import type { ProgressWindow } from '$lib/progress-window';
 	import PeriodSummaryCard from '$lib/components/progress/PeriodSummaryCard.svelte';
 	import HelpfulReminders from '$lib/components/progress/HelpfulReminders.svelte';
 	import ProgressTabs, { type ProgressTab } from '$lib/components/progress/ProgressTabs.svelte';
@@ -306,6 +308,7 @@
 	}
 
 	interface ProgressAnalysisResponse {
+		windows?: ProgressWindow[];
 		periodDays: PeriodDays;
 		periodLabel: string;
 		longPeriodSummary: string | null;
@@ -1327,7 +1330,13 @@
 					hidden={activeTab !== 'insights'}
 				>
 					{#if !isAnonymous && !emptyProgress}
-						<!-- Huvudkort: en text om hela dagboken, oberoende av vald period. -->
+						{#if hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
+							<section class="card reflection-card" aria-labelledby="observations-title">
+								{#key progressAnalysis}
+									<PeriodObservations windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
+								{/key}
+							</section>
+						{/if}
 						<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
 							<PeriodSummaryCard />
 						</section>

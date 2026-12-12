@@ -1,3 +1,4 @@
+import type { ProgressWindow } from '$lib/progress-window';
 import { shiftDateKey, stockholmTodayKey, toStockholmDateKey } from '$lib/stockholm-date';
 import { TOPICS, detectTopicLabels, type DiaryInsightRow } from '$lib/server/diary-insight-analysis';
 import {
@@ -142,6 +143,7 @@ export type ProgressAnalysis = {
 	 * redan klarat dem.
 	 */
 	recurringThemes: RecurringTheme[];
+	windows: ProgressWindow[];
 	themeMoodAssociations: ThemeMoodAssociation[];
 	recovery: { lowCount: number; followedCount: number; recoveredCount: number; confidence: AnalysisConfidence };
 	weekdayPattern: { weekday: string; difference: number; count: number; confidence: Exclude<AnalysisConfidence, 'insufficient'> } | null;
@@ -463,6 +465,32 @@ function buildRecurringTheme(
 	};
 }
 
+// Lika långa intervall, även över månadsskiften och sommartid.
+function buildWindows(
+	start: string, period: ProgressPeriodDays, moods: MoodRecord[], texts: TextRecord[], themes: RecurringTheme[]
+): ProgressWindow[] {
+	const length = period === 30 ? 10 : 30;
+	return Array.from({ length: period / length }, (_, index) => {
+		const from = shiftDateKey(start, index * length);
+		const end = shiftDateKey(from, length - 1);
+		const inside = ({ date }: { date: string }) => date >= from && date <= end;
+		const samples = moods.filter(inside);
+		const values = samples.map(item => item.mood);
+		const entries = texts.filter(inside);
+		return {
+			start: from, end,
+			mean: average(values),
+			range: values.length ? { min: Math.min(...values), max: Math.max(...values) } : null,
+			days: new Set(samples.map(item => item.date)).size,
+			samples: samples.length,
+			entries: entries.length,
+			themes: themes.map(({ label }) => ({
+				label, count: entries.filter(item => item.themes.includes(label)).length
+			}))
+		};
+	});
+}
+
 export function buildProgressAnalysis(
 	rows: ProgressAnalysisRow[],
 	periodDays: ProgressPeriodDays,
@@ -613,5 +641,6 @@ export function buildProgressAnalysis(
 	}
 
 	const ranked = insights.sort((a, b) => b.rank - a.rank || (a.confidence === 'strong' ? -1 : 1)).filter((item, index, all) => all.findIndex((other) => other.category === item.category) === index).slice(0, periodDays === 30 ? 3 : 4);
-	return { periodDays, periodLabel: periodLabel(periodDays), longPeriodSummary: buildLongPeriodSummary(periodDays, coverage, trend, variability), coverage, moodSummary, trend, variability, recentComparison, monthly, periods, themes, recurringThemes, themeMoodAssociations: associations, recovery, weekdayPattern, insights: ranked, halfYearSummary: periodDays === 180 ? ranked.slice(0, 4) : [], relevantEntryCount, lowConfidence: relevantEntryCount < LOW_CONFIDENCE_ENTRY_LIMIT };
+	const windows = coverage.truncated ? [] : buildWindows(coverage.periodStart, periodDays, moods, texts, recurringThemes);
+	return { periodDays, windows, periodLabel: periodLabel(periodDays), longPeriodSummary: buildLongPeriodSummary(periodDays, coverage, trend, variability), coverage, moodSummary, trend, variability, recentComparison, monthly, periods, themes, recurringThemes, themeMoodAssociations: associations, recovery, weekdayPattern, insights: ranked, halfYearSummary: periodDays === 180 ? ranked.slice(0, 4) : [], relevantEntryCount, lowConfidence: relevantEntryCount < LOW_CONFIDENCE_ENTRY_LIMIT };
 }
