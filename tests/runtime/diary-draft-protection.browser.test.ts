@@ -5,6 +5,7 @@ import type { ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -475,59 +476,83 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 }, 45000);
 
 
-it('låter gästen skriva direkt från startsidan och hitta tillbaka till utkastet på mobil och dator', async () => {
-	const guestField = '#guest-entry textarea';
-	const sentence = 'I dag gick jag till biblioteket.';
-	await evaluate("document.cookie = 'test-signed-out=yes; path=/'");
-	for (const [width, height] of [[390, 844], [1440, 900]]) {
-		await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-		await go('/');
-		await evaluate('localStorage.clear()');
-		await until(() => bodyIncludes('Chatta med AI'), 'public home');
-		await click('.hero-actions .cta-primary');
-		await until(() => evaluate(`document.activeElement === document.querySelector('${guestField}')`), 'focused guest field');
-		// Null-säkert: under hydrering kan fokus eller sidhuvudet saknas en kort
-		// stund. Ett undantag i predikatet avbröt tidigare väntan direkt i stället
-		// för att försöka igen, vilket gjorde testet instabilt under last.
-		await until(() => evaluate(`(() => {
-			const field = document.activeElement;
+it.each([
+	{ width: 390, height: 844 },
+	{ width: 1440, height: 900 }
+])('låter gästen skriva direkt och återuppta två separata inlägg vid $width px', async ({ width, height }) => {
+	// Egen session per bredd så att föregående sidas sista autosparning inte
+	// kan fylla på historiken efter att nästa scenario har börjat.
+	const browser = await chromium.launch({ executablePath: chromePath });
+	try {
+		const context = await browser.newContext({
+			baseURL: base, viewport: { width, height }, isMobile: width < 600
+		});
+		await context.route('**/*', route =>
+			new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+		await context.addCookies([{ name: 'test-signed-out', value: 'yes', url: base }]);
+		const page = await context.newPage();
+		page.setDefaultTimeout(15000);
+		const editor = page.locator('#guest-entry textarea');
+		const resume = page.getByRole('button', { name: 'Fortsätt där jag var', exact: true });
+		const history = page.locator('#guest-entry .local-history-item');
+		const first = 'I dag gick jag till biblioteket.';
+		const second = 'En annan anteckning.';
+
+		async function writeAndWaitForSave(sentence: string) {
+			await editor.fill(sentence);
+			expect(await editor.inputValue()).toBe(sentence);
+			await page.waitForFunction(expected =>
+				localStorage.getItem('mittpsyke_guest_entry') === expected, sentence);
+		}
+
+		await page.goto('/');
+		await page.locator('.hero-actions .cta-primary').click();
+		await page.waitForFunction(() => {
+			const field = document.querySelector('#guest-entry textarea');
 			const header = document.querySelector('.site-header');
-			if (!field || !header || field !== document.querySelector('${guestField}')) return false;
+			if (!field || !header || field !== document.activeElement) return false;
 			const rect = field.getBoundingClientRect();
-			const headerRect = header.getBoundingClientRect();
-			return rect.top >= headerRect.bottom && rect.bottom <= visualViewport.height
+			return rect.top >= header.getBoundingClientRect().bottom && rect.bottom <= visualViewport!.height
 				&& document.documentElement.scrollWidth <= innerWidth;
-		})()`), `visible guest field at ${width}px`);
-		await cdp('Input.insertText', { text: sentence });
-		await until(() => evaluate(`localStorage.getItem('mittpsyke_guest_entry') === ${JSON.stringify(sentence)}`), 'guest draft saved');
-		await cdp('Page.reload');
-		await waitForGuestRecovery();
-		expect(await evaluate("document.querySelector('#guest-entry textarea') === null")).toBe(true);
-		expect(await bodyIncludes(sentence)).toBe(false);
-		await button('Fortsätt där jag var');
-		await until(async () => await value(guestField) === sentence, 'restored sentence');
-		await go('/dagbok');
-		await until(() => bodyIncludes('Fortsätt med utkastet'), 'diary draft shortcut');
-		await click('.diary-hero .primary-cta');
-		await waitForGuestRecovery();
-		await button('Börja på nytt');
-		await until(() => evaluate("document.activeElement?.matches('#guest-entry textarea')"), 'new empty guest field');
-		expect(await value(guestField)).toBe('');
-		await cdp('Input.insertText', { text: 'En annan anteckning.' });
-		await until(() => evaluate("document.querySelectorAll('.local-history-item').length === 2"), 'two separate guest entries');
-		await click('.local-history li:last-child button');
-		await until(async () => await value(guestField) === sentence, 'previous entry preserved');
+		});
+		await writeAndWaitForSave(first);
+		await page.reload();
+		await page.locator('#guest-entry .prompt-primary-action:focus').waitFor();
+		expect(await editor.count()).toBe(0);
+		expect(await page.locator('body').innerText()).not.toContain(first);
+		await resume.click();
+		expect(await editor.inputValue()).toBe(first);
 
-		await go('/');
-		await click('.hero-chat-choice a[href="/chat"]');
-		await until(() => evaluate("location.pathname === '/chat'"), 'guest chat route');
-		await until(() => bodyIncludes('Jag samtycker och vill fortsätta'), 'guest chat consent');
+		await page.goto('/dagbok');
+		await page.getByRole('link', { name: 'Fortsätt med utkastet', exact: true }).click();
+		await page.locator('#guest-entry .prompt-primary-action:focus').waitFor();
+		await page.getByRole('button', { name: 'Börja på nytt', exact: true }).click();
+		await page.locator('#guest-entry textarea:focus').waitFor();
+		expect(await editor.inputValue()).toBe('');
+		expect(await history.count()).toBe(1);
+		await writeAndWaitForSave(second);
+		await history.nth(1).waitFor();
+		expect(await history.count()).toBe(2);
 
-		await go('/');
-		await until(() => evaluate("Boolean(document.querySelector('.evening-actions a'))"), 'evening link ready');
-		await click('.evening-actions a');
-		await until(() => evaluate(`location.pathname === '/login' &&
-			new URLSearchParams(location.search).get('redirect') === '/dashboard/kvallsstugan'`), 'evening check-in login');
+		// En omladdning skiljer beständig historik från två tillfälliga rader i vyn.
+		await page.reload();
+		await resume.click();
+		expect(await editor.inputValue()).toBe(second);
+		expect(await history.count()).toBe(2);
+		await history.last().click();
+		expect(await editor.inputValue()).toBe(first);
+
+		await page.goto('/');
+		await page.locator('.hero-chat-choice a[href="/chat"]').click();
+		await page.waitForURL('/chat');
+		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
+
+		await page.goto('/');
+		await page.locator('.evening-actions a').click();
+		await page.waitForURL(url => url.pathname === '/login' &&
+			url.searchParams.get('redirect') === '/dashboard/kvallsstugan');
+	} finally {
+		await browser.close();
 	}
 }, 90000);
 
