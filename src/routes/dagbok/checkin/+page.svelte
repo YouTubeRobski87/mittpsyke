@@ -999,6 +999,13 @@
 		}
 	}
 
+	// Listan finns först efter laddning och eventuellt samtycke.
+	function focusRecentEntries(heading: HTMLElement) {
+		if (window.location.hash !== '#senaste-inlagg') return;
+		heading.focus({ preventScroll: true });
+		heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+	}
+
 	// Kallas från DiaryCalendar när användaren klickar ett datum
 	function handleCalendarDaySelect(dateKey: string | null) {
 		calendarFilterDate = dateKey;
@@ -2022,7 +2029,7 @@
 						</section>
 					{:else}
 						<div class="diary-flow" id="senaste-inlagg">
-							<p class="flow-heading auth-muted">
+							<p class="flow-heading auth-muted" tabindex="-1" use:focusRecentEntries>
 								{#if calendarFilterDate}
 									Inlägg för {new Date(calendarFilterDate + 'T00:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })}
 									<button type="button" class="cal-inline-clear" onclick={() => { calendarFilterDate = null; currentPage = 1; }}>
@@ -3327,6 +3334,7 @@
 	}
 
 	.flow-heading {
+		scroll-margin-top: 7rem;
 		margin: 0.1rem 0 0;
 		font-size: 0.82rem;
 	}

@@ -18,27 +18,27 @@
 	}: {
 		overview: {
 			displayName: string | null;
-			entryCount: number;
+			entryCount: number | null;
 			/** Månadens ord, om något är publicerat. */
 			monthlyWord?: string | null;
 		};
 	} = $props();
 
-	const hasEntries = $derived(overview.entryCount > 0);
+	const hasEntries = $derived((overview.entryCount ?? 0) > 0);
 	const greeting = $derived(
 		overview.displayName ? `Välkommen tillbaka, ${overview.displayName}` : 'Välkommen tillbaka'
 	);
-	const primaryLabel = $derived(hasEntries ? 'Skriv en stund' : 'Skriv din första rad');
+	const primaryLabel = $derived(overview.entryCount === 0 ? 'Skriv din första rad' : 'Skriv en stund');
 	// Vägen tillbaka till "Det du har skrivit" i Framsteg. Raden räknar inte
 	// och kräver inget: den säger vad som finns, eller vad som blir möjligt.
 	// Gränsen är densamma som för texten i Framsteg, som själv säger till om
 	// underlaget ändå inte räcker (t.ex. anteckningar utan text).
 	const writtenHref = progressHref('insights', DEFAULT_PROGRESS_PERIOD);
-	const canReadWritten = $derived(overview.entryCount >= MIN_PERIOD_SUMMARY_ENTRIES);
+	const canReadWritten = $derived((overview.entryCount ?? 0) >= MIN_PERIOD_SUMMARY_ENTRIES);
 	const signal = $derived(
 		hasEntries
-			? 'Det du sparar finns kvar. Efter några anteckningar till kan du i Återblick läsa en text om det du har skrivit.'
-			: 'När du har sparat några anteckningar kan du i Återblick läsa en text om det du har skrivit. Det finns inget att hålla igång.'
+			? 'I Återblick kan du med tiden se vilka teman som återkommer i dina anteckningar.'
+			: 'Det finns inget att hålla igång. Kom tillbaka när du vill.'
 	);
 </script>
 
@@ -46,16 +46,27 @@
 	<div class="signed-home-inner">
 		<section class="returning" aria-labelledby="signed-home-title">
 			<div class="returning-copy">
-				<p class="eyebrow">Din översikt</p>
+				<p class="eyebrow">Mitt Hem</p>
 				<h1 id="signed-home-title">{greeting}</h1>
 				<p class="returning-lead">
-					Allt behöver inte få plats på en gång. Välj det som passar just nu.
+					{#if overview.entryCount === 0}
+						Din dagbok börjar med det du vill skriva. Några ord räcker.
+					{:else}
+						Skriv något nytt eller läs en anteckning i din egen takt.
+					{/if}
 				</p>
-				<a class="primary-action" href="/dagbok/checkin#skriv-sjalv">
-					<PenLine size={18} aria-hidden="true" />
-					{primaryLabel}
-					<ArrowRight size={18} aria-hidden="true" />
-				</a>
+				<div class="diary-actions">
+					<a class="primary-action" href="/dagbok/checkin#skriv-sjalv">
+						<PenLine size={18} aria-hidden="true" />
+						{primaryLabel}
+						<ArrowRight size={18} aria-hidden="true" />
+					</a>
+					{#if hasEntries}
+						<a class="signal-link" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
+					{:else if overview.entryCount === null}
+						<a class="signal-link" href="/dagbok/checkin">Öppna dagboken</a>
+					{/if}
+				</div>
 			</div>
 
 			<aside class="companion-note" aria-label="Balder, din följeslagare">
@@ -69,10 +80,12 @@
 
 		<p class="personal-signal">
 			<Sparkles size={16} aria-hidden="true" />
-			{#if canReadWritten}
+			{#if overview.entryCount === null}
+				<span>Just nu går det inte att se hur många anteckningar du har.</span>
+			{:else if canReadWritten}
 				<span>
-					Dina anteckningar finns samlade.
-					<a class="signal-link" href={writtenHref}>Läs det du har skrivit</a>
+					Vill du se vad som återkommer?
+					<a class="signal-link" href={writtenHref}>Utforska din återblick</a>
 				</span>
 			{:else}
 				<span>{signal}</span>
@@ -81,8 +94,7 @@
 
 		<section class="places" aria-labelledby="places-title">
 			<div class="section-heading">
-				<p class="eyebrow">Hitta vidare</p>
-				<h2 id="places-title">Ditt MittPsyke</h2>
+				<h2 id="places-title">Dina platser</h2>
 			</div>
 
 			<div class="places-layout">
@@ -180,6 +192,7 @@
 
 	h1 {
 		max-width: 16ch;
+		overflow-wrap: anywhere;
 		margin-bottom: 0;
 		font-size: clamp(2rem, 5vw, 3.45rem);
 		color: var(--color-dashboard-text);
@@ -191,12 +204,25 @@
 		color: var(--color-dashboard-text-muted);
 	}
 
+	.diary-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem 1.25rem;
+		margin-top: 1.1rem;
+	}
+
+	.diary-actions .signal-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+
 	.primary-action {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.6rem;
 		min-height: 46px;
-		margin-top: 1.35rem;
 		padding: 0.72rem 1rem;
 		border-radius: var(--radius-pill);
 		background: var(--color-primary);
@@ -268,7 +294,7 @@
 	}
 
 	.signal-link:focus-visible {
-		outline: 3px solid rgba(var(--primary-rgb), 0.34);
+		outline: 2px solid currentColor;
 		outline-offset: 2px;
 		border-radius: 0.25rem;
 	}

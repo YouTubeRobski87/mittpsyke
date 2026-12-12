@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { normalizeBlogArticleSlug } from '$lib/blog-article-slug';
-import { loadDiaryEntryCount } from '$lib/server/diary-entry-count';
+import { loadDiaryEntryCountResult } from '$lib/server/diary-entry-count';
 import { getCurrentMonthlyWord } from '$lib/data/manadens-ord';
 import type { PageServerLoad } from './$types';
 
@@ -27,6 +27,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	if (user && !user.is_anonymous) {
 		const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
 
+		const diary = await loadDiaryEntryCountResult(locals.supabase, user.id);
+
 		return {
 			title: 'Mitt hem',
 			description: 'En lugn översikt över dina platser i MittPsyke.',
@@ -34,7 +36,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			homeOverview: {
 				displayName:
 					cleanName(metadata.display_name) ?? cleanName(metadata.full_name) ?? cleanName(metadata.name),
-				entryCount: await loadDiaryEntryCount(locals.supabase, user.id),
+				entryCount: diary.status === 'ready' ? diary.count : null,
 				// Bara ordet, valt på servern så att kort och sida visar samma månad.
 				monthlyWord: getCurrentMonthlyWord()?.word ?? null
 			}
