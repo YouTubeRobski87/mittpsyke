@@ -33,7 +33,7 @@ describe('Startsidans P2-struktur', () => {
 	it('har sektionerna i den nya ordningen', () => {
 		expect(h2s).toEqual([
 			'Så här kan din återblick se ut efter en månad',
-			'Fyra steg, och sedan börjar det om',
+			'Så fungerar dagboken',
 			'En lugn plats att komma tillbaka till',
 			'Kvällsincheckning',
 			'Guider när du behöver ord',
@@ -90,9 +90,7 @@ describe('Startsidans P2-struktur', () => {
 		expect(body.indexOf('aria-labelledby="how-title"')).toBeLessThan(
 			body.indexOf('aria-labelledby="account-title"')
 		);
-		expect(how).toContain(
-			'I ett anteckningsblock ligger det du skrivit kvar, men du får själv leta upp det. Här möter'
-		);
+		expect(how).toContain('Just nu tänker jag på …');
 		expect(how).toMatch(/<ol class="place-map how-steps[^"]*" role="list">/);
 		const steps = [...how.matchAll(/<li>\s*<h3>([^<]+)<\/h3>\s*<p>([^<]+)<\/p>\s*<\/li>/g)].map(
 			([, title, text]) => [title, text.replace(/\s+/g, ' ')]
