@@ -17,6 +17,13 @@
 	const position = (value: number) => ((value - 1) / 9 * 100) + '%';
 	let helpToggle = $state<HTMLElement>();
 	let choices = $state<string[]>([]);
+	const saved = $derived(HELPFUL_REMINDER_OPTIONS.map(item => {
+		const parts = windows.map(part => ({
+			label: range(part),
+			count: part.helpful?.find(mark => mark.item === item)?.count ?? 0
+		})).filter(part => part.count > 0);
+		return { item, parts, total: parts.reduce((sum, part) => sum + part.count, 0) };
+	}).filter(row => row.total > 0));
 	const selected = $derived(HELPFUL_REMINDER_OPTIONS.map(item => ({
 		label: HELPFUL_REMINDER_LABELS[item],
 		parts: windows.filter(part => choices.includes(part.start + item)).map(range)
@@ -78,9 +85,25 @@
 				</details>
 			{/each}
 		{/if}
+		{#if saved.length}
+			<section aria-labelledby="saved-helpful-title" data-testid="saved-helpful">
+				<h3 id="saved-helpful-title">Det du markerat som hjälpsamt i dagboken</h3>
+				<p>Här räknas bara dina egna val. Ett inlägg kan ha flera markeringar.</p>
+				{#each saved as row (row.item)}
+					<details>
+						<summary>{HELPFUL_REMINDER_LABELS[row.item]} · {row.total} inlägg</summary>
+						<ul>
+							{#each row.parts as part}
+								<li><span>{part.label}</span><b>{part.count} inlägg</b></li>
+							{/each}
+						</ul>
+					</details>
+				{/each}
+			</section>
+		{/if}
 		<details>
 			<summary bind:this={helpToggle}>Vad upplevde du som hjälpsamt?</summary>
-			<p>Markera om något hjälpte dig. Det är också okej att lämna allt tomt. Dina val sparas inte och försvinner när vyn laddas om eller du byter period.</p>
+			<p>Här kan du prova dig fram. Valen här försvinner vid omladdning eller periodbyte. Vill du spara något som hjälpte kan du markera det när du skriver ett nytt dagboksinlägg.</p>
 			{#each windows as part}
 				<details>
 					<summary>{range(part)}</summary>
@@ -95,11 +118,11 @@
 			{/each}
 			<div aria-live="polite">
 				{#if selected.length}
-					<h3>Det du själv markerat</h3>
+					<h3>Dina tillfälliga val</h3>
 					{#each selected as item}
 						<p><b>{item.label}</b> · {item.parts.length} av {windows.length} delar<br />{item.parts.join(', ')}</p>
 					{/each}
-					<button type="button" class="auth-button" onclick={() => { choices = []; helpToggle?.focus(); }}>Rensa mina val</button>
+					<button type="button" class="auth-button" onclick={() => { choices = []; helpToggle?.focus(); }}>Rensa tillfälliga val</button>
 				{/if}
 			</div>
 		</details>

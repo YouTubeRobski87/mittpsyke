@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { helpfulTags, readHelpfulTags } from '$lib/diary-helpful';
+	import { HELPFUL_REMINDER_LABELS, HELPFUL_REMINDER_OPTIONS, type HelpfulReminder } from '$lib/progress-helpful-reminders';
 	import SEO from '$lib/components/SEO.svelte';
 	import { browser, dev } from '$app/environment';
 	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
@@ -162,6 +164,7 @@
 	let dailyQuestionConsent = $state<boolean | null>(null);
 	// Sant när användaren klickat men saknar samtycke: då visas grinden i stället.
 	let showDailyQuestionConsentGate = $state(false);
+	let draftHelpful = $state<HelpfulReminder[]>([]);
 	let draftMood = $state('');
 	let draftMoodPreview = $state(5);
 	let draftError = $state('');
@@ -224,7 +227,7 @@
 	let showVideoRecorder = $state(false);
 	let draftVideoBlob = $state<Blob | null>(null);
 	const hasUnsavedDraft = $derived(showWriteEditor && Boolean(
-		draftText || draftMood || draftImagePreviewUrl || draftImageUrl || showVideoRecorder || draftVideoBlob
+		draftText || draftMood || draftHelpful.length || draftImagePreviewUrl || draftImageUrl || showVideoRecorder || draftVideoBlob
 	));
 	let uploadingVideo = $state(false);
 	let uploadVideoError = $state('');
@@ -1060,6 +1063,7 @@
 	}
 
 	function resetDraft() {
+		draftHelpful = [];
 		draftText = '';
 		draftPromptQuestion = '';
 		draftDailyQuestionId = null;
@@ -1256,6 +1260,7 @@
 		const submitted = {
 			text: draftText,
 			mood: draftMood,
+			helpful: draftHelpful,
 			image: draftImageUrl,
 			video: draftVideoBlob,
 			prompt: draftPromptQuestion,
@@ -1303,6 +1308,7 @@
 				body: JSON.stringify({
 					text: submittedText,
 					mood: submitted.mood || null,
+					...(submitted.helpful.length ? { tags: helpfulTags(submitted.helpful) } : {}),
 					image_url: submitted.image,
 					video_path: videoPath,
 					prompt_question: submitted.prompt || null,
@@ -1346,6 +1352,7 @@
 			if (
 				draftText === submitted.text &&
 				draftMood === submitted.mood &&
+				draftHelpful === submitted.helpful &&
 				draftImageUrl === submitted.image &&
 				draftVideoBlob === submitted.video &&
 				draftPromptQuestion === submitted.prompt &&
@@ -1826,6 +1833,17 @@
 							placeholder={hasPromptQuestion ? 'Skriv ditt svar här...' : 'Skriv några ord...'}
 						></textarea>
 
+						<details class="helpful-picker">
+							<summary>Var det något som hjälpte? (valfritt){draftHelpful.length ? ' · ' + draftHelpful.length + ' val' : ''}</summary>
+							<p>Dina val sparas med inlägget när du sparar det. I Återblick kan du se vad du markerat över tid.</p>
+							{#each HELPFUL_REMINDER_OPTIONS as item}
+								<label>
+									<input type="checkbox" autocomplete="off" value={item} bind:group={draftHelpful} />
+									{HELPFUL_REMINDER_LABELS[item]}
+								</label>
+							{/each}
+						</details>
+
 						<!-- Bilduppladdning (valfritt) -->
 						<div class="image-upload-row">
 							{#if draftImagePreviewUrl || draftImageUrl}
@@ -2111,6 +2129,9 @@
 											</div>
 										{:else}
 											<h3 class="entry-title">{getEntryTitle(entry)}</h3>
+											{#if expandedEntryId === entry.id && readHelpfulTags(entry.tags).length}
+												<p>Det som hjälpte mig · {readHelpfulTags(entry.tags).map(item => HELPFUL_REMINDER_LABELS[item]).join(', ')}</p>
+											{/if}
 											{#if getEntryPromptQuestion(entry)}
 												<div class="entry-prompt-question">
 													<p>Dagens fråga:</p>
@@ -2292,6 +2313,11 @@
 </dialog>
 
 <style>
+	.helpful-picker summary { padding: 0.8rem 0; cursor: pointer; }
+	.helpful-picker label { display: flex; align-items: center; gap: 0.65rem; min-height: 44px; cursor: pointer; }
+	.helpful-picker input { width: 1.15rem; height: 1.15rem; }
+	.helpful-picker :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
 	.diary-leave-dialog {
 		width: min(calc(100% - 2rem), 28rem);
 		max-height: calc(100dvh - 2rem);

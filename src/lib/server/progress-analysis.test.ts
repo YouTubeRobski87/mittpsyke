@@ -39,6 +39,19 @@ describe('Återblickens tidsintervall', () => {
 		expect(buildProgressAnalysis(rows, 30, NOW, { truncated: true }).windows).toEqual([]);
 	});
 
+	it('räknar endast uttryckliga val en gång per inlägg och inom perioden', () => {
+		const rows = [
+			{ ...row('2026-07-16', 8), tags: ['mp:helpful:v1:rest'] },
+			{ ...row('2026-07-17', null), tags: ['mp:helpful:v1:music', 'mp:helpful:v1:music'] },
+			{ ...row('2026-07-28', 9, 'Musik och vila'), tags: ['Musik', 'rest', 'mp:helpful:v1:unknown'] },
+			{ ...row('2026-08-15', 2, 'En rad'), tags: ['mp:helpful:v1:music', 'mp:helpful:v1:walk'] }
+		];
+		expect(buildProgressAnalysis(rows, 30, NOW).windows.map(part => part.helpful)).toEqual([
+			[{ item: 'music', count: 1 }], [], [{ item: 'walk', count: 1 }, { item: 'music', count: 1 }]
+		]);
+		expect(buildProgressAnalysis(rows, 90, NOW).windows[1].helpful).toEqual([{ item: 'rest', count: 1 }]);
+	});
+
 	it('räknar återkommande teman först efter användarens korrigeringar', () => {
 		const rows = ['2026-07-21', '2026-07-29', '2026-08-06'].map(date => row(date, null, 'Har sovit dåligt i natt.'));
 		expect(buildProgressAnalysis(rows, 30, NOW).windows.map(part => part.themes[0]?.count)).toEqual([1, 1, 1]);

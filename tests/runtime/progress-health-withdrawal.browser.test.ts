@@ -20,9 +20,9 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 	const authorizedResponse = (period: ReturnType<typeof parseProgressPeriod>) => ({
 		analysis: buildProgressAnalysis([
 			{ id: 'm1', created_at: '2026-07-22T10:00:00Z', mood: 6, text: '', tags: [] },
-			{ id: 's1', created_at: '2026-07-21T10:00:00Z', mood: 4, text: 'Har sovit dåligt i natt.', tags: [] },
+			{ id: 's1', created_at: '2026-07-21T10:00:00Z', mood: 4, text: 'Har sovit dåligt i natt.', tags: ['mp:helpful:v1:music'] },
 			{ id: 's2', created_at: '2026-07-29T10:00:00Z', mood: null, text: 'Jag var trött hela förmiddagen.', tags: [] },
-			{ id: 's3', created_at: '2026-08-06T10:00:00Z', mood: 7, text: 'Somnade tidigt för en gångs skull.', tags: [] }
+			{ id: 's3', created_at: '2026-08-06T10:00:00Z', mood: 7, text: 'Somnade tidigt för en gångs skull.', tags: ['mp:helpful:v1:music'] }
 		], period, new Date('2026-08-15T12:00:00Z')),
 		lighterDays: null, support: null
 	});
@@ -140,6 +140,10 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await observations.waitFor();
 		expect(await observations.locator('ol li span').allTextContents()).toEqual(['5,0 av 10', 'Inga svar', '7,0 av 10']);
 		expect(await observations.locator('ol small').first().innerText()).toContain('4,0 till 6,0');
+		const saved = observations.getByTestId('saved-helpful');
+		await saved.locator('summary').press('Enter');
+		expect(await saved.innerText()).toContain('Musik · 2 inlägg');
+		expect(await saved.locator('li b').allTextContents()).toEqual(['1 inlägg', '1 inlägg']);
 		const sleep = observations.locator('summary').filter({ hasText: /^Sömn$/ });
 		const help = observations.locator('summary').filter({ hasText: 'hjälpsamt' });
 		await help.focus();
@@ -155,7 +159,7 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		}
 		expect(await observations.locator('[aria-live]').innerText()).toContain('2 av 3 delar');
 		await sleep.press('Enter');
-		expect(await observations.locator('ul li b').allTextContents()).toEqual(['1 av 1', '1 av 1', '1 av 1']);
+		expect(await sleep.locator('..').locator('ul li b').allTextContents()).toEqual(['1 av 1', '1 av 1', '1 av 1']);
 		const theme = insights.getByTestId('recurring-theme').first();
 		const toggle = theme.getByRole('button');
 		await toggle.waitFor();
@@ -170,6 +174,15 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 			await toggle.press('Space');
 			expect(await toggle.getAttribute('aria-expanded')).toBe('false');
 		}
+
+		await insights.setViewportSize({ width: 390, height: 844 });
+		const periods = insights.locator('[aria-label="Välj tidsperiod"] button');
+		await periods.nth(2).press('Enter');
+		await observations.getByText('Observationer utan AI · 180 dagar').waitFor();
+		expect(await observations.locator('ol li').count()).toBe(6);
+		expect(await saved.innerText()).toContain('Musik · 2 inlägg');
+		expect(await observations.locator('input:checked').count()).toBe(0);
+		expect(await observations.evaluate(node => node.getBoundingClientRect().right <= innerWidth)).toBe(true);
 
 		holdNextRead = true;
 		await insights.locator('[aria-label="Välj tidsperiod"] button').nth(1).click();

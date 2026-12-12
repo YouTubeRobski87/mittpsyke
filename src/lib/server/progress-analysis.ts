@@ -1,3 +1,5 @@
+import { readHelpfulTags } from '$lib/diary-helpful';
+import { HELPFUL_REMINDER_OPTIONS, type HelpfulReminder } from '$lib/progress-helpful-reminders';
 import type { ProgressWindow } from '$lib/progress-window';
 import { shiftDateKey, stockholmTodayKey, toStockholmDateKey } from '$lib/stockholm-date';
 import { TOPICS, detectTopicLabels, type DiaryInsightRow } from '$lib/server/diary-insight-analysis';
@@ -230,12 +232,15 @@ export function filterProgressRows<T extends DiaryInsightRow>(rows: T[], periodD
 function prepare(rows: ProgressAnalysisRow[], overrides: ProgressThemeOverrides = {}) {
 	const moods: MoodRecord[] = [];
 	const texts: TextRecord[] = [];
+	const helpful: { date: string; items: HelpfulReminder[] }[] = [];
 	const activeDays = new Set<string>();
 	let relevantEntryCount = 0;
 	for (const row of rows) {
 		const date = toStockholmDateKey(row.created_at);
 		if (!date) continue;
 		activeDays.add(date);
+		const items = readHelpfulTags(row.tags);
+		if (items.length) helpful.push({ date, items });
 		const mood = clampMood(row.mood);
 		if (mood !== null) moods.push({ date, mood });
 		const text = typeof row.text === 'string' ? row.text.trim() : '';
@@ -251,7 +256,7 @@ function prepare(rows: ProgressAnalysisRow[], overrides: ProgressThemeOverrides 
 			if (mood !== null) relevantEntryCount += 1;
 		}
 	}
-	return { moods: moods.sort((a, b) => a.date.localeCompare(b.date)), texts: texts.sort((a, b) => a.date.localeCompare(b.date)), activeDays, relevantEntryCount };
+	return { helpful, moods: moods.sort((a, b) => a.date.localeCompare(b.date)), texts: texts.sort((a, b) => a.date.localeCompare(b.date)), activeDays, relevantEntryCount };
 }
 
 type TimeSegments = { first: MoodRecord[]; last: MoodRecord[]; firstLabel: string; lastLabel: string; incomplete: boolean };
@@ -467,7 +472,8 @@ function buildRecurringTheme(
 
 // Lika långa intervall, även över månadsskiften och sommartid.
 function buildWindows(
-	start: string, period: ProgressPeriodDays, moods: MoodRecord[], texts: TextRecord[], themes: RecurringTheme[]
+	start: string, period: ProgressPeriodDays, moods: MoodRecord[], texts: TextRecord[], themes: RecurringTheme[],
+	helpful: ReturnType<typeof prepare>['helpful']
 ): ProgressWindow[] {
 	const length = period === 30 ? 10 : 30;
 	return Array.from({ length: period / length }, (_, index) => {
@@ -477,6 +483,7 @@ function buildWindows(
 		const samples = moods.filter(inside);
 		const values = samples.map(item => item.mood);
 		const entries = texts.filter(inside);
+		const marked = helpful.filter(inside);
 		return {
 			start: from, end,
 			mean: average(values),
@@ -484,6 +491,9 @@ function buildWindows(
 			days: new Set(samples.map(item => item.date)).size,
 			samples: samples.length,
 			entries: entries.length,
+			helpful: HELPFUL_REMINDER_OPTIONS.map(item => ({
+				item, count: marked.filter(row => row.items.includes(item)).length
+			})).filter(row => row.count > 0),
 			themes: themes.map(({ label }) => ({
 				label, count: entries.filter(item => item.themes.includes(label)).length
 			}))
@@ -498,7 +508,7 @@ export function buildProgressAnalysis(
 	options: { truncated?: boolean; themeOverrides?: ProgressThemeOverrides } = {}
 ): ProgressAnalysis {
 	const filtered = filterProgressRows(rows, periodDays, now);
-	const { moods, texts, activeDays, relevantEntryCount } = prepare(filtered, options.themeOverrides);
+	const { helpful, moods, texts, activeDays, relevantEntryCount } = prepare(filtered, options.themeOverrides);
 	const values = moods.map((item) => item.mood);
 	const moodDays = new Set(moods.map((item) => item.date));
 	const mean = average(values);
@@ -641,6 +651,6 @@ export function buildProgressAnalysis(
 	}
 
 	const ranked = insights.sort((a, b) => b.rank - a.rank || (a.confidence === 'strong' ? -1 : 1)).filter((item, index, all) => all.findIndex((other) => other.category === item.category) === index).slice(0, periodDays === 30 ? 3 : 4);
-	const windows = coverage.truncated ? [] : buildWindows(coverage.periodStart, periodDays, moods, texts, recurringThemes);
+	const windows = coverage.truncated ? [] : buildWindows(coverage.periodStart, periodDays, moods, texts, recurringThemes, helpful);
 	return { periodDays, windows, periodLabel: periodLabel(periodDays), longPeriodSummary: buildLongPeriodSummary(periodDays, coverage, trend, variability), coverage, moodSummary, trend, variability, recentComparison, monthly, periods, themes, recurringThemes, themeMoodAssociations: associations, recovery, weekdayPattern, insights: ranked, halfYearSummary: periodDays === 180 ? ranked.slice(0, 4) : [], relevantEntryCount, lowConfidence: relevantEntryCount < LOW_CONFIDENCE_ENTRY_LIMIT };
 }
