@@ -134,7 +134,7 @@ describe('Framstegs mall', () => {
 
 		expect(errorBlock).toContain('{PROGRESS_LOAD_ERROR_MESSAGE}');
 		expect(errorBlock).toContain('onclick={retryEntriesLoad}');
-		expect(errorBlock).not.toContain('Din utveckling börjar här');
+		expect(errorBlock).not.toContain('Din första återblick');
 	});
 
 	it('texten lovar inte att inget har raderats', () => {

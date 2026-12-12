@@ -18,7 +18,12 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 	let releaseRead = () => {};
 	const account = { id: 'synthetic-account', user_metadata: {} };
 	const authorizedResponse = (period: ReturnType<typeof parseProgressPeriod>) => ({
-		analysis: buildProgressAnalysis([], period), lighterDays: null, support: null
+		analysis: buildProgressAnalysis([
+			{ id: 's1', created_at: '2026-07-21T10:00:00Z', mood: null, text: 'Har sovit dåligt i natt.', tags: [] },
+			{ id: 's2', created_at: '2026-07-29T10:00:00Z', mood: null, text: 'Jag var trött hela förmiddagen.', tags: [] },
+			{ id: 's3', created_at: '2026-08-06T10:00:00Z', mood: null, text: 'Somnade tidigt för en gångs skull.', tags: [] }
+		], period, new Date('2026-08-15T12:00:00Z')),
+		lighterDays: null, support: null
 	});
 
 	const fixtureDir = await mkdtemp(join(tmpdir(), 'mittpsyke-progress-consent-'));
@@ -129,6 +134,20 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await expect.poll(() => consent?.accepted).toBe(true);
 		await card.waitFor();
 
+		const theme = insights.getByTestId('recurring-theme').first();
+		const toggle = theme.getByRole('button');
+		await toggle.waitFor();
+		for (const width of [320, 390, 1440]) {
+			await insights.setViewportSize({ width, height: 812 });
+			expect(await theme.locator('blockquote').count()).toBe(2);
+			await toggle.press('Enter');
+			expect(await theme.locator('blockquote').count()).toBe(3);
+			expect(await theme.locator('a[href*="anteckning="]').count()).toBe(3);
+			expect(await theme.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+			await toggle.press('Space');
+			expect(await toggle.getAttribute('aria-expanded')).toBe('false');
+		}
+
 		holdNextRead = true;
 		await insights.locator('[aria-label="Välj tidsperiod"] button').nth(1).click();
 		await expect.poll(() => pending).toBe(true);
@@ -141,6 +160,7 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		}, HEALTH_CONSENT_STORAGE_KEY);
 		await grant.waitFor();
 		await abortedRead;
+		expect(await theme.count()).toBe(0);
 		releaseRead();
 		expect(await card.count()).toBe(0);
 		await grant.click();
