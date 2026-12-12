@@ -7,9 +7,10 @@ const hero = publicHome.slice(0, publicHome.indexOf('<!-- 2.'));
 
 describe('Den publika startsidans hero', () => {
 	it('förklarar skrivande, kontinuitet och mönster direkt i den publika grenen', () => {
-		expect(publicHome).toContain('Se vad som återkommer i det du skriver.');
-		expect(publicHome).toContain('Skriv av dig och spara det du vill.');
-		expect(publicHome).toContain('dina egna ord, i din egen takt.');
+		const intro = hero.slice(0, hero.indexOf('class="hero-actions"'));
+		expect(intro).toContain('Skriv av dig i din egen takt.');
+		expect(intro).toContain('Skriv i dagboken eller chatta med AI utan konto.');
+		expect(intro).toContain('Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.');
 		expect(publicHome).toContain('Skriv → spara det du vill → se vad som återkommer');
 	});
 

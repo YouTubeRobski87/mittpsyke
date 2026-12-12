@@ -47,10 +47,10 @@
 	<section class="home-hero" aria-labelledby="hero-title">
 		<div class="home-inner hero-grid">
 			<div class="hero-copy">
-				<h1 id="hero-title">Se vad som återkommer i det du skriver.</h1>
+				<h1 id="hero-title">Skriv av dig i din egen takt.</h1>
 				<p class="lead">
-					Skriv av dig och spara det du vill. Med tiden samlar MittPsyke det som återkommer i
-					dina egna ord, i din egen takt.
+					Skriv i dagboken eller chatta med AI utan konto.
+					Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
 				</p>
 				<div class="hero-actions">
 					<div class="hero-write-choice">
@@ -102,8 +102,8 @@
 					 49 px (390 × 664), vilket åt upp en del av vinsten från #109. Här står
 					 den efter bilden på mobil och under texten på bred skärm. -->
 				<p class="partner-line">
-					MittPsyke och <a class="cta-micro-link" href="https://stodlinjer.se/">Stödlinjer.se</a> – två
-					kompletterande vägar till stöd.
+					Vill du prata med en människa? Hitta stöd på
+					<a class="cta-micro-link" href="https://stodlinjer.se/">Stödlinjer.se</a>.
 				</p>
 				<!-- Gränsdragningen ("inte vård", 112) står samlad i trygghetssektionen
 					 längre ner, och layoutens sidfot upprepar 112/1177 på varje sida. -->
@@ -126,10 +126,9 @@
 	<section class="home-section section-alt" aria-labelledby="how-title">
 		<div class="home-inner">
 			<div class="narrow">
-				<h2 id="how-title">Fyra steg, och sedan börjar det om</h2>
+				<h2 id="how-title">Så fungerar dagboken</h2>
 				<p>
-					I ett anteckningsblock ligger det du skrivit kvar, men du får själv leta upp det. Här möter
-					det dig igen, och dagboken blir ett reflektionsverktyg över tid.
+					Svårt att komma igång? Börja med en mening, till exempel ”Just nu tänker jag på …”
 				</p>
 			</div>
 			<!-- role="list" behåller listsemantiken i Safari, som annars tappar den
