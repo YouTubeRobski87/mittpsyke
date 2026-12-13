@@ -260,14 +260,19 @@ describe('loadEveningPatternRows', () => {
 	it('ger en tom lista utan användare, utan att fråga databasen', async () => {
 		const { client, query } = fakeClient();
 
-		expect(await loadEveningPatternRows(client, null)).toEqual([]);
+		expect(await loadEveningPatternRows(client, null)).toEqual({ rows: [], status: 'complete' });
 		expect(query.table).toBeUndefined();
 	});
 
-	it('ger en tom lista i stället för att välta när läsningen misslyckas', async () => {
+	it('stoppar jämförelser när täckning saknas', async () => {
+		const { client } = fakeClient({ data: [{ checkin_date: '2026-09-10' }] });
+		expect(await loadEveningPatternRows(client, 'user-1')).toEqual({ rows: [], status: 'limited' });
+	});
+
+	it('skiljer läsfel från tom historik', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { client } = fakeClient({ data: null, error: { message: 'nere' } });
 
-		expect(await loadEveningPatternRows(client, 'user-1')).toEqual([]);
+		expect(await loadEveningPatternRows(client, 'user-1')).toEqual({ rows: [], status: 'error' });
 	});
 });

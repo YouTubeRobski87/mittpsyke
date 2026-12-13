@@ -2,8 +2,11 @@
 	import type { ProgressWindow } from '$lib/progress-window';
 	import { HELPFUL_REMINDER_LABELS, HELPFUL_REMINDER_OPTIONS } from '$lib/progress-helpful-reminders';
 
-	let { windows, days, truncated }: {
+	import type { PeriodComparison } from '$lib/progress-mood';
+
+	let { windows, days, truncated, comparison }: {
 		windows: ProgressWindow[];
+		comparison: PeriodComparison | null;
 		days: number;
 		truncated: boolean;
 	} = $props();
@@ -37,7 +40,7 @@
 		<p>Alla anteckningar fick inte plats i underlaget. Därför visas ingen jämförelse för perioden.</p>
 	{:else if first && last}
 		{#if hasMood}
-			<p>Varje punkt visar snittet av dina egna skattningar från 1 till 10. Strecket mellan lägsta och högsta svar visar hur svaren varierade. Dagar utan svar räknas inte med.</p>
+			<p>Varje punkt visar snittet av dina dagsmedelvärden på skalan 1 till 10. Varje dag med svar väger lika mycket. Strecket mellan lägsta och högsta svar visar hur svaren varierade. Dagar utan svar räknas inte med.</p>
 			<ol aria-label="Självrapporterat mående">
 				{#each windows as part}
 					<li>
@@ -57,8 +60,8 @@
 					</li>
 				{/each}
 			</ol>
-			{#if first.days >= 3 && last.days >= 3 && first.samples >= 4 && last.samples >= 4 && first.mean !== null && last.mean !== null}
-				<p>Snittet var {number.format(first.mean)} i första delen och {number.format(last.mean)} i sista delen. Siffrorna säger inte vad som påverkade ditt mående.</p>
+			{#if comparison}
+				<p>Snittet var {number.format(comparison.firstAverage)} under {comparison.firstLabel} och {number.format(comparison.lastAverage)} under {comparison.lastLabel}. Siffrorna säger inte vad som påverkade ditt mående.</p>
 			{:else}
 				<p>Det finns få svar i början eller slutet. Enstaka dagar kan väga tungt i snittet.</p>
 			{/if}

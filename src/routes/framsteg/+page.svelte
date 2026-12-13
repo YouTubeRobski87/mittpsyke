@@ -110,7 +110,6 @@
 		type PeriodDays
 	} from '$lib/progress-recent-period';
 	import {
-		buildPeriodAnalysis,
 		buildMoodTimelineView,
 		EMPTY_MOOD_COPY
 	} from '$lib/progress-reflection';
@@ -308,6 +307,7 @@
 	}
 
 	interface ProgressAnalysisResponse {
+		comparison: import('$lib/progress-mood').PeriodComparison | null;
 		windows?: ProgressWindow[];
 		periodDays: PeriodDays;
 		periodLabel: string;
@@ -343,6 +343,7 @@
 	}
 
 	interface MoodTimelineResponse {
+		truncated?: boolean;
 		success?: boolean;
 		data?: { date?: unknown; mood?: unknown }[];
 	}
@@ -515,7 +516,10 @@
 	let loadedGrowthLevel = $state(0);
 	let loadedHeatmapData = $state<Record<string, number>>({});
 	let loadedMoodSamples = $state<MoodSample[]>([]);
-	let moodTimelineLoading = $state(false);
+	let timelineNotice = $state('');
+	const eveningNotice = $derived(data.eveningPatternStatus === 'error'
+		? 'Det gick inte att läsa kvällarna just nu.'
+		: data.eveningPatternStatus === 'limited' ? 'Alla kvällar kunde inte hämtas. Därför visas ingen jämförelse.' : '');
 	let selectedTab = $state<ProgressTab | null>(null);
 	// Flik och period läses ur adressen (?tab=, ?period=) så att valet finns kvar
 	// när användaren går till en anteckning och tillbaka. Utan flik visas Min plats,
@@ -674,11 +678,11 @@
 
 	const moodSamples = $derived(loadedMoodSamples);
 	const moodTimeline = $derived(buildMoodTimelineView(moodSamples, selectedPeriod));
-	const periodAnalysis = $derived(buildPeriodAnalysis(moodSamples, selectedPeriod));
+
 	// Överblicken högst upp. Oberoende av periodvalet: den svarar alltid på den
 	// senaste veckan, som annars inte hade någon yta alls på sidan.
 	const weekSummary = $derived(buildWeekSummary(moodSamples));
-	const progressAnalysis = $derived(loadedInsightsData?.analysis ?? null);
+	const progressAnalysis = $derived(loadedInsightsPeriod === selectedPeriod ? loadedInsightsData?.analysis ?? null : null);
 	// Användarens egna ord först: återkommande teman får ett eget kort före
 	// humörkurvan. Servern har redan godkänt dem med samma trösklar som resten
 	// av analysen, så här väljs inget ut - bara det som skickats visas.
@@ -688,7 +692,7 @@
 		hasSensitiveDataConsent &&
 		!insightsLoading &&
 		!insightsError &&
-		recurringThemes.length > 0
+		!progressAnalysis?.coverage.truncated && recurringThemes.length > 0
 	);
 	// Servern har redan sorterat och begränsat listan. De här två vyerna delar
 	// därför samma data utan någon egen klientrangordning. Temainsikten tas
@@ -699,28 +703,29 @@
 	const primaryInsight = $derived(moodInsights[0] ?? null);
 	const remainingInsights = $derived(moodInsights.slice(1));
 	const analysisPeriodSummary = $derived.by(() => {
-		if (!progressAnalysis) return null;
-		const count = progressAnalysis.coverage.entryCount;
-		const label = count === 1 ? 'anteckning' : 'anteckningar';
+		if (!progressAnalysis || progressAnalysis.coverage.truncated) return null;
+		const count = moodTimeline.sampleCount;
+		const label = count === 1 ? 'skattning' : 'skattningar';
 		return `Baserat på ${count} ${label} under den valda perioden.`;
 	});
 	// Halvårsvyn härleds ur samma månadsblock som redan kommer från servern.
 	// Modulen räknar inget nytt ur databasen och anropas bara för 180 dagar, så
 	// 30- och 90-dagarsvyn är oförändrad.
 	const halfYear = $derived.by(() => {
-		if (!progressAnalysis || selectedPeriod !== 180) return null;
+		if (!progressAnalysis || selectedPeriod !== 180 || progressAnalysis.coverage.truncated) return null;
 		return buildHalfYearView({
 			months: progressAnalysis.monthly,
+			comparison: progressAnalysis.comparison ?? null,
 			truncated: progressAnalysis.coverage.truncated
 		});
 	});
 	const sparseMonthCopy = $derived.by(() => {
-		if (!progressAnalysis || selectedPeriod !== 180) return null;
+		if (!progressAnalysis || selectedPeriod !== 180 || progressAnalysis.coverage.truncated) return null;
 		const labels = progressAnalysis.coverage.sparsePeriods
 			.filter((period) => period.kind === 'month')
 			.map((period) => period.label);
 		if (labels.length === 0) return null;
-		return `${labels.join(', ')} har begränsat underlag och väger därför mindre i analysen.`;
+		return `${labels.join(', ')} har för få svar för ett eget månadssnitt. Dagar med svar ingår ändå i periodens snitt.`;
 	});
 	// Huvudvyn visar bara de starkast rankade insikterna. Beräkningen och
 	// rangordningen sker server-side; här hålls endast det lokala visningsläget.
@@ -750,7 +755,7 @@
 	const showLowDataOverview = $derived(
 		!isAnonymous &&
 		hasSensitiveDataConsent &&
-		!moodTimelineLoading &&
+		!timelineNotice && !eveningNotice && !progressAnalysis?.coverage.truncated &&
 		!insightsLoading &&
 		!insightsError &&
 		!hasConcretePersonalAnalysis
@@ -862,6 +867,8 @@
 
 	function applyPeriod(period: PeriodDays) {
 		selectedPeriod = period;
+		loadedInsightsData = null;
+		loadedInsightsPeriod = null;
 		selectedMoodPoint = null;
 		analysisBasisOpen = false;
 		supportRotation = 0;
@@ -869,7 +876,7 @@
 	}
 
 	const emptyProgress = $derived(
-		!isAnonymous && entryCount === 0 && (data.eveningPatternRows?.length ?? 0) === 0
+		!isAnonymous && !eveningNotice && entryCount === 0 && (data.eveningPatternRows?.length ?? 0) === 0
 	);
 
 	let loading = $derived(progressLoading && !progressLoaded);
@@ -889,7 +896,11 @@
 		loadedStreakData = payload.streak;
 		loadedMilestonesData = payload.milestones;
 		loadedHeatmapData = payload.heatmap?.data ?? {};
-		loadedMoodSamples = toMoodSamples(payload.moodTimeline?.data);
+		const timeline = payload.moodTimeline;
+		timelineNotice = !timeline?.success || !Array.isArray(timeline.data)
+			? 'Det gick inte att läsa måendet just nu.'
+			: timeline.truncated !== false ? 'Hela tidslinjen kunde inte hämtas. Därför visas ingen kurva eller veckojämförelse.' : '';
+		loadedMoodSamples = timelineNotice ? [] : toMoodSamples(timeline?.data);
 		heatmapError = payload.heatmap?.error ?? '';
 
 		const weekStart = startOfWeekKey();
@@ -947,30 +958,6 @@
 			progressError = 'Kunde inte ladda Återblick just nu.';
 		} finally {
 			progressLoading = false;
-		}
-	}
-
-	async function loadMoodTimeline() {
-		if (isAnonymous) return;
-		moodTimelineLoading = true;
-
-		try {
-			const {
-				data: { session }
-			} = await supabase.auth.getSession();
-			if (!session?.access_token) return;
-
-			const response = await fetch('/api/diary/stats-timeline', {
-				headers: { Authorization: `Bearer ${session.access_token}` }
-			});
-			if (!response.ok) return;
-			const payload = (await response.json()) as MoodTimelineResponse;
-			loadedMoodSamples = toMoodSamples(payload.data);
-		} catch {
-			// Ett tomt läge är tryggare än en gissad kurva när tidslinjen inte går att läsa.
-			loadedMoodSamples = [];
-		} finally {
-			moodTimelineLoading = false;
 		}
 	}
 
@@ -1214,18 +1201,10 @@
 			loadedInsightsData = result;
 			loadedInsightsPeriod = requestedPeriod;
 
-			// Insikterna visades med innehåll. Endast fast typ, en boolean och ett
-			// antal — aldrig sammanfattningen, temana eller humörvärdena.
-			if (!hasTrackedInsightOpened) {
-				const hasContent = result.analysis.insights.length > 0;
-				if (hasContent) {
-					hasTrackedInsightOpened = true;
-					trackInsightOpened({
-						insight_type: 'diary_insights',
-						has_summary: result.analysis.halfYearSummary.length > 0,
-						pattern_count: result.analysis.insights.length
-					});
-				}
+			// Behåll befintligt öppningstillfälle utan att skicka analysresultat.
+			if (!hasTrackedInsightOpened && result.analysis.insights.length > 0) {
+				hasTrackedInsightOpened = true;
+				trackInsightOpened({ insight_type: 'diary_insights' });
 			}
 		} catch {
 			if (insightsRequest === insightsFetchController) {
@@ -1333,7 +1312,7 @@
 						{#if hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
 							<section class="card reflection-card" aria-labelledby="observations-title">
 								{#key progressAnalysis}
-									<PeriodObservations windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
+									<PeriodObservations comparison={progressAnalysis.comparison ?? null} windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
 								{/key}
 							</section>
 						{/if}
@@ -1662,8 +1641,8 @@
 								<h2 id="mood-history-heading">Senaste tiden</h2>
 							</div>
 							<p class="recent-intro">Här syns bara de humörvärden du själv har satt i dagboken. Välj en punkt för att se den i sitt sammanhang.</p>
-							{#if moodTimelineLoading}
-								<p class="reflection-copy">Laddar dina sparade humörvärden.</p>
+							{#if timelineNotice}
+								<p class="reflection-copy">{timelineNotice}</p>
 							{:else}
 								<RecentPeriodChart
 									points={moodTimeline.points}
@@ -1695,9 +1674,9 @@
 								<h2 id="analysis-heading">Humör och mönster över tid</h2>
 							</div>
 							<p class="analysis-intro">Samband som går att räkna fram ur dina egna registreringar.</p>
-							{#if progressAnalysis?.lowConfidence && !insightsLoading && !insightsError && (isAnonymous || hasSensitiveDataConsent)}
+							{#if progressAnalysis?.lowConfidence && !progressAnalysis.coverage.truncated && !insightsLoading && !insightsError && (isAnonymous || hasSensitiveDataConsent)}
 								<p class="analysis-low-confidence" data-testid="analysis-low-confidence">
-									<strong>Låg säkerhet.</strong> Perioden har {progressAnalysis.relevantEntryCount ?? 0} inlägg med både text och humör. Med färre än 10 är underlaget litet.
+									<strong>Låg säkerhet.</strong> Det gäller samband mellan text och humör. Perioden har {progressAnalysis.relevantEntryCount ?? 0} inlägg med både text och humör. Med färre än 10 är underlaget litet.
 								</p>
 							{/if}
 							{#if !isAnonymous && !hasSensitiveDataConsent}
@@ -1740,7 +1719,9 @@
 								{#if moodInsights.length === 0 && showRecurringThemes}
 									<p class="reflection-copy">Utöver temana under Mina insikter syns inget tydligt mönster i registreringarna ännu. Det är okej — underlaget kan vara för glest eller för jämnt för en försiktig slutsats.</p>
 								{:else if moodInsights.length === 0}
-									<p class="reflection-copy">Inget tydligt mönster syns ännu i den här perioden. Det är okej — underlaget kan vara för glest eller för jämnt för en försiktig slutsats.</p>
+									{#if !progressAnalysis.coverage.truncated}
+										<p class="reflection-copy">Inget tydligt mönster syns ännu i den här perioden. Det är okej — underlaget kan vara för glest eller för jämnt för en försiktig slutsats.</p>
+									{/if}
 								{:else if remainingInsights.length > 0}
 									<ul class="analysis-grid">
 										{#each remainingInsights as item (item.id)}
@@ -1768,8 +1749,8 @@
 								</button>
 								{#if analysisBasisOpen}
 									<p class="analysis-basis">
-										Analysen bygger på {progressAnalysis.coverage.entryCount} {progressAnalysis.coverage.entryCount === 1 ? 'anteckning' : 'anteckningar'}, varav {progressAnalysis.moodSummary.entryCount} {progressAnalysis.moodSummary.entryCount === 1 ? 'måenderegistrering' : 'måenderegistreringar'} och {progressAnalysis.coverage.textEntryCount} {progressAnalysis.coverage.textEntryCount === 1 ? 'sparad text' : 'sparade texter'}{#if progressAnalysis.coverage.firstDate && progressAnalysis.coverage.latestDate} från {progressAnalysis.coverage.firstDate} till {progressAnalysis.coverage.latestDate}{/if}. Här visas bara mönster som går att räkna fram ur den valda periodens registreringar och sparade texter. Varje slutsats visas först när den passerat ett tröskelvärde, och den beskriver samband — inte orsak.
-										{#if progressAnalysis.coverage.truncated} Analysen kan vara begränsad eftersom perioden innehåller fler registreringar än den säkra läsgränsen just nu. {/if}
+										Analysen bygger på {progressAnalysis.coverage.entryCount} {progressAnalysis.coverage.entryCount === 1 ? 'anteckning' : 'anteckningar'}, varav {progressAnalysis.moodSummary.entryCount} {progressAnalysis.moodSummary.entryCount === 1 ? 'måenderegistrering' : 'måenderegistreringar'} och {progressAnalysis.coverage.textEntryCount} {progressAnalysis.coverage.textEntryCount === 1 ? 'sparad text' : 'sparade texter'}{#if progressAnalysis.coverage.firstDate && progressAnalysis.coverage.latestDate} från {progressAnalysis.coverage.firstDate} till {progressAnalysis.coverage.latestDate}{/if}. Varje dag med skattningar väger lika mycket i snittet. Här visas bara mönster som går att räkna fram ur den valda periodens registreringar och sparade texter. Varje slutsats visas först när den passerat ett tröskelvärde, och den beskriver samband — inte orsak.
+										{#if progressAnalysis.coverage.truncated} Hela underlaget kunde inte hämtas. Därför visas inga jämförelser. {/if}
 									</p>
 									{#if halfYear}
 										<!-- Halvårets eget underlag: vilka månader som jämförts, hur många
@@ -1813,6 +1794,7 @@
 								När det finns lite mer att jämföra kan du se här hur veckorna och kvällarna har sett ut. Det finns inget du behöver hinna med.
 							</p>
 						{/if}
+						{#if timelineNotice && !emptyProgress}<p class="reflection-copy">{timelineNotice}</p>{/if}
 						{#if !emptyProgress && !weekSummary.insufficient}
 							<!-- Med för lite underlag säger kortet bara att det inte räcker,
 							     så då visas det inte alls. -->
@@ -1826,7 +1808,7 @@
 									<p class="week-summary-comparison">{weekSummary.comparisonText}</p>
 								{:else}
 									<p class="week-summary-note">
-										Veckan innan har för få registreringar för en jämförelse.
+										Veckan innan har svar från för få olika dagar för en jämförelse.
 									</p>
 								{/if}
 							</section>
@@ -1841,10 +1823,10 @@
 										<div class="icon-badge milestone-leaf"><Moon size={24} /></div>
 										<h2 id="evening-patterns-heading">Kvällar över tid</h2>
 									</div>
-									<p class="reflection-copy">{eveningPatterns.intro}</p>
+									<p class="reflection-copy">{eveningNotice || eveningPatterns.intro}</p>
 									{#if eveningPatterns.observations.length > 0}
 										{#each eveningPatterns.observations as observation (observation.id)}
-											<p class="reflection-copy">{observation.text}</p>
+											<p class="reflection-copy">{observation.text} {observation.basis ?? ''}</p>
 										{/each}
 									{:else if eveningPatterns.level !== 'empty'}
 										<p class="reflection-copy">{EVENING_THIN_COPY}</p>

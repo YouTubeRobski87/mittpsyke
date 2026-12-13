@@ -1,3 +1,4 @@
+import type { PeriodComparison } from './progress-mood';
 // Halvårsvyn i Framsteg: gör de befintliga månadsblocken jämförbara.
 //
 // Modulen räknar inget nytt ur databasen. Den tar `monthly[]` som servern redan
@@ -51,8 +52,8 @@ export interface HalfYearEdgeComparison {
 	lastAverage: number;
 	difference: number;
 	direction: HalfYearDirection;
-	firstMonthCount: number;
-	lastMonthCount: number;
+	firstMonthCount?: number;
+	lastMonthCount?: number;
 }
 
 export interface HalfYearStat {
@@ -566,7 +567,7 @@ function buildReflection(input: {
 	truncated: boolean;
 }): HalfYearReflection {
 	const valued = indexedMonths(input.months);
-	const changes = buildMonthChanges(valued);
+	const changes = input.truncated ? [] : buildMonthChanges(valued);
 	const coverage = coverageSentence(input.months, valued, input.truncated);
 	if (input.truncated || valued.length < MIN_MONTHS_FOR_SUMMARY) {
 		return { pattern: 'insufficient', sentences: [coverage], highlights: [], changes };
@@ -642,22 +643,31 @@ function buildReflection(input: {
 export function buildHalfYearView(input: {
 	months: readonly HalfYearMonthInput[] | null | undefined;
 	truncated?: boolean;
+	comparison?: PeriodComparison | null;
 }): HalfYearView | null {
 	const months = [...(input.months ?? [])];
 	if (months.length === 0) return null;
 
 	const truncated = input.truncated === true;
-	const valued = withValue(months);
+	const valued = truncated ? [] : withValue(months);
 	const means = valued.map((month) => month.mean);
-	const overallAverage = average(means);
+	const days = valued.reduce((sum, month) => sum + month.activeDays, 0);
+	const overallAverage = days > 0
+		? valued.reduce((sum, month) => sum + month.mean * month.activeDays, 0) / days
+		: average(means);
 	const sorted = [...valued].sort((a, b) => b.mean - a.mean);
 	const highest = sorted[0] ?? null;
 	const lowest = sorted.at(-1) ?? null;
 	const monthSpread =
 		highest && lowest && valued.length >= 2 ? roundToOneDecimal(highest.mean - lowest.mean) : null;
-	const edges = truncated ? null : buildEdgeComparison(months);
-	const variation = truncated ? 'insufficient' : buildVariation(months);
+	// Serverns fasta tidsfönster har företräde. null betyder otillräckligt underlag.
+	const edges = truncated ? null : input.comparison === undefined ? buildEdgeComparison(months) : input.comparison;
+	const variation = truncated || input.comparison === null ? 'insufficient' : buildVariation(months);
 	const reflection = buildReflection({ months, edges, monthSpread, truncated });
+	const compareOnlyEdges = !truncated && input.comparison && valued.length < MIN_MONTHS_FOR_SUMMARY;
+	if (compareOnlyEdges) {
+		reflection.sentences = [edgeSentence(edges), 'Det finns för få månader med underlag för att beskriva förloppet däremellan.'];
+	}
 
 	const monthViews: HalfYearMonthView[] = months.map((month) => {
 		const hasValue = month.status === 'sufficient' && typeof month.mean === 'number';
@@ -706,10 +716,14 @@ export function buildHalfYearView(input: {
 			!truncated &&
 			edges !== null &&
 			edges.direction !== 'level' &&
-			shape.monthsWithData >= MIN_MONTHS_FOR_DIRECTION,
-		summary: buildSummary(edges, variation, monthSpread, shape.monthsWithData, truncated),
+			(input.comparison !== undefined || shape.monthsWithData >= MIN_MONTHS_FOR_DIRECTION),
+		summary: compareOnlyEdges
+			? reflection.sentences.join(' ')
+			: buildSummary(edges, variation, monthSpread, shape.monthsWithData, truncated),
 		reflection,
 		stats: buildStats(shape),
-		basis: buildBasis({ ...shape, edges }, truncated)
+		basis: input.comparison === undefined || truncated
+			? buildBasis({ ...shape, edges }, truncated)
+			: `Halvåret omfattar ${months.length} kalendermånader. Varje dag med svar väger lika mycket. För att jämföra de första och sista 60 dagarna behövs minst fyra svar under minst tre dagar i varje del.`
 	};
 }

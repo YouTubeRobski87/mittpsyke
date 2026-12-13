@@ -114,7 +114,7 @@
 <section class="card lighter-days" aria-labelledby="lighter-days-heading" data-testid="lighter-days">
 	<div class="lighter-days-header">
 		<h2 id="lighter-days-heading">Det som ofta fanns med under lättare dagar</h2>
-		{#if view?.lowConfidence}
+		{#if !comparisonLimited && view?.lowConfidence}
 			<span class="low-confidence-badge" data-testid="low-confidence">Låg säkerhet</span>
 		{/if}
 	</div>
@@ -128,7 +128,7 @@
 	{:else if failed || !view}
 		<p class="lighter-days-muted">Det gick inte att hämta den här delen just nu.</p>
 	{:else}
-		{#if view.lowConfidence}
+		{#if !comparisonLimited && view.lowConfidence}
 			<p class="low-confidence-note">
 				Perioden har {view.relevantEntryCount} inlägg med både text och humör. Med färre än 10
 				är underlaget litet, så läs det som enstaka spår snarare än mönster.

@@ -263,7 +263,7 @@ describe('veckoöverblicken', () => {
 
 	it('visar jämförelsen bara när modulen lämnat en', () => {
 		expect(weekBlock).toContain('{#if weekSummary.comparisonText}');
-		expect(weekBlock).toContain('Veckan innan har för få registreringar för en jämförelse.');
+		expect(weekBlock).toContain('Veckan innan har svar från för få olika dagar för en jämförelse.');
 	});
 
 	it('ligger utanför samtyckesgrinden så den finns även utan AI', () => {

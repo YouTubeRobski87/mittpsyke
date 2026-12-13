@@ -74,20 +74,20 @@ export const GET: RequestHandler = async ({ request }) => {
 	// Hämtas nyast-först med gräns, sedan vänds ordningen - annars skulle en
 	// gräns på en äldst-först-fråga tysta bort de senaste inläggen för
 	// användare med väldigt många humörloggade dagar.
-	const { data, error } = await supabase
+	const { data, error, count } = await supabase
 		.from('diary')
-		.select('created_at, mood')
+		.select('created_at, mood', { count: 'exact' })
 		.eq('user_id', user.id)
 		.not('mood', 'is', null)
 		.order('created_at', { ascending: false })
 		.limit(STATS_TIMELINE_ROW_LIMIT);
 
 	if (error) {
-		console.error('Failed to load mood timeline:', error);
+		console.error('Failed to load mood timeline');
 		if (error.code === '42501') {
 			return errorResponse('Not allowed to read diary statistics.', 403);
 		}
-		return errorResponse(error.message ?? 'Could not load diary statistics.', 500);
+		return errorResponse('Could not load diary statistics.', 500);
 	}
 
 	const rows = ((data ?? []) as DiaryTimelineRow[]).slice().reverse();
@@ -102,8 +102,9 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	const response: DiaryStatsTimelineSuccessResponse = {
 		success: true,
+		truncated: !data || count !== rows.length,
 		data: timeline
 	};
 
-	return json(response, { status: 200 });
+	return json(response, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
 };

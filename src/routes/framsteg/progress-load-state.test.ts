@@ -23,7 +23,7 @@ vi.mock('$lib/server/diary-activity-days', () => ({
 	loadDiaryActivityDays: async () => ({})
 }));
 vi.mock('$lib/server/evening-checkin', () => ({
-	loadEveningPatternRows: async () => []
+	loadEveningPatternRows: async () => ({ rows: [], status: 'complete' })
 }));
 vi.mock('$lib/server/world-progress', () => ({
 	syncWorldProgress: async () => null

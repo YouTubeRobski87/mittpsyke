@@ -1,3 +1,4 @@
+import { dailyAverage, sufficientMood, MOOD_CHANGE_THRESHOLD, MIN_MOOD_DAYS } from './progress-mood';
 // Överblicken högst upp på Framsteg: "Så här har den senaste tiden sett ut".
 //
 // Framsteg kunde tidigare bara svara på 30, 90 och 180 dagar. Frågan användaren
@@ -23,19 +24,16 @@ export const WEEK_WINDOW_DAYS = 7;
 
 /**
  * Minsta antal registreringar i ETT fönster för att fönstret ska få beskrivas.
- * Tre punkter är samma nivå som resten av Framsteg använder för en halva
- * (MIN_SAMPLES_PER_HALF i progress-reflection), och medvetet lågt nog att en
- * vanlig vecka kan kvalificera - men för högt för att en enstaka incheckning
- * ska bli en "riktning".
+ * Veckokortet kräver tre olika dagar per vecka.
  */
-export const MIN_WEEK_SAMPLES = 3;
+export const MIN_WEEK_SAMPLES = MIN_MOOD_DAYS;
 
 /**
  * Hur stor skillnaden mellan två veckor måste vara innan den beskrivs. Samma
  * tröskel som MOOD_CHANGE_THRESHOLD på övriga Framsteg, så att två ytor aldrig
  * kan säga olika saker om samma underlag.
  */
-export const WEEK_CHANGE_THRESHOLD = 0.75;
+export const WEEK_CHANGE_THRESHOLD = MOOD_CHANGE_THRESHOLD;
 
 export type WeekComparison = 'higher' | 'lower' | 'similar' | 'unknown';
 
@@ -53,10 +51,6 @@ export interface WeekSummary {
 	summary: string;
 	/** Jämförelsen mot föregående vecka, eller null när den inte får göras. */
 	comparisonText: string | null;
-}
-
-function average(samples: MoodSample[]): number {
-	return samples.reduce((sum, sample) => sum + sample.mood, 0) / samples.length;
 }
 
 function countLabel(count: number): string {
@@ -99,7 +93,7 @@ export function buildWeekSummary(
 		previousCheckInCount: previous.length
 	};
 
-	if (recent.length < MIN_WEEK_SAMPLES) {
+	if (!sufficientMood(recent, MIN_WEEK_SAMPLES)) {
 		return {
 			...base,
 			insufficient: true,
@@ -112,12 +106,12 @@ export function buildWeekSummary(
 		};
 	}
 
-	const recentAverage = average(recent);
+	const recentAverage = dailyAverage(recent)!;
 	const summary = `Den senaste veckan har ${countLabel(recent.length)} fördelade på ${
 		activeDays === 1 ? '1 dag' : `${activeDays} dagar`
 	}. Snittet ligger på ${recentAverage.toFixed(1).replace('.', ',')} av 10.`;
 
-	if (previous.length < MIN_WEEK_SAMPLES) {
+	if (!sufficientMood(previous, MIN_WEEK_SAMPLES)) {
 		return {
 			...base,
 			insufficient: false,
@@ -127,7 +121,7 @@ export function buildWeekSummary(
 		};
 	}
 
-	const difference = recentAverage - average(previous);
+	const difference = recentAverage - dailyAverage(previous)!;
 
 	if (difference >= WEEK_CHANGE_THRESHOLD) {
 		return {
