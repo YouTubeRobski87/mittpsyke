@@ -192,7 +192,10 @@ describe('Framstegsanalysens täckning', () => {
 			...days('2026-07-03', [5, 5, 5, 5])
 		];
 		const analysis = buildProgressAnalysis(rows, 180, NOW);
-		expect(analysis.monthly).toHaveLength(6);
+		expect(analysis.monthly.map(month => month.month)).toEqual([
+			'2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08'
+		]);
+		expect(analysis.monthly.reduce((total, month) => total + month.entryCount, 0)).toBe(rows.length);
 		expect(analysis.coverage.periodStart).toBe('2026-02-17');
 		expect(analysis.coverage.periodEnd).toBe('2026-08-15');
 	});

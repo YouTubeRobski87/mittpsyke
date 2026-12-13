@@ -811,16 +811,8 @@ export function trackReturningDiaryUser(params: { days_since_last: number | null
 	trackEvent('returning_diary_user', { days_since_last: params.days_since_last });
 }
 
-export function trackInsightOpened(params: {
-	insight_type: InsightType;
-	has_summary: boolean;
-	pattern_count: number;
-}) {
-	trackEvent('insight_opened', {
-		insight_type: params.insight_type,
-		has_summary: params.has_summary,
-		pattern_count: params.pattern_count
-	});
+export function trackInsightOpened(params: { insight_type: InsightType }) {
+	trackEvent('insight_opened', { insight_type: params.insight_type });
 }
 
 // ── Övningsdelen ────────────────────────────────────────────────────────────

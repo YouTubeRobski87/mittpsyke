@@ -18,7 +18,7 @@ describe('Framstegsanalysens endpointkontrakt', () => {
 		const source = endpointSource();
 		const consent = source.indexOf('hasSensitiveConsentHeader(request)');
 		const auth = source.indexOf('supabase.auth.getUser()');
-		const read = source.indexOf('loadProgressRows(supabase, user.id, period)');
+		const read = source.indexOf('loadProgressRows(supabase, user.id, period, now)');
 
 		expect(consent).toBeGreaterThan(-1);
 		expect(auth).toBeGreaterThan(consent);
@@ -36,14 +36,16 @@ describe('Framstegsanalysens endpointkontrakt', () => {
 		expect(limit).toBeGreaterThan(periodFilter);
 		// id behövs för att underlaget ska kunna peka på originalinlägget.
 		expect(source).toContain("select('id, created_at, mood, text, tags', { count: 'exact' })");
-		expect(source).toContain('truncated: (count ?? data?.length ?? 0) > INSIGHTS_ROW_LIMIT');
+		expect(source).toContain('if (error || !data)');
+		expect(source).toContain('truncated: count !== rows.length');
 	});
 
 	it('håller analysen deterministisk och utan språkmodell', () => {
 		const source = endpointSource();
 		expect(source).toContain('buildProgressAnalysis(rows, period');
-		expect(source).toContain('buildLighterDaysView(rows, period, themeOverrides)');
-		expect(source).toContain('buildSupportView(filterProgressRows(rows, period)');
+		expect(source).toContain('const comparisonRows = truncated ? [] : filterProgressRows(rows, period, now)');
+		expect(source).toContain('buildLighterDaysView(comparisonRows, period, themeOverrides, now)');
+		expect(source).toContain('buildSupportView(comparisonRows,');
 		expect(source).toMatch(/return respond\(\{\s*analysis,\s*lighterDays,\s*support\s*\}\);/);
 		expect(source).not.toMatch(/openai|anthropic|generateAIText/i);
 	});
@@ -99,6 +101,10 @@ describe('Framstegsanalysens periodgräns i Supabase-frågan', () => {
 		expect(rows).toHaveLength(500);
 		expect(truncated).toBe(inPeriod === 501);
 		const analysis = buildProgressAnalysis(rows, 180, now, { truncated });
-		expect(analysis.trend.direction).toBe(inPeriod === 501 ? 'insufficient' : 'clearly-higher');
+		expect(analysis.trend.direction).toBe('insufficient'); // bara två dagar
+		const spread = rows.map((row, i) => ({ ...row, created_at: i < 250
+			? `2026-03-0${1 + i % 4}T12:00:00Z` : `2026-07-0${1 + i % 4}T12:00:00Z` }));
+		expect(buildProgressAnalysis(spread, 180, now, { truncated }).trend.direction)
+			.toBe(inPeriod === 501 ? 'insufficient' : 'clearly-higher');
 	});
 });

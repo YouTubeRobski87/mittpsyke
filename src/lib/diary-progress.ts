@@ -1,3 +1,4 @@
+import { dailyMeans, moodSegments, MIN_MOOD_DAYS, MOOD_CHANGE_THRESHOLD } from './progress-mood';
 // Ren logik för "Ditt mående över tid" i den inloggade dagboken.
 //
 // Använder bara strukturerad data som redan finns:
@@ -32,26 +33,8 @@ export const DIARY_PERIOD_OPTIONS: {
 	{ value: 90, label: '90 dagar', longLabel: 'de senaste 90 dagarna' }
 ];
 
-/**
- * Varje halva av perioden måste ha minst så här många DAGAR med humör innan en
- * riktning får nämnas.
- *
- * Enheten är dagar, inte registreringar: en enskild dag med fem inlägg ska inte
- * kunna bära en jämförelse. Tre dagar per halva är den lägsta nivån där ett
- * medelvärde inte styrs helt av en enda dag, och den matchar
- * MIN_POINTS_PER_WINDOW (4) i storleksordning utan att göra 30-dagarsperioden
- * praktiskt otillgänglig. Vid 7 dagar blir halvorna 3 dagar var, så trenden
- * kräver då humör på samtliga dessa dagar - avsiktligt strängt.
- */
-export const MIN_MOOD_DAYS_PER_HALF = 3;
-
-/**
- * Neutralzon i steg på humörskalan 1-10. Skillnaden i dagsmedelvärde mellan
- * halvorna måste passera detta innan texten får säga ljusare eller tyngre.
- * Samma värde som MOOD_CHANGE_THRESHOLD i progress-reflection, så de två
- * ytorna inte drar olika slutsatser av samma data.
- */
-export const MOOD_TREND_THRESHOLD = 0.75;
+export const MIN_MOOD_DAYS_PER_HALF = MIN_MOOD_DAYS;
+export const MOOD_TREND_THRESHOLD = MOOD_CHANGE_THRESHOLD;
 
 export type MoodTrendDirection = 'lighter' | 'same' | 'heavier' | 'insufficient';
 
@@ -133,54 +116,24 @@ export function toMoodDayAverages(
 	samples: MoodSample[],
 	window: DiaryPeriodWindow
 ): Map<string, number> {
-	const sums = new Map<string, { total: number; count: number }>();
-
-	for (const sample of samples) {
-		if (!STOCKHOLM_DATE_PATTERN.test(sample.date)) continue;
-		if (!isInWindow(sample.date, window)) continue;
-		const bucket = sums.get(sample.date) ?? { total: 0, count: 0 };
-		bucket.total += sample.mood;
-		bucket.count += 1;
-		sums.set(sample.date, bucket);
-	}
-
-	const averages = new Map<string, number>();
-	for (const [dateKey, bucket] of sums) {
-		averages.set(dateKey, bucket.total / bucket.count);
-	}
-
-	return averages;
+	const valid = samples.filter(sample => STOCKHOLM_DATE_PATTERN.test(sample.date) && isInWindow(sample.date, window));
+	return new Map(dailyMeans(valid).map(day => [day.date, day.mood]));
 }
 
 function mean(values: number[]): number {
 	return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-/**
- * Delar perioden i två tidsmässigt lika halvor och jämför dagsmedelvärden.
- *
- * Vid ojämnt antal dagar utesluts mittendagen från båda halvorna, så halvorna
- * alltid är exakt lika långa. Det gör gränsen deterministisk i stället för att
- * ge den ena halvan en dag mer.
- */
 export function buildMoodTrend(
-	moodDayAverages: Map<string, number>,
+	input: Map<string, number> | MoodSample[],
 	window: DiaryPeriodWindow,
 	period: DiaryPeriodDays
 ): MoodTrend {
-	const halfLength = Math.floor(period / 2);
-	const earlierEnd = shiftDateKey(window.startKey, halfLength - 1);
-	const recentStart = shiftDateKey(window.endKey, -(halfLength - 1));
-
-	const earlier: number[] = [];
-	const recent: number[] = [];
-
-	for (const [dateKey, average] of moodDayAverages) {
-		if (dateKey >= window.startKey && dateKey <= earlierEnd) earlier.push(average);
-		else if (dateKey >= recentStart && dateKey <= window.endKey) recent.push(average);
-	}
-
-	if (earlier.length < MIN_MOOD_DAYS_PER_HALF || recent.length < MIN_MOOD_DAYS_PER_HALF) {
+	const samples = Array.isArray(input) ? input : Array.from(input, ([date, mood]) => ({ date, mood }));
+	const parts = moodSegments(samples, window.startKey, window.endKey, period);
+	const earlier = parts.firstDays.map(day => day.mood);
+	const recent = parts.lastDays.map(day => day.mood);
+	if (!parts.comparable) {
 		return {
 			direction: 'insufficient',
 			text: null,
@@ -211,7 +164,7 @@ export function buildMoodTrend(
 
 	return {
 		direction: 'same',
-		text: 'Dina registreringar ligger ungefär på samma nivå genom perioden.',
+		text: 'Dina registreringar ligger ungefär på samma nivå i början och slutet av perioden.',
 		recentMoodDays: recent.length,
 		earlierMoodDays: earlier.length
 	};
@@ -256,7 +209,7 @@ export function buildDiaryProgressView(input: {
 		points,
 		hasChart,
 		summary: buildSummary(entryDays, input.period),
-		trend: buildMoodTrend(moodDayAverages, window, input.period),
+		trend: buildMoodTrend(periodSamples, window, input.period),
 		textAlternative: buildTextAlternative(points, input.period)
 	};
 }

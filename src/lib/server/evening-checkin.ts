@@ -89,23 +89,23 @@ export async function loadEveningPatternRows(
 	supabase: SupabaseClient,
 	userId: string | null | undefined,
 	now = new Date()
-): Promise<EveningPatternRow[]> {
-	if (!userId) return [];
+): Promise<{ rows: EveningPatternRow[]; status: 'complete' | 'limited' | 'error' }> {
+	if (!userId) return { rows: [], status: 'complete' };
+	try {
+		const { data, error, count } = await supabase
+			.from(TABLE)
+			.select('theme_id, parking_bucket, checkin_date', { count: 'exact' })
+			.eq('user_id', userId)
+			.gte('checkin_date', shiftDateKey(getEveningCheckinDate(now), -EVENING_PATTERN_WINDOW_DAYS))
+			.order('checkin_date', { ascending: false })
+			.limit(EVENING_PATTERN_ROW_LIMIT);
 
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select('theme_id, parking_bucket, checkin_date')
-		.eq('user_id', userId)
-		.gte('checkin_date', shiftDateKey(getEveningCheckinDate(now), -EVENING_PATTERN_WINDOW_DAYS))
-		.order('checkin_date', { ascending: false })
-		.limit(EVENING_PATTERN_ROW_LIMIT);
-
-	if (error || !data) {
-		if (error) console.error('[evening-checkin] mönsterläsning misslyckades', error.message);
-		return [];
+		if (error || !data) return { rows: [], status: 'error' };
+		if (count !== data.length) return { rows: [], status: 'limited' };
+		return { rows: data as EveningPatternRow[], status: 'complete' };
+	} catch {
+		return { rows: [], status: 'error' };
 	}
-
-	return data as EveningPatternRow[];
 }
 
 /** V1-kompatibel bokkontroll för befintliga anrop. */

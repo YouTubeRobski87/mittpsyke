@@ -47,8 +47,9 @@ export const GET: RequestHandler = async ({ request, url }) => {
 
 		const period = parseProgressPeriod(url.searchParams.get('period'));
 		// Läsningen är alltid scopad till den verifierade användaren och vald period.
-		const { rows, truncated, error } = await loadProgressRows(supabase, user.id, period);
-		if (error) return respond({ error }, 500);
+		const now = new Date();
+		const { rows, truncated, error } = await loadProgressRows(supabase, user.id, period, now);
+		if (error) return respond({ error: 'Kunde inte läsa underlaget.' }, 500);
 
 		// Användarens egna temakorrigeringar. De ändrar bara analysen, aldrig
 		// inläggen, och ett dolt tema tas bort ur alla delar av återblicken.
@@ -57,10 +58,11 @@ export const GET: RequestHandler = async ({ request, url }) => {
 
 		// Allt faktaunderlag räknas lokalt på servern ur vald period. Ingen
 		// språkmodell körs här; AI-sammanfattningen är ett eget, valbart anrop.
-		const analysis = buildProgressAnalysis(rows, period, new Date(), { truncated, themeOverrides });
-		const lighterDays = buildLighterDaysView(rows, period, themeOverrides);
+		const analysis = buildProgressAnalysis(rows, period, now, { truncated, themeOverrides });
+		const comparisonRows = truncated ? [] : filterProgressRows(rows, period, now);
+		const lighterDays = buildLighterDaysView(comparisonRows, period, themeOverrides, now);
 		const support = applyThemeOverridesToSupport(
-			buildSupportView(filterProgressRows(rows, period), { topics: visibleTopics }),
+			buildSupportView(comparisonRows, { topics: visibleTopics }),
 			themeOverrides
 		);
 
@@ -81,8 +83,8 @@ export const GET: RequestHandler = async ({ request, url }) => {
 			lighterDays,
 			support
 		});
-	} catch (err) {
-		console.error('Insights error:', err);
+	} catch {
+		console.error('Insights request failed');
 		return respond({ error: 'Internal server error' }, 500);
 	}
 };

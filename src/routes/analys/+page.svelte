@@ -103,7 +103,8 @@
 			}
 
 			if (timelineRes.ok) {
-				const payload = (await timelineRes.json()) as { data?: TimelinePoint[]; points?: TimelinePoint[] };
+				const payload = (await timelineRes.json()) as { truncated?: boolean; data?: TimelinePoint[]; points?: TimelinePoint[] };
+				if (payload.truncated !== false || !Array.isArray(payload.data ?? payload.points)) throw new Error();
 				moodData = (payload.data ?? payload.points ?? [])
 					.map((point) => {
 						const mood = parseMood(point.mood);
@@ -111,6 +112,7 @@
 					})
 					.filter((point): point is MoodPoint => point !== null);
 			}
+			if (!timelineRes.ok) error = 'Det gick inte att läsa måendet just nu.';
 			if (heatmapRes.ok) {
 				const payload = (await heatmapRes.json()) as { data?: Record<string, number>; totalEntries?: number };
 				heatmapData = payload.data ?? {};

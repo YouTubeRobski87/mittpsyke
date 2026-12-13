@@ -1,3 +1,5 @@
+import { shiftDateKey, stockholmTodayKey } from './stockholm-date';
+import { dailyMeans, sufficientMood } from './progress-mood';
 // Ren logik för sektionen "Din senaste tid" på Framsteg.
 //
 // Modulen håller sig till data som redan finns: humörpunkter från
@@ -220,8 +222,7 @@ export function toMoodSamples(rows: { date?: unknown; mood?: unknown }[] | null 
  * bakåt.
  */
 export function getPeriodStartKey(periodDays: PeriodDays, now: Date = new Date()): string {
-	const start = new Date(now.getTime() - (periodDays - 1) * DAY_MS);
-	return toDateKey(start);
+	return shiftDateKey(stockholmTodayKey(now), 1 - periodDays);
 }
 
 export function filterByPeriod(
@@ -230,7 +231,7 @@ export function filterByPeriod(
 	now: Date = new Date()
 ): MoodSample[] {
 	const startKey = getPeriodStartKey(periodDays, now);
-	const endKey = toDateKey(now);
+	const endKey = stockholmTodayKey(now);
 	return samples.filter((sample) => sample.date >= startKey && sample.date <= endKey);
 }
 
@@ -257,18 +258,19 @@ function roundToOneDecimal(value: number): number {
 }
 
 export function aggregateSamples(samples: MoodSample[], resolution: Resolution): ChartPoint[] {
-	const buckets = new Map<string, { moods: number[]; firstDate: string }>();
+	const buckets = new Map<string, { moods: number[]; firstDate: string; count: number }>();
 
-	for (const sample of samples) {
+	for (const sample of dailyMeans(samples)) {
 		const date = toLocalDate(sample.date);
 		if (!date) continue;
 		const key = resolution === 'day' ? sample.date : getIsoWeekKey(date);
 		const bucket = buckets.get(key);
 		if (bucket) {
 			bucket.moods.push(sample.mood);
+			bucket.count += sample.count;
 			if (sample.date < bucket.firstDate) bucket.firstDate = sample.date;
 		} else {
-			buckets.set(key, { moods: [sample.mood], firstDate: sample.date });
+			buckets.set(key, { moods: [sample.mood], firstDate: sample.date, count: sample.count });
 		}
 	}
 
@@ -294,7 +296,7 @@ export function aggregateSamples(samples: MoodSample[], resolution: Resolution):
 				label,
 				fullLabel,
 				value: roundToOneDecimal(average),
-				count: bucket.moods.length,
+				count: bucket.count,
 				date: bucket.firstDate
 			};
 		})
@@ -347,7 +349,7 @@ export function countActiveWeeks(
 ): number {
 	if (!heatmapData) return 0;
 	const startKey = getPeriodStartKey(periodDays, now);
-	const endKey = toDateKey(now);
+	const endKey = stockholmTodayKey(now);
 	const weeks = new Set<string>();
 
 	for (const [dateKey, count] of Object.entries(heatmapData)) {
@@ -377,7 +379,7 @@ export function buildPeriodActivity(
 	}
 
 	const startKey = getPeriodStartKey(periodDays, now);
-	const endKey = toDateKey(now);
+	const endKey = stockholmTodayKey(now);
 	const activeDateKeys = Object.entries(heatmapData)
 		.filter(([date, count]) =>
 			DATE_PATTERN.test(date) && date >= startKey && date <= endKey && Number.isFinite(count) && count > 0
@@ -419,7 +421,7 @@ export function buildHistoryActivity(
 	now: Date = new Date()
 ): HistoryActivity {
 	const startKey = getPeriodStartKey(periodDays, now);
-	const endKey = toDateKey(now);
+	const endKey = stockholmTodayKey(now);
 	const textDays = new Set(
 		Object.entries(heatmapData ?? {})
 			.filter(([date, count]) => DATE_PATTERN.test(date) && date >= startKey && date <= endKey && Number.isFinite(count) && count > 0)
@@ -471,14 +473,14 @@ export function buildSteadinessObservation(
 	samples: MoodSample[],
 	now: Date = new Date()
 ): SteadinessResult {
-	const recentStart = toDateKey(new Date(now.getTime() - (STEADINESS_WINDOW_DAYS - 1) * DAY_MS));
-	const previousStart = toDateKey(new Date(now.getTime() - (STEADINESS_WINDOW_DAYS * 2 - 1) * DAY_MS));
-	const endKey = toDateKey(now);
+	const endKey = stockholmTodayKey(now);
+	const recentStart = shiftDateKey(endKey, 1 - STEADINESS_WINDOW_DAYS);
+	const previousStart = shiftDateKey(recentStart, -STEADINESS_WINDOW_DAYS);
 
 	const recent = samples.filter((sample) => sample.date >= recentStart && sample.date <= endKey);
 	const previous = samples.filter((sample) => sample.date >= previousStart && sample.date < recentStart);
 
-	if (recent.length < MIN_POINTS_PER_WINDOW || previous.length < MIN_POINTS_PER_WINDOW) {
+	if (!sufficientMood(recent) || !sufficientMood(previous)) {
 		return {
 			hasComparison: false,
 			direction: 'insufficient',
@@ -488,8 +490,8 @@ export function buildSteadinessObservation(
 		};
 	}
 
-	const recentSpread = meanAbsoluteDeviation(recent.map((sample) => sample.mood));
-	const previousSpread = meanAbsoluteDeviation(previous.map((sample) => sample.mood));
+	const recentSpread = meanAbsoluteDeviation(dailyMeans(recent).map((sample) => sample.mood));
+	const previousSpread = meanAbsoluteDeviation(dailyMeans(previous).map((sample) => sample.mood));
 
 	if (recentSpread === null || previousSpread === null) {
 		return {
@@ -615,7 +617,7 @@ export function buildRecentPeriodView(input: {
 	const now = input.now ?? new Date();
 	const periodSamples = filterByPeriod(input.samples, input.periodDays, now);
 	const resolution = getResolution(input.periodDays);
-	const hasChart = periodSamples.length >= MIN_MOOD_POINTS;
+	const hasChart = dailyMeans(periodSamples).length >= MIN_MOOD_POINTS;
 	const points = hasChart ? aggregateSamples(periodSamples, resolution) : [];
 	const activeWeeks = countActiveWeeks(input.heatmapData, input.periodDays, now);
 	const steadiness = buildSteadinessObservation(periodSamples, now);

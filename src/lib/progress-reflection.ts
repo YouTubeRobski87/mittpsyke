@@ -1,3 +1,4 @@
+import { dailyAverage, dailyMeans, sufficientMood, moodSegments, MOOD_CHANGE_THRESHOLD } from './progress-mood';
 import {
 	aggregateSamples,
 	filterByPeriod,
@@ -38,8 +39,7 @@ export type RecentComparison = {
 };
 
 const COMPARISON_DAYS = 14;
-const MIN_SAMPLES_PER_PERIOD = 4;
-const MOOD_CHANGE_THRESHOLD = 0.75;
+
 const MIN_SAMPLES_PER_HALF = 3;
 const LATEST_DEVIATION_THRESHOLD = 1.5;
 const MONTHLY_DIFFERENCE_THRESHOLD = 1.5;
@@ -56,13 +56,6 @@ const EMPTY_MOOD_COPY =
 	'När du sätter ord på hur du har det börjar mönster kunna synas här.';
 const INSUFFICIENT_CHANGE_COPY =
 	'Det finns ännu för lite underlag för att jämföra perioder.';
-
-function dateKey(date: Date): string {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, '0');
-	const day = String(date.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
-}
 
 /**
  * Två lika långa, kant-i-kant-fönster räknade i Stockholms kalender.
@@ -88,7 +81,7 @@ function adjacentWindows(windowDays: number, now: Date) {
 }
 
 function average(samples: MoodSample[]): number {
-	return samples.reduce((sum, sample) => sum + sample.mood, 0) / samples.length;
+	return dailyAverage(samples)!;
 }
 
 function periodLabel(periodDays: PeriodDays): string {
@@ -104,6 +97,7 @@ function formatMood(value: number): string {
 }
 
 function meanAbsoluteDeviation(samples: MoodSample[]): number | null {
+	samples = dailyMeans(samples);
 	if (samples.length < 2) return null;
 	const mean = average(samples);
 	return samples.reduce((sum, sample) => sum + Math.abs(sample.mood - mean), 0) / samples.length;
@@ -120,7 +114,7 @@ export function buildRecentComparison(
 	const { end, recentStart, previousStart } = adjacentWindows(COMPARISON_DAYS, now);
 	const recent = samples.filter((sample) => sample.date >= recentStart && sample.date <= end);
 	const previous = samples.filter((sample) => sample.date >= previousStart && sample.date < recentStart);
-	if (recent.length < MIN_SAMPLES_PER_PERIOD || previous.length < MIN_SAMPLES_PER_PERIOD) return null;
+	if (!sufficientMood(recent) || !sufficientMood(previous)) return null;
 
 	const recentAverage = average(recent);
 	const previousAverage = average(previous);
@@ -161,32 +155,14 @@ function buildOverallObservation(samples: MoodSample[]): string {
 	return `Snittet är ${mean} av 10, med registreringar mellan ${low} och ${high}.`;
 }
 
-/**
- * Delningspunkten räknas medvetet vidare från `getPeriodStartKey`, inte ur
- * Stockholmskalendern som fönstren ovan.
- *
- * Skälet är att urvalet den delar redan har filtrerats av `filterByPeriod` i
- * samma modul som `getPeriodStartKey`. Skulle delningen räknas i en annan
- * kalender än filtreringen kunde en registrering hamna i perioden men utanför
- * båda halvorna. Den här funktionen är dessutom redan skiftsäker: ankaret ligger
- * på klockan 12 och `setDate` flyttar kalenderdagar, inte millisekunder.
- *
- * `getPeriodStartKey` och `toDateKey` i progress-recent-period har kvar samma
- * lokala-tid-beräkning som fönstren nedan hade. Det är ett eget, avgränsat pass.
- */
 function splitPeriodHalves(samples: MoodSample[], periodDays: PeriodDays, now: Date) {
-	const start = new Date(`${getPeriodStartKey(periodDays, now)}T12:00:00`);
-	start.setDate(start.getDate() + Math.ceil(periodDays / 2));
-	const splitKey = dateKey(start);
-	return {
-		first: samples.filter((sample) => sample.date < splitKey),
-		latter: samples.filter((sample) => sample.date >= splitKey)
-	};
+	const parts = moodSegments(samples, getPeriodStartKey(periodDays, now), stockholmTodayKey(now), periodDays);
+	return { first: parts.first, latter: parts.last, comparable: parts.comparable };
 }
 
 function buildDirectionObservation(samples: MoodSample[], periodDays: PeriodDays, now: Date): string | null {
-	const { first, latter } = splitPeriodHalves(samples, periodDays, now);
-	if (first.length < MIN_SAMPLES_PER_HALF || latter.length < MIN_SAMPLES_PER_HALF) return null;
+	const { first, latter, comparable } = splitPeriodHalves(samples, periodDays, now);
+	if (!comparable) return null;
 
 	const difference = average(latter) - average(first);
 	if (difference >= MOOD_CHANGE_THRESHOLD) {
@@ -199,8 +175,8 @@ function buildDirectionObservation(samples: MoodSample[], periodDays: PeriodDays
 }
 
 function buildNoMeaningfulChangeObservation(samples: MoodSample[], periodDays: PeriodDays, now: Date): string | null {
-	const { first, latter } = splitPeriodHalves(samples, periodDays, now);
-	if (first.length < MIN_SAMPLES_PER_HALF || latter.length < MIN_SAMPLES_PER_HALF) return null;
+	const { first, latter, comparable } = splitPeriodHalves(samples, periodDays, now);
+	if (!comparable) return null;
 	if (Math.abs(average(latter) - average(first)) >= MOOD_CHANGE_THRESHOLD) return null;
 	return 'Den senare delen av perioden ligger på ungefär samma nivå som den första.';
 }
@@ -245,7 +221,7 @@ function buildRecentWindowObservation(samples: MoodSample[], periodDays: PeriodD
 	const { end, recentStart, previousStart } = adjacentWindows(RECENT_WINDOW_DAYS, now);
 	const recent = samples.filter((sample) => sample.date >= recentStart && sample.date <= end);
 	const previous = samples.filter((sample) => sample.date >= previousStart && sample.date < recentStart);
-	if (recent.length < MIN_SAMPLES_PER_PERIOD || previous.length < MIN_SAMPLES_PER_PERIOD) return null;
+	if (!sufficientMood(recent) || !sufficientMood(previous)) return null;
 	const difference = average(recent) - average(previous);
 	if (difference >= MOOD_CHANGE_THRESHOLD) return 'De senaste 30 dagarna ligger högre på skalan än de 30 dagarna före.';
 	if (difference <= -MOOD_CHANGE_THRESHOLD) return 'De senaste 30 dagarna ligger lägre på skalan än de 30 dagarna före.';
@@ -260,7 +236,7 @@ function buildMonthlyRangeObservation(samples: MoodSample[], periodDays: PeriodD
 		months.set(key, [...(months.get(key) ?? []), sample]);
 	}
 	const eligible = [...months.entries()]
-		.filter(([, monthSamples]) => monthSamples.length >= MIN_SAMPLES_PER_HALF)
+		.filter(([, monthSamples]) => sufficientMood(monthSamples))
 		.map(([key, monthSamples]) => ({ key, average: average(monthSamples) }));
 	if (eligible.length < 3) return null;
 	const highest = [...eligible].sort((a, b) => b.average - a.average)[0];
@@ -268,7 +244,7 @@ function buildMonthlyRangeObservation(samples: MoodSample[], periodDays: PeriodD
 	if (!highest || !lowest || highest.average - lowest.average < MONTHLY_DIFFERENCE_THRESHOLD) return null;
 	const formatter = new Intl.DateTimeFormat('sv-SE', { month: 'long', year: 'numeric' });
 	const formatMonth = (key: string) => formatter.format(new Date(`${key}-01T12:00:00`));
-	return `Bland månader med minst tre registreringar låg ${formatMonth(highest.key)} högst och ${formatMonth(lowest.key)} lägst.`;
+	return `Bland månader med minst fyra svar på minst tre dagar låg ${formatMonth(highest.key)} högst och ${formatMonth(lowest.key)} lägst.`;
 }
 
 /**
@@ -287,7 +263,7 @@ export function buildPeriodAnalysis(
 	const sampleCount = periodSamples.length;
 	const label = periodLabel(periodDays);
 
-	if (sampleCount < MIN_MOOD_POINTS) {
+	if (!sufficientMood(periodSamples)) {
 		return {
 			sampleCount,
 			insufficientData: true,
@@ -301,7 +277,7 @@ export function buildPeriodAnalysis(
 	const noMeaningfulChange = buildNoMeaningfulChangeObservation(periodSamples, periodDays, now);
 	const variation = buildVariationObservation(periodSamples, direction !== null);
 	const recurring = buildRecurringLevelObservation(periodSamples);
-	const latest = buildLatestObservation(periodSamples);
+	const latest = buildLatestObservation(dailyMeans(periodSamples));
 	const recentWindow = buildRecentWindowObservation(periodSamples, periodDays, now);
 	const monthlyRange = buildMonthlyRangeObservation(periodSamples, periodDays);
 	const candidates =
@@ -329,7 +305,7 @@ export function buildMoodTimelineView(
 	now: Date = new Date()
 ): MoodTimelineView {
 	const periodSamples = filterByPeriod(samples, periodDays, now);
-	const hasChart = periodSamples.length >= MIN_MOOD_POINTS;
+	const hasChart = dailyMeans(periodSamples).length >= MIN_MOOD_POINTS;
 	const points = hasChart ? aggregateSamples(periodSamples, getResolution(periodDays)) : [];
 	const periodLabel = getPeriodLongLabel(periodDays);
 	const textAlternative = hasChart
@@ -365,7 +341,7 @@ export function buildMoodChangeObservation(
 	const recent = samples.filter((sample) => sample.date >= recentStart && sample.date <= end);
 	const previous = samples.filter((sample) => sample.date >= previousStart && sample.date < recentStart);
 
-	if (recent.length < MIN_SAMPLES_PER_PERIOD || previous.length < MIN_SAMPLES_PER_PERIOD) {
+	if (!sufficientMood(recent) || !sufficientMood(previous)) {
 		return { hasComparison: false, text: INSUFFICIENT_CHANGE_COPY };
 	}
 

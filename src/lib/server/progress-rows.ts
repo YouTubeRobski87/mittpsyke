@@ -1,6 +1,4 @@
-// Gemensam hämtning av periodens dagboksrader för Framstegs återblick.
-// Både analysen och den valbara AI-sammanfattningen läser härifrån, så de
-// alltid räknar på exakt samma underlag.
+// Periodens observationer och AI-berättelsens separata historikurval.
 
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { TOPICS } from '$lib/server/diary-insight-analysis';
@@ -51,12 +49,12 @@ export async function loadProgressRows(
 		.order('created_at', { ascending: false })
 		.limit(INSIGHTS_ROW_LIMIT);
 
-	if (error) return { rows: [], truncated: false, error: error.message };
+	if (error || !data) return { rows: [], truncated: false, error: 'read-failed' };
 
 	const rows = ((data ?? []) as LighterDaysRow[])
 		.slice()
 		.sort((first, second) => (first.created_at ?? '').localeCompare(second.created_at ?? ''));
-	return { rows, truncated: (count ?? data?.length ?? 0) > INSIGHTS_ROW_LIMIT, error: null };
+	return { rows, truncated: count !== rows.length, error: null };
 }
 
 /** Så många av de senaste raderna läses när hela dagboken sammanfattas. */

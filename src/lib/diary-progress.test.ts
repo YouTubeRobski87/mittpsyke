@@ -155,8 +155,10 @@ describe('buildMoodTrend', () => {
 			averages([
 				[1, 7],
 				[3, 7],
+				[4, 7],
 				[5, 8],
 				[20, 4],
+				[21, 5],
 				[22, 4],
 				[24, 5]
 			]),
@@ -173,8 +175,10 @@ describe('buildMoodTrend', () => {
 			averages([
 				[1, 4],
 				[3, 4],
+				[4, 4],
 				[5, 3],
 				[20, 7],
+				[21, 5],
 				[22, 8],
 				[24, 7]
 			]),
@@ -191,8 +195,10 @@ describe('buildMoodTrend', () => {
 			averages([
 				[1, 6],
 				[3, 6],
+				[4, 6],
 				[5, 6],
 				[20, 6],
+				[21, 5],
 				[22, 6],
 				[24, 6]
 			]),
@@ -209,8 +215,10 @@ describe('buildMoodTrend', () => {
 			averages([
 				[1, 5 + MOOD_TREND_THRESHOLD],
 				[3, 5 + MOOD_TREND_THRESHOLD],
+				[4, 5 + MOOD_TREND_THRESHOLD],
 				[5, 5 + MOOD_TREND_THRESHOLD],
 				[20, 5],
+				[21, 5],
 				[22, 5],
 				[24, 5]
 			]),
@@ -221,8 +229,10 @@ describe('buildMoodTrend', () => {
 			averages([
 				[1, 5 + MOOD_TREND_THRESHOLD - 0.01],
 				[3, 5 + MOOD_TREND_THRESHOLD - 0.01],
+				[4, 5 + MOOD_TREND_THRESHOLD - 0.01],
 				[5, 5 + MOOD_TREND_THRESHOLD - 0.01],
 				[20, 5],
+				[21, 5],
 				[22, 5],
 				[24, 5]
 			]),
@@ -302,6 +312,7 @@ describe('buildMoodTrend', () => {
 		);
 
 		expect(fiveOnOneDay.recentMoodDays).toBe(3);
+		expect(fiveOnOneDay.direction).toBe('insufficient');
 		expect(fiveOnOneDay).toEqual(oneOnThatDay);
 	});
 });
@@ -343,6 +354,7 @@ describe('buildDiaryProgressView', () => {
 
 	it('tillräcklig humördata ger kurva och en neutral jämförelse', () => {
 		const samples = [
+			sample(1, 7), sample(20, 4),
 			sample(1, 7),
 			sample(3, 7),
 			sample(5, 8),

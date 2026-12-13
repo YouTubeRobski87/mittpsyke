@@ -53,13 +53,14 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 			companionRelationshipStage: 0,
 			diaryActivityDays: {},
 			worldProgress: null,
-			eveningPatternRows: []
+			eveningPatternRows: [],
+			eveningPatternStatus: 'complete'
 		};
 	}
 
 	setHeaders({ 'cache-control': 'private, no-store' });
 	const userMetadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-	const [entryCountResult, companionDaily, diaryActivityDays, eveningPatternRows, reminders] = await Promise.all([
+	const [entryCountResult, companionDaily, diaryActivityDays, eveningResult, reminders] = await Promise.all([
 		// Status följer med så att sidan kan skilja ett läsfel från noll inlägg.
 		loadDiaryEntryCountResult(locals.supabase, user.id),
 		loadCompanionDailyState(locals.supabase, user.id),
@@ -121,6 +122,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 		companionDaily,
 		diaryActivityDays,
 		worldProgress,
-		eveningPatternRows
+		eveningPatternRows: eveningResult.rows,
+		eveningPatternStatus: eveningResult.status
 	};
 };

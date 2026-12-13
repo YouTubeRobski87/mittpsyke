@@ -136,10 +136,10 @@ describe('kortets dataflöde', () => {
 		expect(visibleText(withoutIds)).not.toContain('Läs hela anteckningen');
 	});
 
-	it('spårar bara antal insikter, aldrig teman eller utdrag', () => {
+	it('spårar bara fast typ, aldrig antal, teman eller utdrag', () => {
 		const tracking = route.slice(route.indexOf('trackInsightOpened({'), route.indexOf('});', route.indexOf('trackInsightOpened({')));
 		expect(tracking).toContain("insight_type: 'diary_insights'");
-		expect(tracking).not.toMatch(/recurringThemes|evidence|excerpt|label|themes/);
+		expect(tracking).not.toMatch(/recurringThemes|evidence|excerpt|label|themes|pattern_count|has_summary/);
 	});
 
 	it('kräver samtycke till känsliga uppgifter innan analysen läses', async () => {

@@ -21,7 +21,7 @@
 		type DiaryPeriodDays
 	} from '$lib/diary-progress';
 
-	type TimelinePayload = { data?: { date?: unknown; mood?: unknown }[] | null } | null;
+	type TimelinePayload = { truncated?: boolean; data?: { date?: unknown; mood?: unknown }[] | null } | null;
 	type HeatmapPayload = { data?: Record<string, number> | null } | null;
 
 	const LOAD_ERROR_COPY = 'Kunde inte hämta din översikt just nu. Dina inlägg finns kvar.';
@@ -50,14 +50,21 @@
 		moodLoaded && entriesLoaded && overview.entryDays === 0 && overview.moodDays === 0
 	);
 
+	let requestVersion = 0;
 	async function loadOverview() {
+		const version = ++requestVersion;
 		loading = true;
 		loadError = '';
+		moodLoaded = false;
 
 		try {
 			const { data } = await supabase.auth.getSession();
 			const token = data.session?.access_token;
-			if (!token) return;
+			if (version !== requestVersion) return;
+			if (!token) {
+				loadError = LOAD_ERROR_COPY;
+				return;
+			}
 
 			const headers = { Authorization: `Bearer ${token}` };
 			const [timelineResponse, heatmapResponse] = await Promise.all([
@@ -65,16 +72,22 @@
 				fetch('/api/diary/heatmap', { headers })
 			]);
 
-			// Skriv bara över när svaret gick fram. En misslyckad omhämtning
-			// behåller de senast kända talen i stället för att nolla dem.
+			// En äldre läsning får inte återställa en trend efter en avbruten omhämtning.
+			if (version !== requestVersion) return;
 			if (timelineResponse.ok) {
 				const payload = (await timelineResponse.json()) as TimelinePayload;
-				samples = toMoodSamples(payload?.data ?? null);
-				moodLoaded = true;
+				if (version !== requestVersion) return;
+				if (payload?.truncated === false && Array.isArray(payload.data)) {
+					samples = toMoodSamples(payload.data);
+					moodLoaded = true;
+				} else {
+					loadError = 'Hela tidslinjen kunde inte hämtas. Därför visas ingen jämförelse.';
+				}
 			}
 
 			if (heatmapResponse.ok) {
 				const payload = (await heatmapResponse.json()) as HeatmapPayload;
+				if (version !== requestVersion) return;
 				heatmapData = payload?.data ?? null;
 				entriesLoaded = true;
 			}
@@ -83,9 +96,10 @@
 				loadError = LOAD_ERROR_COPY;
 			}
 		} catch {
+			if (version !== requestVersion) return;
 			loadError = LOAD_ERROR_COPY;
 		} finally {
-			loading = false;
+			if (version === requestVersion) loading = false;
 		}
 	}
 

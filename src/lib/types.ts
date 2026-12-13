@@ -116,6 +116,7 @@ export interface DiaryStatsTimelinePoint {
 }
 
 export interface DiaryStatsTimelineSuccessResponse {
+	truncated: boolean;
 	success: true;
 	data: DiaryStatsTimelinePoint[];
 }
