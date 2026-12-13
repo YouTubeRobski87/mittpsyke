@@ -7,12 +7,13 @@ import tailwindcss from '@tailwindcss/vite';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
-import { HEALTH_CONSENT_STORAGE_KEY, createHealthConsentRecord } from '$lib/consent';
+import { HEALTH_CONSENT_STORAGE_KEY, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION, createHealthConsentRecord } from '$lib/consent';
 import { buildProgressAnalysis } from '$lib/server/progress-analysis';
 import { parseProgressPeriod } from '$lib/server/progress-rows';
 
 it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke', async () => {
 	let consent: ReturnType<typeof createHealthConsentRecord> | null = null;
+	const timelineReads: unknown[] = [];
 	let pending = false;
 	let holdNextRead = false;
 	let releaseRead = () => {};
@@ -70,7 +71,7 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 				`;
 				if (file.endsWith('/src/routes/framsteg/+page.server.ts')) return `
 					export const load = () => ({ isAnonymous: false, entriesStatus: 'ready',
-						entryCount: 6, initialSceneBand: 'day', diaryActivityDays: {}, eveningPatternRows: [] });
+						helpfulReminderAccount: { id: 'synthetic-account', reminders: [] }, entryCount: 6, initialSceneBand: 'day', diaryActivityDays: {} });
 				`;
 			},
 			configureServer(vite) {
@@ -85,6 +86,12 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 							consent = JSON.parse(Buffer.concat(chunks).toString());
 						}
 						res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(consent));
+					} else if (url.pathname === '/api/diary/stats-timeline') {
+						timelineReads.push(req.headers[SENSITIVE_CONSENT_HEADER]);
+						res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+							success: true, truncated: false, data: [{ date: '2026-08-06', mood: '6' }],
+							evening: { rows: [], status: 'complete' }
+						}));
 					} else if (url.pathname === '/api/diary/insights') {
 						if (holdNextRead) {
 							holdNextRead = false;
@@ -133,10 +140,14 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		const observations = insights.getByTestId('period-observations');
 		expect(await observations.count()).toBe(0);
 		expect(await card.count()).toBe(0);
+		expect(timelineReads).toEqual([]);
 		await grant.click();
 		await expect.poll(() => consent?.accepted).toBe(true);
 		await card.waitFor();
 
+		const evenings = insights.getByTestId('evening-patterns');
+		await evenings.waitFor({ state: 'attached' });
+		expect(timelineReads).toEqual([SENSITIVE_CONSENT_VERSION]);
 		await observations.waitFor();
 		expect(await observations.locator('ol li span').allTextContents()).toEqual(['5,0 av 10', 'Inga svar', '7,0 av 10']);
 		expect(await observations.locator('ol small').first().innerText()).toContain('4,0 till 6,0');
@@ -196,6 +207,8 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		}, HEALTH_CONSENT_STORAGE_KEY);
 		await grant.waitFor();
 		await abortedRead;
+		expect(await evenings.count()).toBe(0);
+		expect(timelineReads).toEqual([SENSITIVE_CONSENT_VERSION]);
 		expect(await theme.count()).toBe(0);
 		expect(await observations.count()).toBe(0);
 		releaseRead();
@@ -244,6 +257,37 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await insights.evaluate(() => document.dispatchEvent(new Event('release-insights-body')));
 		await insights.locator('body[data-insights-body-delivered="true"]').waitFor();
 		expect(await insights.locator('body[data-stale-analysis-read="true"]').count()).toBe(0);
+		expect(await card.count()).toBe(0);
+		// En redan avkodad tidslinje får inte återställa kvällarna heller.
+		await insights.evaluate(() => {
+			const original = window.fetch.bind(window);
+			window.fetch = async (input, init) => {
+				const response = await original(input, init);
+				if (input !== '/api/diary/stats-timeline') return response;
+				window.fetch = original;
+				const read = response.json.bind(response);
+				response.json = async () => {
+					const payload = await read();
+					await new Promise<void>(resolve => {
+						document.addEventListener('release-timeline', () => resolve(), { once: true });
+						document.body.dataset.timelinePending = 'true';
+					});
+					document.body.dataset.timelineDelivered = 'true';
+					return payload;
+				};
+				return response;
+			};
+		});
+		await grant.click();
+		await insights.locator('body[data-timeline-pending="true"]').waitFor();
+		await settings.evaluate(async key => {
+			await fetch('/fixture/consent', { method: 'PUT', body: 'null' });
+			localStorage.removeItem(key);
+		}, HEALTH_CONSENT_STORAGE_KEY);
+		await grant.waitFor();
+		await insights.evaluate(() => document.dispatchEvent(new Event('release-timeline')));
+		await insights.locator('body[data-timeline-delivered="true"]').waitFor();
+		expect(await evenings.count()).toBe(0);
 		expect(await card.count()).toBe(0);
 		expect(pageErrors).toEqual([]);
 	} finally {

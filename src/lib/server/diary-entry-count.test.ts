@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadDiaryEntryCount } from './diary-entry-count';
 
 function createDiaryCountClient(count: number) {
@@ -24,6 +24,12 @@ describe('canonical diary entry count', () => {
 				})
 			})
 		};
-		expect(await loadDiaryEntryCount(failingClient as never, 'user-1')).toBe(0);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			expect(await loadDiaryEntryCount(failingClient as never, 'user-1')).toBe(0);
+			expect(log.mock.calls).toEqual([['Diary entry count load error']]);
+		} finally {
+			log.mockRestore();
+		}
 	});
 });

@@ -28,7 +28,7 @@ export async function loadDiaryActivityDays(
 		.limit(DIARY_ACTIVITY_ROW_LIMIT);
 
 	if (error) {
-		console.error('Diary activity days load error:', error);
+		console.error('Diary activity days load error');
 		return {};
 	}
 
@@ -71,7 +71,7 @@ export async function loadLegacyMoodActivity(
 		.limit(LEGACY_MOOD_ROW_LIMIT);
 
 	if (error) {
-		console.error('Legacy mood activity load error:', error);
+		console.error('Legacy mood activity load error');
 		return null;
 	}
 

@@ -12,6 +12,7 @@
 		createHealthConsentRecord,
 		hasHealthConsentInMetadata,
 		HEALTH_CONSENT_STORAGE_KEY,
+		DIARY_AI_RESET_CHANNEL,
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION
 	} from '$lib/consent';
@@ -94,8 +95,16 @@
 				clearForHealthConsent();
 			}
 		});
+		let channel: BroadcastChannel | undefined;
+		try {
+			channel = new BroadcastChannel(DIARY_AI_RESET_CHANNEL);
+			channel.onmessage = reset;
+		} catch {
+			// Serverns kontroll gäller även utan stöd för BroadcastChannel.
+		}
 		window.addEventListener('storage', handleStorage);
 		return () => {
+			channel?.close();
 			window.removeEventListener('storage', handleStorage);
 			subscription.unsubscribe();
 		};

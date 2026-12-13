@@ -69,7 +69,7 @@ export const GET: RequestHandler = async ({ request }) => {
 			.order('created_at', { ascending: false })
 			.limit(STREAK_ROW_LIMIT);
 
-		if (error) return json({ error: error.message }, { status: 500 });
+		if (error) return json({ error: 'Internal server error' }, { status: 500 });
 
 		if (!entries || entries.length === 0) {
 			const emptyValue = { currentStreak: 0, longestStreak: 0, lastEntryDate: null, lastEntryDaysAgo: 0 };
@@ -118,8 +118,8 @@ export const GET: RequestHandler = async ({ request }) => {
 		const value = { currentStreak, longestStreak, lastEntryDate: entryDates[0], lastEntryDaysAgo };
 		streakCache.set(user.id, value);
 		return json(value);
-	} catch (err) {
-		console.error('Streak error:', err);
+	} catch {
+		console.error('Streak error');
 		return json({ error: 'Internal server error' }, { status: 500 });
 	}
 };

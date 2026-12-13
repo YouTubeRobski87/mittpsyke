@@ -7,6 +7,7 @@
 	import { supabase } from '$lib/supabase';
 	import {
 		getSensitiveConsentRecord,
+		notifyDiaryAiWithdrawal,
 		revokeSensitiveConsent,
 		type HealthConsentRecord
 	} from '$lib/consent';
@@ -423,6 +424,7 @@
 				return;
 			}
 
+			notifyDiaryAiWithdrawal();
 			diaryAiConsentGranted = false;
 			diaryAiConsentMessage = 'Samtycket för AI-reflektioner i dagboken har återkallats.';
 			diaryAiConsentMessageType = 'success';

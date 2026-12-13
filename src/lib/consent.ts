@@ -10,6 +10,19 @@ export const ANALYTICS_CONSENT_DECLINED = 'declined';
 
 export const HEALTH_CONSENT_VERSION = '2026-04-29';
 export const HEALTH_CONSENT_TYPE = 'health_data_processing';
+// En flyktig signal mellan flikar, utan konto, underlag eller sparat tillstånd.
+export const DIARY_AI_RESET_CHANNEL = 'mittpsyke.diary-ai-reset';
+
+export function notifyDiaryAiWithdrawal() {
+	try {
+		const channel = new BroadcastChannel(DIARY_AI_RESET_CHANNEL);
+		channel.postMessage(null);
+		channel.close();
+	} catch {
+		// Samtycket har redan återkallats på servern.
+	}
+}
+
 export const HEALTH_CONSENT_STORAGE_KEY = 'mittpsyke.healthConsent';
 export const SENSITIVE_CONSENT_STORAGE_KEY = HEALTH_CONSENT_STORAGE_KEY;
 export const SENSITIVE_CONSENT_HEADER = 'x-mittpsyke-sensitive-consent';

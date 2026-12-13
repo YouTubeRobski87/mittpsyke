@@ -503,8 +503,8 @@ export const GET: RequestHandler = async ({ request }) => {
 			calculateTotalWords(supabase, user.id)
 		]);
 
-		if (totalEntriesQuery.error) return json({ error: totalEntriesQuery.error.message }, { status: 500 });
-		if (entriesQuery.error) return json({ error: entriesQuery.error.message }, { status: 500 });
+		if (totalEntriesQuery.error) return json({ error: 'Internal server error' }, { status: 500 });
+		if (entriesQuery.error) return json({ error: 'Internal server error' }, { status: 500 });
 
 		const rows = (entriesQuery.data ?? []) as DiaryRow[];
 		const totalEntries = totalEntriesQuery.count ?? 0;
@@ -566,8 +566,8 @@ export const GET: RequestHandler = async ({ request }) => {
 		};
 		milestonesCache.set(user.id, value);
 		return json(value);
-	} catch (err) {
-		console.error('Milestones error:', err);
+	} catch {
+		console.error('Milestones error');
 		return json({ error: 'Internal server error' }, { status: 500 });
 	}
 };
