@@ -9,6 +9,8 @@
 	// blev då tysta undertal. Beräkningen ligger i $lib/diary-progress.
 	//
 	// Ingen AI, ingen fritextanalys, ingen ny tabell.
+	import { watchDiaryAccess } from '$lib/watch-diary-access';
+	import { hasHealthConsentInMetadata, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/supabase';
 	import RecentPeriodChart from '$lib/components/RecentPeriodChart.svelte';
@@ -51,6 +53,14 @@
 	);
 
 	let requestVersion = 0;
+	function resetOverview() {
+		requestVersion++;
+		samples = [];
+		heatmapData = null;
+		entriesLoaded = moodLoaded = loading = false;
+		loadError = '';
+	}
+
 	async function loadOverview() {
 		const version = ++requestVersion;
 		loading = true;
@@ -62,18 +72,30 @@
 			const token = data.session?.access_token;
 			if (version !== requestVersion) return;
 			if (!token) {
+				resetOverview();
 				loadError = LOAD_ERROR_COPY;
 				return;
 			}
 
+			const { data: { user }, error } = await supabase.auth.getUser();
+			if (version !== requestVersion) return;
+			if (error || !user || user.is_anonymous || user.id !== data.session?.user.id ||
+				!hasHealthConsentInMetadata(user.user_metadata)) {
+				resetOverview();
+				return;
+			}
 			const headers = { Authorization: `Bearer ${token}` };
 			const [timelineResponse, heatmapResponse] = await Promise.all([
-				fetch('/api/diary/stats-timeline', { headers }),
+				fetch('/api/diary/stats-timeline', { headers: { ...headers, [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION } }),
 				fetch('/api/diary/heatmap', { headers })
 			]);
 
 			// En äldre läsning får inte återställa en trend efter en avbruten omhämtning.
 			if (version !== requestVersion) return;
+			if ([401, 403, 503].includes(timelineResponse.status)) {
+				resetOverview();
+				return;
+			}
 			if (timelineResponse.ok) {
 				const payload = (await timelineResponse.json()) as TimelinePayload;
 				if (version !== requestVersion) return;
@@ -110,7 +132,11 @@
 		// borttagning, och den skickas även från guidad incheckning.
 		const handleChange = () => void loadOverview();
 		window.addEventListener(DIARY_ENTRIES_CHANGED_EVENT, handleChange);
-		return () => window.removeEventListener(DIARY_ENTRIES_CHANGED_EVENT, handleChange);
+		const stop = watchDiaryAccess(resetOverview, loadOverview);
+		return () => {
+			stop();
+			window.removeEventListener(DIARY_ENTRIES_CHANGED_EVENT, handleChange);
+		};
 	});
 </script>
 

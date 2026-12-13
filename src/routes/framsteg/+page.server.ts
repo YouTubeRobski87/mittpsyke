@@ -7,7 +7,6 @@ import { getCompanionRelationshipStageForUser } from '$lib/server/companion-pres
 import { loadCompanionDailyState } from '$lib/server/companion-daily-question';
 import { loadDiaryEntryCountResult } from '$lib/server/diary-entry-count';
 import { loadDiaryActivityDays } from '$lib/server/diary-activity-days';
-import { loadEveningPatternRows } from '$lib/server/evening-checkin';
 import { syncWorldProgress } from '$lib/server/world-progress';
 import { buildWorldPresence } from '$lib/world/worldStage';
 
@@ -52,23 +51,18 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 			profileTheme: null,
 			companionRelationshipStage: 0,
 			diaryActivityDays: {},
-			worldProgress: null,
-			eveningPatternRows: [],
-			eveningPatternStatus: 'complete'
+			worldProgress: null
 		};
 	}
 
 	setHeaders({ 'cache-control': 'private, no-store' });
 	const userMetadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-	const [entryCountResult, companionDaily, diaryActivityDays, eveningResult, reminders] = await Promise.all([
+	const [entryCountResult, companionDaily, diaryActivityDays, reminders] = await Promise.all([
 		// Status följer med så att sidan kan skilja ett läsfel från noll inlägg.
 		loadDiaryEntryCountResult(locals.supabase, user.id),
 		loadCompanionDailyState(locals.supabase, user.id),
 		// Världens aktiva dagar: dagar med minst ett sparat inlägg, humör krävs inte.
 		loadDiaryActivityDays(locals.supabase, user.id),
-		// "Kvällar över tid". Egen dataväg, aldrig sammanblandad med dagbokens
-		// humörvärden, och utan kvällens fritext.
-		loadEveningPatternRows(locals.supabase, user.id),
 		loadHelpfulReminders(locals.supabase, user.id).catch(() => null)
 	]);
 
@@ -121,8 +115,6 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 		companionRelationshipStage: await getCompanionRelationshipStageForUser(locals.supabase, user.id),
 		companionDaily,
 		diaryActivityDays,
-		worldProgress,
-		eveningPatternRows: eveningResult.rows,
-		eveningPatternStatus: eveningResult.status
+		worldProgress
 	};
 };

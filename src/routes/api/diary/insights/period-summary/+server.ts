@@ -102,6 +102,7 @@ const handle: RequestHandler = async ({ request }) => {
 	};
 	const selection = await readSelection();
 	if (!selection) return respond({}, 503);
+	if (preview && !(await hasCurrentHealthConsent())) return healthConsentRequired();
 	if (selection.entries.length < MIN_PERIOD_SUMMARY_ENTRIES) {
 		return respond({ reason: 'insufficient-data', basis: selection.basis }, 422);
 	}

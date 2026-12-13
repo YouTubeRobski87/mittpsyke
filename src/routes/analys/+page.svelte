@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { browser } from '$app/environment';
+	import { watchDiaryAccess } from '$lib/watch-diary-access';
 	import StatCard from '$lib/components/StatCard.svelte';
 	import MoodChart from '$lib/components/MoodChart.svelte';
 	import ActivityHeatmap from '$lib/components/ActivityHeatmap.svelte';
@@ -11,8 +11,7 @@
 	import {
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
-		grantSensitiveConsent,
-		hasSensitiveConsent
+		hasHealthConsentInMetadata
 	} from '$lib/consent';
 
 	type MoodPoint = { date: string; mood: number };
@@ -33,7 +32,7 @@
 	let narrative = $state<DiaryNarrativeInsightViewModel | null>(null);
 	let loading = $state(true);
 	let error = $state('');
-	let hasConsent = $state(browser ? hasSensitiveConsent() : false);
+	let hasConsent = $state(false);
 
 	const stats = $derived([
 		{
@@ -71,39 +70,55 @@
 		return Number.isFinite(parsed) ? parsed : null;
 	}
 
-	async function fetchAll() {
-		loading = true;
+	let version = 0;
+	function clearAnalysis() {
+		version++;
+		hasConsent = false;
+		moodData = [];
+		heatmapData = {};
+		totalEntries = 0;
+		streak = null;
+		narrative = null;
+		loading = false;
 		error = '';
-		try {
-			const {
-				data: { session }
-			} = await supabase.auth.getSession();
-			if (!session) return;
+	}
 
-			const token = session.access_token;
-			const headers = { Authorization: `Bearer ${token}` };
-			const insightHeaders = {
-				...headers,
-				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
-			};
+	async function fetchAll() {
+		const check = ++version;
+		loading = true;
+		try {
+			const { data: { session } } = await supabase.auth.getSession();
+			if (check !== version) return;
+			if (!session) throw new Error();
+			const { data: { user }, error: authError } = await supabase.auth.getUser();
+			if (check !== version) return;
+			if (authError || !user || user.is_anonymous || user.id !== session.user.id) throw new Error();
+			if (!hasHealthConsentInMetadata(user.user_metadata)) return;
+			const headers = { Authorization: `Bearer ${session.access_token}` };
+			const insightHeaders = { ...headers, [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION };
 
 			const [insightsRes, timelineRes, heatmapRes, streakRes] = await Promise.all([
-				hasConsent ? fetch('/api/diary/insights', { headers: insightHeaders }) : Promise.resolve(null),
-				fetch('/api/diary/stats-timeline', { headers }),
+				fetch('/api/diary/insights', { headers: insightHeaders }),
+				fetch('/api/diary/stats-timeline', { headers: insightHeaders }),
 				fetch('/api/diary/heatmap', { headers }),
 				fetch('/api/diary/streak', { headers })
 			]);
 
-			if (insightsRes?.ok) {
+			if (check !== version) return;
+			if ([insightsRes, timelineRes].some(r => [401, 503].includes(r.status))) throw new Error();
+			if ([insightsRes, timelineRes].some(r => r.status === 403)) return;
+			hasConsent = true;
+			if (insightsRes.ok) {
 				const payload = (await insightsRes.json()) as InsightsResponse;
+				if (check !== version) return;
 				narrative = payload.narrative ?? null;
-			} else if (insightsRes && insightsRes.status !== 403) {
-				const payload = (await insightsRes.json().catch(() => ({}))) as { error?: string };
-				error = payload.error ?? 'Kunde inte ladda AI-analysen just nu.';
+			} else {
+				error = 'Kunde inte ladda analysen just nu.';
 			}
 
 			if (timelineRes.ok) {
 				const payload = (await timelineRes.json()) as { truncated?: boolean; data?: TimelinePoint[]; points?: TimelinePoint[] };
+				if (check !== version) return;
 				if (payload.truncated !== false || !Array.isArray(payload.data ?? payload.points)) throw new Error();
 				moodData = (payload.data ?? payload.points ?? [])
 					.map((point) => {
@@ -115,27 +130,24 @@
 			if (!timelineRes.ok) error = 'Det gick inte att läsa måendet just nu.';
 			if (heatmapRes.ok) {
 				const payload = (await heatmapRes.json()) as { data?: Record<string, number>; totalEntries?: number };
+				if (check !== version) return;
 				heatmapData = payload.data ?? {};
 				totalEntries = payload.totalEntries ?? Object.values(payload.data ?? {}).reduce((a, b) => a + b, 0);
 			}
 			if (streakRes.ok) {
-				streak = (await streakRes.json()) as StreakData;
+				const result = (await streakRes.json()) as StreakData;
+				if (check === version) streak = result;
 			}
 		} catch {
-			error = 'Kunde inte ladda analysdata just nu.';
+			if (check === version) error = 'Kunde inte ladda analysdata just nu.';
 		} finally {
-			loading = false;
+			if (check === version) loading = false;
 		}
-	}
-
-	function acceptConsent() {
-		grantSensitiveConsent();
-		hasConsent = true;
-		void fetchAll();
 	}
 
 	onMount(() => {
 		void fetchAll();
+		return watchDiaryAccess(clearAnalysis, fetchAll);
 	});
 </script>
 
@@ -156,14 +168,14 @@
 						<div class="skeleton-card"></div>
 					{/each}
 				</div>
-			{:else if !hasConsent}
-				<section class="consent-card">
-					<h2>AI-analys kräver ditt samtycke</h2>
-					<p>För att kunna läsa dina dagboksrader och leta efter mönster skickar MittPsyke innehållet till OpenAI för just den här analysen.</p>
-					<button class="btn btn-primary" onclick={acceptConsent}>Jag godkänner – visa analys</button>
-				</section>
 			{:else if error}
 				<div class="error-card">{error}</div>
+			{:else if !hasConsent}
+				<section class="consent-card">
+					<h2>Analysen kräver ditt samtycke</h2>
+					<p>Du kan se och hantera ditt samtycke i Återblick.</p>
+					<a class="btn btn-primary" href="/framsteg?tab=insights">Öppna Återblick</a>
+				</section>
 			{:else}
 				<DiaryNarrativeInsights {narrative} />
 

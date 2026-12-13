@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { countDiaryActivityDays, loadDiaryActivityDays } from './diary-activity-days';
+import { describe, expect, it, vi } from 'vitest';
+import { countDiaryActivityDays, loadDiaryActivityDays, loadLegacyMoodActivity } from './diary-activity-days';
 
 describe('countDiaryActivityDays', () => {
 	it('ger ett tomt underlag utan inlägg', () => {
@@ -42,6 +42,7 @@ describe('loadDiaryActivityDays', () => {
 				calls.eq = [column, value];
 				return query;
 			},
+			not() { return query; },
 			order() {
 				return query;
 			},
@@ -67,12 +68,13 @@ describe('loadDiaryActivityDays', () => {
 
 	it('ger ett tomt underlag vid fel i stället för att välta sidan', async () => {
 		const { client } = fakeSupabase({ data: null, error: { message: 'nere' } });
-		const errorSpy = console.error;
-		console.error = () => {};
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 		try {
 			expect(await loadDiaryActivityDays(client, 'user-1')).toEqual({});
+			expect(await loadLegacyMoodActivity(client, 'user-1')).toBeNull();
+			expect(log.mock.calls).toEqual([['Diary activity days load error'], ['Legacy mood activity load error']]);
 		} finally {
-			console.error = errorSpy;
+			log.mockRestore();
 		}
 	});
 });

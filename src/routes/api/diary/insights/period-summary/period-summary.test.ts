@@ -77,6 +77,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('förhandsvisning', () => {
+	it.each([3, 5])('lämnar inte ut texter eller omfattning efter återkallelse (%i rader)', async count => {
+		mocks.rows.mockResolvedValue({ rows: rows.slice(0, count), truncated: false, error: null });
+		mocks.user.mockResolvedValueOnce(auth(createHealthConsentRecord())).mockResolvedValueOnce(auth(null));
+		const response = await call('GET');
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ reason: 'health-consent' });
+		expect(mocks.generate).not.toHaveBeenCalled();
+	});
+
 	it('visar omfånget och exakt de texter som skulle skickas, utan AI-anrop', async () => {
 		const { data } = await preview();
 		expect(data).toMatchObject({ entryCount: 5, availableCount: 5, excludedCount: 0, capped: false, firstDate: '2026-11-10', lastDate: '2026-11-14' });

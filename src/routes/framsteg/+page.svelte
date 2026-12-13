@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SEO from '$lib/components/SEO.svelte';
+	import { watchDiaryAccess } from '$lib/watch-diary-access';
 	import { onMount, untrack } from 'svelte';
 	import { THEMES, THEME_STORAGE_KEY, getCachedTheme } from '$lib/theme';
 	import { browser } from '$app/environment';
@@ -94,7 +95,6 @@
 		trackProgressViewOpened
 	} from '$lib/analytics';
 	import {
-		HEALTH_CONSENT_STORAGE_KEY,
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
 		createHealthConsentRecord,
@@ -343,6 +343,7 @@
 	}
 
 	interface MoodTimelineResponse {
+		evening?: { rows: EveningPatternRow[]; status: 'complete' | 'limited' | 'error' };
 		truncated?: boolean;
 		success?: boolean;
 		data?: { date?: unknown; mood?: unknown }[];
@@ -517,9 +518,10 @@
 	let loadedHeatmapData = $state<Record<string, number>>({});
 	let loadedMoodSamples = $state<MoodSample[]>([]);
 	let timelineNotice = $state('');
-	const eveningNotice = $derived(data.eveningPatternStatus === 'error'
+	let evening = $state<MoodTimelineResponse['evening']>();
+	const eveningNotice = $derived(evening?.status === 'error'
 		? 'Det gick inte att läsa kvällarna just nu.'
-		: data.eveningPatternStatus === 'limited' ? 'Alla kvällar kunde inte hämtas. Därför visas ingen jämförelse.' : '');
+		: evening?.status === 'limited' ? 'Alla kvällar kunde inte hämtas. Därför visas ingen jämförelse.' : '');
 	let selectedTab = $state<ProgressTab | null>(null);
 	// Flik och period läses ur adressen (?tab=, ?period=) så att valet finns kvar
 	// när användaren går till en anteckning och tillbaka. Utan flik visas Min plats,
@@ -568,6 +570,7 @@
 	let hasSensitiveDataConsent = $state(false);
 	let insightsRequest: AbortController | null = null;
 	let healthConsentCheck = 0;
+	let progressRequest: AbortController | null = null;
 	let insightsVisible = $state(false);
 	// Samma serverkälla som Dashboard: alla sparade rader i diary, utan tidsgräns.
 	const entryCount = $derived(data.entryCount ?? 0);
@@ -670,7 +673,7 @@
 	// aldrig kvällens fritext. Räknas om lokalt när perioden byts - servern har
 	// redan hämtat alla rader som ryms i det längsta fönstret.
 	const eveningPatterns = $derived(
-		buildEveningPatterns(isAnonymous ? [] : ((data.eveningPatternRows ?? []) as EveningPatternRow[]), {
+		buildEveningPatterns(isAnonymous ? [] : (evening?.rows ?? []), {
 			period: selectedPeriod,
 			today: stockholmTodayKey()
 		})
@@ -876,7 +879,7 @@
 	}
 
 	const emptyProgress = $derived(
-		!isAnonymous && !eveningNotice && entryCount === 0 && (data.eveningPatternRows?.length ?? 0) === 0
+		!isAnonymous && evening?.status === 'complete' && entryCount === 0 && evening.rows.length === 0
 	);
 
 	let loading = $derived(progressLoading && !progressLoaded);
@@ -897,7 +900,8 @@
 		loadedMilestonesData = payload.milestones;
 		loadedHeatmapData = payload.heatmap?.data ?? {};
 		const timeline = payload.moodTimeline;
-		timelineNotice = !timeline?.success || !Array.isArray(timeline.data)
+		evening = timeline?.evening;
+		timelineNotice = !hasSensitiveDataConsent ? '' : !timeline?.success || !Array.isArray(timeline.data)
 			? 'Det gick inte att läsa måendet just nu.'
 			: timeline.truncated !== false ? 'Hela tidslinjen kunde inte hämtas. Därför visas ingen kurva eller veckojämförelse.' : '';
 		loadedMoodSamples = timelineNotice ? [] : toMoodSamples(timeline?.data);
@@ -916,7 +920,11 @@
 	}
 
 	async function loadProgressData() {
-		if (isAnonymous || progressLoading || progressLoaded) return;
+		if (isAnonymous || progressLoading) return;
+		const check = healthConsentCheck;
+		const controller = new AbortController();
+		progressRequest = controller;
+		const signal = controller.signal;
 
 		progressLoading = true;
 		progressError = '';
@@ -926,17 +934,32 @@
 				data: { session }
 			} = await supabase.auth.getSession();
 
-			if (!session?.access_token) {
+			if (check !== healthConsentCheck) return;
+			if (!session?.access_token || session.user.id !== data.helpfulReminderAccount?.id) {
 				progressError = 'Du behöver vara inloggad för att öppna Återblick.';
 				return;
 			}
 
+			const { data: { user }, error } = await supabase.auth.getUser();
+			if (check !== healthConsentCheck) return;
+			if (error || !user || user.is_anonymous || user.id !== session.user.id) {
+				progressError = 'Kunde inte verifiera kontot.';
+				return;
+			}
+			hasSensitiveDataConsent = hasHealthConsentInMetadata(user.user_metadata);
 			const headers = { Authorization: `Bearer ${session.access_token}` };
 			const [streakRes, milestonesRes, heatmapRes, moodTimelineRes] = await Promise.all([
-				fetch('/api/diary/streak', { headers }),
-				fetch('/api/diary/milestones', { headers }),
-				fetch('/api/diary/heatmap', { headers }),
-				fetch('/api/diary/stats-timeline', { headers })
+				fetch('/api/diary/streak', { headers, signal }),
+				fetch('/api/diary/milestones', { headers, signal }),
+				fetch('/api/diary/heatmap', { headers, signal }),
+				hasSensitiveDataConsent ? fetch('/api/diary/stats-timeline', {
+					signal,
+					headers: {
+						...headers,
+						[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
+						'x-mittpsyke-evening': '1'
+					}
+				}) : null
 			]);
 
 			const [streakPayload, milestonesPayload, heatmapPayload, moodTimelinePayload] =
@@ -944,9 +967,15 @@
 					streakRes.ok ? streakRes.json() : null,
 					milestonesRes.ok ? milestonesRes.json() : null,
 					heatmapRes.ok ? heatmapRes.json() : null,
-					moodTimelineRes.ok ? moodTimelineRes.json() : null
+					moodTimelineRes?.ok ? moodTimelineRes.json() : null
 				]);
 
+			if (check !== healthConsentCheck) return;
+			if (moodTimelineRes && [401, 403, 503].includes(moodTimelineRes.status)) {
+				clearInsights();
+				if (moodTimelineRes.status === 503) progressError = 'Kunde inte verifiera samtycket.';
+				return;
+			}
 			const payload = {
 				streak: streakPayload as StreakData | null,
 				milestones: milestonesPayload as MilestonesResponse | null,
@@ -955,9 +984,10 @@
 			};
 			applyProgressPayload(payload);
 		} catch {
+			if (check !== healthConsentCheck) return;
 			progressError = 'Kunde inte ladda Återblick just nu.';
 		} finally {
-			progressLoading = false;
+			if (check === healthConsentCheck) progressLoading = false;
 		}
 	}
 
@@ -1057,35 +1087,13 @@
 			localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
 		}
 		insightsVisible = true;
-		void refreshHealthConsent();
 
-		const onConsentStorage = (event: StorageEvent) => {
-			if (event.key === HEALTH_CONSENT_STORAGE_KEY || event.key === null) void refreshHealthConsent();
-		};
-		const onPageShow = (event: PageTransitionEvent) => {
-			if (event.persisted) void refreshHealthConsent();
-		};
-		let authRefreshTimer: number | undefined;
-		const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-			if (event !== 'USER_UPDATED' && event !== 'SIGNED_OUT' && event !== 'SIGNED_IN') return;
+		const stopWatching = watchDiaryAccess(clearInsights, loadProgressData, () => {
 			clearInsights();
-			window.clearTimeout(authRefreshTimer);
-			// Auth-anropet körs utanför Supabase-callbacken så att dess lås kan släppas.
-			if (event !== 'SIGNED_OUT') authRefreshTimer = window.setTimeout(refreshHealthConsent);
+			progressError = 'Du behöver vara inloggad för att öppna Återblick.';
 		});
-		window.addEventListener('storage', onConsentStorage);
-		window.addEventListener('focus', refreshHealthConsent);
-		window.addEventListener('pagehide', clearInsights);
-		window.addEventListener('pageshow', onPageShow);
-
 		return () => {
-			subscription.unsubscribe();
-			window.clearTimeout(authRefreshTimer);
-			window.removeEventListener('storage', onConsentStorage);
-			window.removeEventListener('focus', refreshHealthConsent);
-			window.removeEventListener('pagehide', clearInsights);
-			window.removeEventListener('pageshow', onPageShow);
-			clearInsights();
+			stopWatching();
 			cleanupSceneWatchers();
 		};
 	});
@@ -1119,6 +1127,16 @@
 
 	function clearInsights() {
 		healthConsentCheck++;
+		progressRequest?.abort();
+		progressRequest = null;
+		progressLoading = false;
+		loadedMoodSamples = [];
+		evening = undefined;
+		timelineNotice = '';
+		loadedHeatmapData = {};
+		loadedStreakData = null;
+		loadedMilestonesData = null;
+		loadedWeeklyEntries = loadedEntryCount = loadedActiveDays = loadedGrowthScore = loadedGrowthLevel = 0;
 		hasSensitiveDataConsent = false;
 		insightsRequest?.abort();
 		insightsRequest = null;
@@ -1130,16 +1148,7 @@
 
 	async function refreshHealthConsent() {
 		clearInsights();
-		const check = healthConsentCheck;
-		try {
-			const { data: { user }, error } = await supabase.auth.getUser();
-			if (check !== healthConsentCheck) return;
-			hasSensitiveDataConsent = !error && Boolean(
-				user && !user.is_anonymous && hasHealthConsentInMetadata(user.user_metadata)
-			);
-		} catch {
-			// Vid Auth-fel förblir vyn tom tills en ny kontroll lyckas.
-		}
+		await loadProgressData();
 	}
 
 	async function loadInsights() {
@@ -1157,7 +1166,7 @@
 			} = await supabase.auth.getSession();
 
 			if (insightsRequest !== insightsFetchController) return;
-			if (!session?.access_token) {
+			if (!session?.access_token || session.user.id !== data.helpfulReminderAccount?.id) {
 				clearInsights();
 				return;
 			}
@@ -1183,8 +1192,9 @@
 				| null;
 
 			if (insightsRequest !== insightsFetchController) return;
-			if (response.status === 401 || response.status === 403) {
+			if (response.status === 401 || response.status === 403 || response.status === 503) {
 				clearInsights();
+				if (response.status === 503) progressError = 'Kunde inte verifiera samtycket.';
 				return;
 			}
 			if (!response.ok || !result || !('analysis' in result)) {
@@ -1202,7 +1212,7 @@
 			loadedInsightsPeriod = requestedPeriod;
 
 			// Behåll befintligt öppningstillfälle utan att skicka analysresultat.
-			if (!hasTrackedInsightOpened && result.analysis.insights.length > 0) {
+			if (!hasTrackedInsightOpened) {
 				hasTrackedInsightOpened = true;
 				trackInsightOpened({ insight_type: 'diary_insights' });
 			}
@@ -1222,10 +1232,14 @@
 	}
 
 	async function acceptSensitiveDataConsent() {
+		const check = healthConsentCheck;
+		const { data: { user }, error: authError } = await supabase.auth.getUser();
+		if (authError || !user || user.is_anonymous || user.id !== data.helpfulReminderAccount?.id ||
+			check !== healthConsentCheck) throw new Error();
 		const { error } = await supabase.auth.updateUser({
 			data: { health_data_processing_consent: createHealthConsentRecord() }
 		});
-		if (error) throw error;
+		if (error) throw new Error();
 		grantSensitiveConsent();
 		await refreshHealthConsent();
 	}
@@ -1316,9 +1330,11 @@
 								{/key}
 							</section>
 						{/if}
-						<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
-							<PeriodSummaryCard />
-						</section>
+						{#if hasSensitiveDataConsent}
+							<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
+								<PeriodSummaryCard />
+							</section>
+						{/if}
 					{/if}
 					{#if isAnonymous}
 						<ProgressExamplePreview />
@@ -1346,7 +1362,7 @@
 							<p class="reflection-copy">MittPsyke kan visa vad som återkommer och vad som ofta fanns med under lättare dagar. Det räknas fram med fasta regler, utan AI.</p>
 							<ConsentGate
 								title="Se analys av dina mönster"
-								dataLabel="Dina sparade texter och humörvärden"
+								dataLabel="Dina sparade texter, humörvärden och val i kvällsincheckningar"
 								serviceLabel="MittPsykes regelbaserade mönsteranalys"
 									acceptLabel="Jag samtycker och vill se analysen"
 								onAccept={acceptSensitiveDataConsent}
@@ -1814,7 +1830,7 @@
 							</section>
 						{/if}
 						{#if !emptyProgress}
-							{#if !isAnonymous}
+							{#if !isAnonymous && hasSensitiveDataConsent && evening}
 								<!-- Kvällsincheckningens egen återblick. Strukturen i kvällarna, aldrig
 								     tanken användaren skrev och aldrig ihopvägd med dagbokens humör -
 								     en kväll har inget siffervärde för mående (se evening-patterns.ts). -->

@@ -18,7 +18,7 @@ export async function loadDiaryEntryCountResult(
 		.eq('user_id', userId);
 
 	if (error) {
-		console.error('Diary entry count load error:', error);
+		console.error('Diary entry count load error');
 		return { count: 0, status: 'error' };
 	}
 

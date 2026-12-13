@@ -1,3 +1,5 @@
+import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
+import { loadEveningPatternRows } from '$lib/server/evening-checkin';
 import { json } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
@@ -23,7 +25,7 @@ const STATS_TIMELINE_ROW_LIMIT = 2000;
 
 function errorResponse(message: string, status: number) {
 	const body: DiaryStatsTimelineErrorResponse = { success: false, error: message };
-	return json(body, { status });
+	return json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 function getAccessToken(authorizationHeader: string | null): string | null {
@@ -45,6 +47,16 @@ function toDate(value: string | null): string | null {
 }
 
 export const GET: RequestHandler = async ({ request }) => {
+	try {
+		return await readTimeline(request);
+	} catch {
+		return errorResponse('Could not load diary statistics.', 503);
+	}
+};
+
+async function readTimeline(request: Request) {
+	const denied = () => errorResponse('Samtycke krävs för att visa analysen.', 403);
+	if (!hasSensitiveConsentHeader(request)) return denied();
 	const token = getAccessToken(request.headers.get('authorization'));
 	if (!token) {
 		return errorResponse('Missing or invalid Authorization header.', 401);
@@ -67,9 +79,12 @@ export const GET: RequestHandler = async ({ request }) => {
 		error: userError
 	} = await supabase.auth.getUser();
 
-	if (userError || !user) {
+	if (userError || !user || user.is_anonymous) {
 		return errorResponse('Unauthorized.', 401);
 	}
+
+	const consent = user.user_metadata?.health_data_processing_consent;
+	if (!hasHealthConsentRecord(consent)) return denied();
 
 	// Hämtas nyast-först med gräns, sedan vänds ordningen - annars skulle en
 	// gräns på en äldst-först-fråga tysta bort de senaste inläggen för
@@ -106,5 +121,15 @@ export const GET: RequestHandler = async ({ request }) => {
 		data: timeline
 	};
 
-	return json(response, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
-};
+	// Bara Återblick behöver kvällar. Inga kvällsrader i sidans HTML.
+	const evening = request.headers.get('x-mittpsyke-evening') === '1'
+		? await loadEveningPatternRows(supabase, user.id)
+		: undefined;
+	const { data: { user: current }, error: verifyError } = await supabase.auth.getUser();
+	if (verifyError) return errorResponse('Could not verify current consent.', 503);
+	const record = current?.user_metadata?.health_data_processing_consent;
+	if (current?.id !== user.id || current.is_anonymous ||
+		!hasHealthConsentRecord(record) || record.timestamp !== consent.timestamp) return denied();
+
+	return json({ ...response, evening }, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
+}

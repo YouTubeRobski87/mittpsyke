@@ -42,11 +42,13 @@ Lättare dagar jämför fortfarande grupper av anteckningar med respektive utan 
 | 17 juni till 13 december 2026 | Juli till december | Juni till december |
 | Ett kvällstema valdes 6 av 20 kvällar mot 4 av 6 tidigare | Oftare | Mer sällan, båda nämnarna syns |
 
-## Integritet och nästa säkerhetsgranskning
+## Integritet i etapp 1.5
 
-- Insikter verifierar användare, ägarskap och aktuellt hälsosamtycke före läsningen och kontrollerar identitet och samtyckestid igen före svar. AI-berättelsens separata kontroll av AI-samtycke, urval, krisfilter och godkännande ligger kvar.
-- Tidslinjen verifierar token och filtrerar på ägare. Den saknar insiktsruttens uttryckliga avvisning av anonyma auth-konton och kontroll av aktuellt hälsosamtycke före och efter läsning. Återkallelse tömmer insikterna men ger inte motsvarande garanti för redan hämtade diagram och veckodata. Kvällsrader läses i sidladdningen för inloggat konto utan motsvarande kontroll i den läsaren. Prioritera en separat säkerhets-PR som täcker alla konsumenter, befintlig inloggning, kontobyte, återkallelse och svar som kommer sent. Ingen utökad behörighet har införts.
-- Insikter, tidslinje och kvällsmönster använder nu generiska fel eller status. De separata laddarna `diary-entry-count.ts` och `diary-activity-days.ts` loggar fortfarande hela felobjekt. Begränsa dessa i säkerhetsuppföljningen. Det finns ingen verifierad läcka av användartext i denna granskning. Händelsen för öppnade insikter skickar inte längre antal mönster eller sammanfattningsflagga. Själva händelsen är fortfarande villkorad av att innehåll finns och kan därför indirekt signalera det. Bedöm om händelsen ska tas bort i säkerhetsgranskningen.
+- Insikter och måendetidslinje kräver versionsheader, verifierad användare som inte är anonym och aktuellt hälsosamtycke. Frågorna filtrerar på ägaren. Precis före svar kontrolleras användaren och samtyckets tidsstämpel igen. Samma återkontroll gäller förhandsvisningen av dagbokstext och besked om för litet urval.
+- Bara Återblick begär kvällsmönster genom att sätta 'x-mittpsyke-evening' till 1 på tidslinjeanropet. Den befintliga läsaren hämtar datum, tema och val för kvällen. Inga kvällsrader följer med sidladdningen. Aktivitetsräkning och världens utveckling har kvar sina tidigare datavägar.
+- Återblick, Analys och dagbokens tidslinje rensar visade analysdata vid ändrat konto, utloggning, ändring av samtycke i annan flik och när sidan lämnas. Kontroll vid fokus och återställning från bakåtcache sker före ny visning. En äldre hämtning får inte fylla vyn igen. Ett pågående urval till AI-sammanfattningen kan därför behöva göras om vid flikbyte.
+- AI-samtycke är separat. Att öppna förhandsvisningen skickar inget till AI. När inställningarna har återkallat AI-samtycket sänds en tom BroadcastChannel-signal till öppna flikar på samma ursprung för att rensa sammanfattningen. Det finns ingen garanti för omedelbar signal på andra enheter eller utan kanalstöd. Servern kontrollerar fortsättningsvis båda samtyckena innan den anropar AI och innan resultatet lämnas ut.
+- Läsfel för antal och aktivitetsdagar loggas med fasta texter. Heatmap, streak och milstolpar lämnar inte ut databasens feltext. Öppningshändelsen för insikter är oberoende av antalet hittade mönster. Övrig loggning i världen och följeslagarna ingår inte i denna ändring.
 - Produktionsloggar, analysleverantör, faktisk RLS och lagrade användaruppgifter har inte undersökts. All testning av analysen använder syntetiskt underlag.
 
 ## Verifiering
