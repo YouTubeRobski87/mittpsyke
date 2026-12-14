@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
+import type { ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createIsolatedKitServer } from './support/isolated-kit-server';
 
 const chromePath = process.env.CHROME_BIN ?? (process.platform === 'win32'
 	? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -164,18 +165,16 @@ function reply(index: number, status: number, body: object) {
 beforeAll(async () => {
 	expect(existsSync(chromePath), 'Set CHROME_BIN to a local Chrome installation').toBe(true);
 	profile = await mkdtemp(join(tmpdir(), 'mittpsyke-diary-browser-'));
-	server = await createServer({
-		envDir: profile,
-		// Andra Vite-servrar i samma testkörning får inte utlösa en
-		// utvecklingsomladdning mitt i skrivandet. Testets egna reload är kvar.
-		cacheDir: join(profile, 'vite-cache'),
-		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0, hmr: false },
-		optimizeDeps: { entries: [
+	// Egen cache, egna genererade SvelteKit-filer och ingen HMR: andra
+	// testservrar kan inte utlösa en omladdning mitt i skrivandet, och den här
+	// servern skriver inte i repots .svelte-kit. Testets egna reload är kvar.
+	({ server, base } = await createIsolatedKitServer({
+		tempDir: profile,
+		optimizeEntries: [
 			'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/routes/dagbok/checkin/+page.svelte',
 			'src/routes/chat/+page.svelte',
 			'src/routes/dagbok/+page.svelte', 'src/routes/integritet/+page.svelte', 'src/routes/login/+page.svelte'
-		] },
+		],
 		plugins: [{
 			name: 'diary-browser-fixtures',
 			enforce: 'pre',
@@ -204,11 +203,7 @@ beforeAll(async () => {
 				});
 			}
 		}]
-	});
-	await server.listen();
-	const address = server.httpServer?.address();
-	if (!address || typeof address === 'string') throw new Error('Local Vite server unavailable');
-	base = 'http://127.0.0.1:' + address.port;
+	}));
 	chrome = spawn(chromePath, [
 		'--headless=new', '--no-sandbox', '--disable-background-networking', '--no-first-run',
 		'--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'

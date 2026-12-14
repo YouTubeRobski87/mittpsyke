@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { chromium, type Browser } from 'playwright-core';
-import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { createIsolatedKitServer } from './support/isolated-kit-server';
 
 const sharingPages = [
 	'/anonyma-berattelser',
@@ -64,13 +64,11 @@ function metadata(doc: Document) {
 
 it('keeps one owner for each singleton field in SSR and during client navigation', async () => {
 	const profile = await mkdtemp(join(tmpdir(), 'mittpsyke-metadata-'));
-	const vite = await createServer({
-		envDir: profile,
-		cacheDir: join(profile, 'vite-cache'),
-		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0, hmr: false },
-		// Discover dependencies before navigation so Vite does not reload the document.
-		optimizeDeps: { entries: ['src/routes/**/*.svelte'] },
+	// Egen cache och egna genererade SvelteKit-filer, ingen HMR. Beroendena
+	// förbehandlas före navigeringen så att Vite inte laddar om dokumentet.
+	const { server: vite, base } = await createIsolatedKitServer({
+		tempDir: profile,
+		optimizeEntries: ['src/routes/**/*.svelte'],
 		plugins: [{
 			name: 'metadata-auth-fixture',
 			enforce: 'pre',
@@ -109,10 +107,6 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 	});
 	let browser: Browser | undefined;
 	try {
-		await vite.listen();
-		const address = vite.httpServer?.address();
-		if (!address || typeof address === 'string') throw new Error('Missing local server');
-		const base = 'http://127.0.0.1:' + address.port;
 		const sitemap = await fetch(base + '/sitemap.xml');
 		expect(sitemap.status).toBe(200);
 		const xml = new JSDOM(await sitemap.text(), { contentType: 'application/xml' });
