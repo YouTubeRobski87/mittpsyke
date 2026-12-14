@@ -104,6 +104,10 @@
 					<strong>Stämningslogg:</strong> Notera ditt mående ibland och läs tillbaka när du vill se vad som återkommer.
 				</li>
 			</ul>
+			<p>
+				Vill du prova en av frågorna? Du kan <a class="context-link" href="/skriv">skriva en första rad</a>
+				medan du har den i tankarna.
+			</p>
 		</section>
 
 		<section class="section">

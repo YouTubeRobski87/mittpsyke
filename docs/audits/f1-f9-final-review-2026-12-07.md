@@ -34,12 +34,33 @@ Antal stödguider under respektive /guider-nav i kartan är ångest 15, depressi
 2. Av KBT-, depressions- och sömnguiderna hade bara /guider/sovproblem/svart-att-somna-angest en direktlänk till en enskild övning. Undersök en relevant frivillig övning från KBT-tekniker hemma och en lågtröskelväg från små steg vid nedstämdhet. Bevara källor, gränser mot vård och stödvägar.
 3. Följ ägarens Search Console-baslinje 5–11 december mot föregående sju dagar. Klick 187 → 206, exponeringar 18 500 → 17 200, CTR 1,0 → 1,2 procent, position 13,7 → 15,1. Oktober 693 och november 824 klick. Följ särskilt /chatta-anonymt, överstimulering, kvällsångest, grounding och brist på ork. Jämför 28 dagar mot föregående 28 och följ upp efter 90 dagar per fråga, sida och enhet. Kontrollera Google-vald canonical, indexerade respektive uteslutna adresser och sitemapfel. Ingen direkt GSC-verifiering eller belagd orsak till svängningarna. Avvikande Supermetrics-resultat får inte användas för prioritering innan de har verifierats mot Search Console.
 
-### Prioriterad uppföljning efter F5
+### F1/F9 efter F5 – lokalt förslag 14 december
 
-1. Bedöm en kontextuell väg till /skriv från en guide med skrivfrågor. Kontrollera gäststart och inloggad omdirigering.
-2. Utvärdera om /samtalsstod-utan-vantetid fyller ett eget behov under väntan på vård. Avvakta med dubblerande länkar till /ai-samtalsstod-online. Lämna /premium orörd tills tjänsten är lanserad.
-3. Granska /depression, /guider/depression och undersidorna nedstamdhet, nedstamdhet-och-relationer samt trotthet-och-meningsloshet utifrån läsarens uppgift. Kräv verifierade fråge- och siddata före slutsatser om konkurrens.
-4. Prioritera befintliga KBT-, sömn- och depressionsguider. Behåll den etablerade artikeln om överstimulering och dess adress.
+Basen är 04144644. Antalen ovan avser inventeringen före dessa ändringar. De sex nya länkarna finns i serverns HTML på fem sidor. Inga länkar i huvudmenyn, befintliga vägar till dagboken eller länkar till övningsbiblioteket har bytts ut.
+
+| Läsarens uppgift | Ny väg |
+| --- | --- |
+| Prova en skrivfråga från /guider/dagbok-och-reflektion | /skriv med lokal skrivyta för gäster. Inloggade kommer till /dagbok/checkin#skriv-sjalv. Ingen fråga eller egen text skickas med i länken. |
+| Förstå vad AI-stöd kan erbjuda under väntan på vård | /psykiskt-stod-online länkar till /samtalsstod-utan-vantetid i resurslistan. Länktexten namnger AI. Målet beskriver tillgänglighet och gränser mot vården. Behåll sidan som information innan läsaren väljer om hen vill chatta. |
+| Pröva en tanke från /guider/kbt/kbt-tekniker-hemma | /ovningar/tankefallor-kartlaggning |
+| Skriva ner det som kan vänta till i morgon från /guider/sovproblem/kan-inte-sova-stress | /ovningar/dagens-avslut-reflektion. Behåll /guider/sovproblem/stress-och-somn för fördjupning. |
+| Välja ett litet steg från /guider/depression/sma-steg-vid-nedstamdhet | /skriv för fri text eller /ovningar/daglig-reflektionsmall för den som vill ha en fråga. |
+
+#### Fem ingångar inom nedstämdhet
+
+| Sida | Huvuduppgift och bedömning |
+| --- | --- |
+| /depression | Söka samtalsstöd vid depression. Behåll vägen vidare till guiderna. |
+| /guider/depression | Hitta rätt fördjupning utifrån läsarens situation. Behåll som nav. |
+| /guider/depression/nedstamdhet | Förstå skillnaden mellan nedstämdhet och depression. Behåll källor och vårdhänvisningar. |
+| /guider/depression/nedstamdhet-och-relationer | Hitta ord för hur kontakt och närhet påverkas. Behåll den särskilda relationsfrågan. |
+| /guider/depression/trotthet-och-meningsloshet | Känna igen brist på ork och hitta vidare till små steg. Den länken finns redan. |
+
+Kontrollera även /nedstamdhet och /hjalp-vid-depression-online vid jämförelse av samtalsingångarna. Uppgifterna ovan bygger på sidornas innehåll. Verifiera i Search Console vilka sidor som visas för samma sökfråga, per enhet över två jämförbara 28-dagarsperioder. Kontrollera klick, exponeringar, CTR och position innan ändringar av titlar, adresser eller sammanslagningar. Ingen verifierad kannibalisering. Supermetrics har inte använts. Behåll överstimuleringsartikeln oförändrad och vänta med /premium tills tjänsten lanserats.
+
+Lokalt prov med syntetisk inloggning i testmiljön och gästläge för länkarna. Alla sex länkar förekom en gång per källsida i HTML. Målen svarade med direkt 200 och egen canonical. Chromium visade synligt tangentbordsfokus och ingen horisontell överströmning vid 360 och 1280 pixlar. Befintliga tester täcker omdirigering för inloggade och lokal skrivyta för gäster. Produktionskontroll återstår efter eventuell publicering.
+
+npm run check gav noll fel och varningar. Samtliga 52 riktade tester passerade. I Windows stoppades förtesterna till bygget av CRLF i scripts/check-schema.mjs och en tidsgräns i sitemap-testet. Sitemap-testet passerade vid riktad körning. I en separat Linux-kopia med LF i kontrollskriptet passerade npm run build med 3 402 godkända och 10 överhoppade tester. Inga testgränser ändrades.
 
 ### AI-synlighet och redaktionell transparens
 

@@ -564,6 +564,7 @@ Vid akut fara, ring <a href="tel:112">112</a>. Sök hjälp i vården om du har t
 			{ label: 'Psykisk hälsa och suicidprevention – Socialstyrelsen', url: 'https://www.socialstyrelsen.se/kunskapsstod-och-regler/omraden/psykisk-ohalsa/' },
 			{ label: 'Om psykisk hälsa – Folkhälsomyndigheten', url: 'https://www.folkhalsomyndigheten.se/vara-amnesomraden/psykisk-halsa/om-psykisk-halsa/' }
 		],
+		content: `Vad känns möjligt just nu? Det kan räcka att skriva ett enda ord om vad du behöver. Du kan <a class="underline" href="/skriv">öppna skrivytan</a> eller välja en fråga ur <a class="underline" href="/ovningar/daglig-reflektionsmall">mallen för daglig reflektion</a>.`,
 		faqs: [
 			{
 				question: 'Varför hjälper små steg battre an stora planer?',
@@ -2266,6 +2267,7 @@ Du behöver inte ha nått botten för att det ska vara okej att be om hjälp.`,
 			{ label: 'Sömnen är viktig för hälsan – 1177 Vårdguiden', url: 'https://www.1177.se/liv--halsa/stresshantering-och-somn/somnen-ar-viktig-for-din-halsa/' },
 			{ label: 'Psykisk hälsa – Folkhälsomyndigheten', url: 'https://www.folkhalsomyndigheten.se/vara-amnesomraden/psykisk-halsa/' }
 		],
+		content: `Om morgondagens uppgifter snurrar i huvudet kan du skriva ner en sak som får vänta till i morgon. Vill du ha fler frågor att utgå från finns en <a class="underline" href="/ovningar/dagens-avslut-reflektion">kort reflektionsmall för kvällen</a>.`,
 		faqs: [
 			{
 				question: 'Varför hindrar stress mig från att sova?',
@@ -3347,6 +3349,7 @@ Du behöver inte ha alla svar nu. Det kan räcka att börja vara ärlig mot dig 
 			{ label: 'KBT – 1177 Vårdguiden', url: 'https://www.1177.se/behandlingar--hjalpmedel/behandlingar-vid-psykiska-besvar/kognitiv-beteendeterapi-kbt/' },
 			{ label: 'Psykisk hälsa – Folkhälsomyndigheten', url: 'https://www.folkhalsomyndigheten.se/vara-amnesomraden/psykisk-halsa/' }
 		],
+		content: `Välj en vardagssituation och skriv ner den första tanke som dök upp. Vad vet du om det som hände och vad gissar du? Om du vill undersöka tanken närmare kan du <a class="underline" href="/ovningar/tankefallor-kartlaggning">kartlägga tankefällor i en egen situation</a>.`,
 		faqs: [
 			{
 				question: 'Kan jag göra KBT utan terapeut?',
