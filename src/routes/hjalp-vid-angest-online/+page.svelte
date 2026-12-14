@@ -1,20 +1,21 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import PublicTrustPanel from '$lib/components/PublicTrustPanel.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/hjalp-vid-angest-online" />
 
+<SocialText
+	title="Hjälp vid ångest online | MittPsyke"
+	description="När ångest känns överväldigande kan du börja anonymt och få stöd i lugn takt."
+/>
+
 <svelte:head>
 	<title>Hjälp vid ångest online | Samtal, dagbok och övningar | MittPsyke</title>
 	<meta
 		name="description"
 		content="Få hjälp vid ångest online med samtalsstöd, dagbok, guider och övningar. Ett tryggt första steg när ångest tar mycket plats."
-	/>
-	<meta property="og:title" content="Hjälp vid ångest online | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När ångest känns överväldigande kan du börja anonymt och få stöd i lugn takt."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />

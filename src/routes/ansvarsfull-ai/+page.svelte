@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
@@ -6,15 +7,21 @@
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	const pageTitle = "Ansvarsfull AI | MittPsyke";
+	const pageDescription =
+		"Så använder MittPsyke AI ansvarsfullt inom psykisk hälsa: säkerhetsnät före varje AI-svar, tydliga gränser och mänsklig kontroll över innehållet.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/ansvarsfull-ai" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Ansvarsfull AI | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Så använder MittPsyke AI ansvarsfullt inom psykisk hälsa: säkerhetsnät före varje AI-svar, tydliga gränser och mänsklig kontroll över innehållet."
+		content={pageDescription}
 	/>
 </svelte:head>
 

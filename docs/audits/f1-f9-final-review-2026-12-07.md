@@ -1,5 +1,91 @@
 # MittPsyke – Slutrapport för F1–F9
 
+## Uppföljning 14 december 2026
+
+Utgångspunkt är origin/main 87ed6ff0. Avsnitten från 7 december nedan är historik. Status i tabellen avser tidigare leveranser. Länkarna går till godkänd CI efter merge. Produktionskontrollen gäller synliga svar från mittpsyke.se, inte exakt driftsatt commit, Googles index eller resultat för inloggade konton.
+
+| Fynd | Implementerat och mergat | Produktionsbevis och återstående kontroll |
+| --- | --- | --- |
+| F1 Sitemap | [#195](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47248403422) | Katalogen och 270 URL:er fungerar publikt. Kontrollera indexering i Search Console. |
+| F2 Dagboksadress | #195 | /blogg/anonym-dagbok-online ger 200 med egen canonical. Artikeln, guiden och skrivstarten har olika uppgifter. |
+| F3 Integritet | [#196](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47290268068) | Publik skrivstart skiljer lokal text från AI. Ingen ny granskning av leverantörernas behandling. |
+| F4 Källstöd | [#197](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47299285511) | Depressionsguider och ADHD-artikel nåbara. Källornas medicinska innehåll har inte omprövats. |
+| F5 Metadata | [#198](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47699335061) | Den tidigare dubblettfixen syns publikt. Kompletteringen beskrivs nedan. |
+| F6 Bilder | [#199](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47710799047) | Publika bildvarianter finns. Kontrollera fältdata separat. |
+| F7 Lagring och samtycke | [#200](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47719951829), [#203](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47826395296), [#220](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/49172929223) | Två skyddade API:er nekar åtkomst. Återkallelse, cookies hos tredje part och produktionsbehörigheter är inte verifierade av detta prov. |
+| F8 Upplevelse | [#201](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47757482301) | Tidigare driftsättning ägarbekräftad. Se F8 för AI-märkning, Återblick, berättelser, stödvägar och tillgänglighet. |
+| F9 Intention | [#202](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47768261792), [#205](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/48257263746) | Dagbokens nya titel och länken till ämnessidan finns publikt. Återanvänd insatserna om sorg, gränser och empati i [Organic Growth](organic-growth-v1-1.md). Ingen verifierad trafikeffekt. |
+
+### F1 och Soro
+
+Publika GET utan inloggning gav 200 för robots.txt och sitemap.xml. Alla 270 unika sitemap-adresser gav direkt 200, en självpekande canonical, en title, en description och en uppsättning OG- och Twitter-fält. Inget noindex i HTML och ingen X-Robots-Tag i separata HEAD-svar. /guider/ gav 308 till /guider. Kampanjparametern på /chatta-anonymt föll bort i canonical, medan /blogg?page=2 behöll sin sidparameter.
+
+[Soro-manifestet](soro-migration-manifest-2026-12-04.json) omfattar 94 poster, varav 72 publicerade, 21 omdirigerade och en arkiverad. För de 24 källsökvägar utanför kartan gav 21 en 301 direkt till en 200-adress i kartan. Tre varianter gav 200 med normaliserad canonical, nämligen /blogg/Digital-aterhamtning, /blogg/Samtalsst%C3%B6d-vid-oro och /blogg/%2Fblogg%2Fskriva-dagbok-online-sortera-tankar. Utred behovet av 301 mot historiska klick och inlänkar innan någon adress ändras.
+
+Länkgrafen använder alla interna a-href i SSR inklusive global navigation, avkodade sökvägar utan fragment, frågeparametrar och självlänkar. Inga 4xx eller 5xx i de prövade målen. /guider/stress-utmattning och /sa-arbetar-vi-med-innehall går via ett hopp till /guider/stress respektive /redaktionell-metod. /skriv, /ai-samtalsstod-online, /premium och /samtalsstod-utan-vantetid saknade inkommande länkar från de övriga 269 sidorna. Kontrollera avsedd publik roll före nya länkar. JS-knappar, externa länkar och länkar från andra källor ingår inte.
+
+Privata prov utan session gav 303 till inloggning för /analys, /dagbok/checkin och /dashboard/kvallsstugan. /dashboard går via Kvällsstugan till inloggning. /login, /framsteg, /dashboard/installningar och /chat har noindex. /api/diary/insights och /api/diary/stats-timeline gav 403 och private, no-store. Inga personliga data användes. Noindex ersätter inte åtkomstkontroll.
+
+### F9 och sökintention
+
+Antal stödguider under respektive /guider-nav i kartan är ångest 15, depression 5, stress 12, trauma 5, sömnproblem 6, självkänsla 10, panikattack 5, ensamhet 4, övertänkande 5 och KBT 5. Alla 72 hade länkar i båda riktningar mellan nav och undersida. Överstimulering har en etablerad artikel i Oro och stress med fem inkommande länkar i grafen. Artikeln länkar till två stressguider. Ingen av stressguiderna länkar tillbaka direkt. Pröva en kontextuell returlänk från guiden om mental överbelastning före ett nytt nav.
+
+1. Jämför sökfrågor för /guider/sovproblem/kan-inte-sova-stress och /guider/sovproblem/stress-och-somn. Skilj hjälp i kväll från långsiktig förståelse. Kontrollera även paret orkar-ingenting under ensamhet och varfor-orkar-jag-ingenting under stress samt kvällsångest och praktisk kvällsoro. Liknande rubriker bevisar inte kannibalisering.
+2. Av KBT-, depressions- och sömnguiderna hade bara /guider/sovproblem/svart-att-somna-angest en direktlänk till en enskild övning. Undersök en relevant frivillig övning från KBT-tekniker hemma och en lågtröskelväg från små steg vid nedstämdhet. Bevara källor, gränser mot vård och stödvägar.
+3. Följ ägarens Search Console-baslinje 5–11 december mot föregående sju dagar. Klick 187 → 206, exponeringar 18 500 → 17 200, CTR 1,0 → 1,2 procent, position 13,7 → 15,1. Oktober 693 och november 824 klick. Följ särskilt /chatta-anonymt, överstimulering, kvällsångest, grounding och brist på ork. Jämför 28 dagar mot föregående 28 och följ upp efter 90 dagar per fråga, sida och enhet. Kontrollera Google-vald canonical, indexerade respektive uteslutna adresser och sitemapfel. Ingen direkt GSC-verifiering eller belagd orsak till svängningarna. Avvikande Supermetrics-resultat får inte användas för prioritering innan de har verifierats mot Search Console.
+
+### Prioriterad uppföljning efter F5
+
+1. Bedöm en kontextuell väg till /skriv från en guide med skrivfrågor. Kontrollera gäststart och inloggad omdirigering.
+2. Utvärdera om /samtalsstod-utan-vantetid fyller ett eget behov under väntan på vård. Avvakta med dubblerande länkar till /ai-samtalsstod-online. Lämna /premium orörd tills tjänsten är lanserad.
+3. Granska /depression, /guider/depression och undersidorna nedstamdhet, nedstamdhet-och-relationer samt trotthet-och-meningsloshet utifrån läsarens uppgift. Kräv verifierade fråge- och siddata före slutsatser om konkurrens.
+4. Prioritera befintliga KBT-, sömn- och depressionsguider. Behåll den etablerade artikeln om överstimulering och dess adress.
+
+### AI-synlighet och redaktionell transparens
+
+Interwebsites originalrapport kunde inte identifieras. Ägarens återgivning i [F8](f8-user-experience-2026-12-07.md) och tidigare granskningar är sekundärunderlag. Inga externa AI-poäng har antagits. I lokal SSR på 270 adresser fanns 270 Organization, 270 WebApplication, 158 BreadcrumbList, 107 BlogPosting, en Article och 87 FAQPage. Ingen WebSite på toppnivå. JSON-LD gick att tolka. Kontrollera eventuell WebSite på startsidan i separat uppgift. Artikelprov visar MittPsyke-redaktionen med länk till redaktionell metod. Behåll synliga svar, namngiven avsändare och kontrollerbara källor. [Google om artikeldata](https://developers.google.com/search/docs/appearance/structured-data/article) och [ändringslogg om borttagna FAQ-resultat](https://developers.google.com/search/updates).
+
+[robots.txt](https://mittpsyke.se/robots.txt) tillåter generellt crawl. [llms.txt](https://mittpsyke.se/llms.txt) svarar 200 med sju länkar men använder äldre namnet Framsteg. [Google](https://developers.google.com/search/docs/appearance/ai-features) kräver ingen sådan fil för AI-sök. [OpenAI](https://developers.openai.com/api/docs/bots/) skiljer OAI-SearchBot för sök från GPTBot för modellträning. [Google-Extended](https://developers.google.com/crawling/docs/google-extended) styr viss Gemini-användning separat från Google Search. Ta separat ställning till träningsåtkomst. Varken filen eller strukturerade data garanterar citering eller placering.
+
+
+Samtliga 107 BlogPosting har författare och publiceringsdatum. På /nar-familjen-ar-i-kris finns i stället Article med utgivare och ändringsdatum. Fastställ verklig författare och ursprungligt publiceringsdatum redaktionellt innan komplettering.
+
+### F5 – komplettering av delningsfält
+
+De tidigare dubbla taggarna kunde inte reproduceras. Sidhuvudet i rotlayouten hämtade däremot sociala standardtexter när sidor hade egna söktexter i Svelte utan motsvarande siddata. Tio informationssidor fick generiska OG- och Twitter-texter. Elva landningar hade egen OG-text men ärvde generisk Twitter-titel. Åtta av dessa ärvde även beskrivningen. Den nya komponenten SocialText delar befintliga texter mellan plattformarna. Tre befintliga specifika Twitter-beskrivningar kommer fortsatt från siddata. seo-head-ownership.ts håller layoutens reservfält separata. Inga nya externa anrop.
+
+På /skriv lade både +page.js och layouten till varumärket. Titeln ”Skriv lokalt eller chatta med AI | MittPsyke | MittPsyke” slutar nu med en enda ”| MittPsyke” i HTML, OG och Twitter. Det är den enda ändrade söktiteln.
+
+| Fält i lokalt SSR-prov | Unika värden före | Efter | Ändrade URL:er |
+| --- | ---: | ---: | ---: |
+| title | 270 | 270 | 1 |
+| description | 270 | 270 | 0 |
+| og:title | 261 | 270 | 11 |
+| og:description | 261 | 270 | 10 |
+| twitter:title | 250 | 270 | 22 |
+| twitter:description | 253 | 270 | 18 |
+
+Lokala SSR-svar från ren main och förslaget jämfördes för samtliga 270 sökvägar med syntetisk auth. Produktionsvärdena för ovanstående fält matchade baslinjen. Samtliga lokala svar gav 200. Canonical, robots, JSON-LD, korttyp och bilder förblev oförändrade. Inga ändringar i CMS, innehåll, interna länkar, spårning, samtycke, produktfunktioner eller databas. Chromium jämförde SSR och klientnavigering på de berörda sidorna, dynamiska mallar och syntetiska privata vyer. Statiska dagboksguider saknar uttryckligt robots-fält både före och efter, dynamiska guider behåller index, follow.
+
+Slutprov lokalt i Linux med syntetisk testmiljö. 68 riktade tester godkända, npm run check utan fel eller varningar, utökat Chromium-prov godkänt och npm run build godkänt med 3 396 passerade enhetstester. Tio databasberoende exporttester överhoppade. Första basbygget stoppades av det tidigare kända CRLF-felet i scripts/check-schema.mjs. LF användes enbart i Linux-kopian. GitHub CI och drift för detta förslag återstår.
+
+### F6 – kontroll utan kodändring
+
+I produktions-HTML hade 120 av 120 img-element alt-attribut. Textens relevans behöver fortfarande bedömas per motiv. 13 hade lazy loading, en hög hämtningsprioritet och en låg. Sex hade både bredd och höjd angivna på img-elementet. Även picture/source används för WebP. Se [F6](f6-image-optimization-2026-12-06.md) för AVIF-provet och de sju WebP-varianterna. /blogg skickade max-age 300, s-maxage 3600 och stale-while-revalidate 86400. Layouten laddar Supabase dynamiskt. Mät nyttan av övrig JavaScript per route innan uppdelning.
+
+Lokalt labb med Chromium, 390 × 844, DPR 1, reducerad rörelse, ny kontext, bara lokal trafik och ingen strypning. En mätning två sekunder efter laddning per sida i produktionsbygget före suffixrättelsen på /skriv. JavaScript uppskattat via resursnamn med .js. Inga resultat för verkliga besökare eller tillförlitligt INP i detta prov.
+
+| Sida | LCP ms | CLS | JS byte | Bildbyte |
+| --- | ---: | ---: | ---: | ---: |
+| /blogg | 292 | 0,00022 | 87 206 | 287 894 |
+| ADHD-artikeln om läkemedel och dödlighet | 228 | 0 | 93 151 | 19 232 |
+| /anonym-dagbok-online | 180 | 0 | 88 452 | 0 |
+| /guider/kbt | 200 | 0 | 145 167 | 0 |
+
+Efter granskning och eventuell release, verifiera de 22 delningskorten live. Prioritera sedan F1:s länkvägar, F9:s frågepar och F6 utifrån mobil och dator i Core Web Vitals. Följ 75:e percentilen för LCP, INP och CLS. Fältdata, bildmotiv och körning på fysisk mobil återstår.
+
+## Historisk granskning 7 december
+
 7 december 2026. F1–F8 finns i den verifierade main-revisionen `aab0fd0510380fbf419833b53a81d7f39e5a24d5`. F9 ligger i arbetsytan på `codex/f9-search-intent` för slutgranskning. Den här rapporten sammanfattar leveranserna och deras verifieringsgränser. [Senaste gröna main-CI i granskningen](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/47757482301)
 
 ## Implementerat per fynd

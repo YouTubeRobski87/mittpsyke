@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 
 	const faqItems = [
@@ -60,18 +61,15 @@
 
 <SEO canonical="https://mittpsyke.se/guider/anonym-dagbok-online" />
 
+<SocialText
+	title="Så kan anonym dagbok online hjälpa dig att sortera tankar | MittPsyke"
+	description="Anonym dagbok kan hjälpa dig sortera tankar när allt känns rörigt. Läs om hur skrivandet fungerar och när det hjälper mest."
+/>
+
 <svelte:head>
 	<title>Så kan anonym dagbok online hjälpa dig att sortera tankar | MittPsyke</title>
 	<meta
 		name="description"
-		content="Anonym dagbok kan hjälpa dig sortera tankar när allt känns rörigt. Läs om hur skrivandet fungerar och när det hjälper mest."
-	/>
-	<meta
-		property="og:title"
-		content="Så kan anonym dagbok online hjälpa dig att sortera tankar | MittPsyke"
-	/>
-	<meta
-		property="og:description"
 		content="Anonym dagbok kan hjälpa dig sortera tankar när allt känns rörigt. Läs om hur skrivandet fungerar och när det hjälper mest."
 	/>
 	<meta property="og:type" content="website" />

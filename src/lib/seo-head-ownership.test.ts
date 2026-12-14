@@ -4,7 +4,7 @@ import { getPageHeadOwnership } from './seo-head-ownership';
 const pages = import.meta.glob<string>('/src/routes/**/+page.svelte', {
 	eager: true, import: 'default', query: '?raw'
 });
-const components = import.meta.glob<string>('/src/lib/components/{ChatPage,SeoHead,SeoSupportPage,landing/AnxietyLandingPage}.svelte', {
+const components = import.meta.glob<string>('/src/lib/components/{ChatPage,SocialText,SeoHead,SeoSupportPage,landing/AnxietyLandingPage}.svelte', {
 	eager: true, import: 'default', query: '?raw'
 });
 

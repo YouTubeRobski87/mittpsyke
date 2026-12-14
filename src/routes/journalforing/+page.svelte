@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
+	import { page } from '$app/state';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
@@ -31,15 +33,16 @@
 
 <SEO canonical="https://mittpsyke.se/journalforing" />
 
+<SocialText
+	title="Dagboksskrivande för psykisk hälsa – MittPsyke"
+	description="Att skriva dagbok kan vara ett enkelt sätt att reflektera, sortera tankar och se mönster över tid. MittPsyke gör det lätt att börja skriva på svenska."
+	twitterDescription={page.data.description}
+/>
+
 <svelte:head>
 	<title>Dagboksskrivande för psykisk hälsa – MittPsyke</title>
 	<meta
 		name="description"
-		content="Att skriva dagbok kan vara ett enkelt sätt att reflektera, sortera tankar och se mönster över tid. MittPsyke gör det lätt att börja skriva på svenska."
-	/>
-	<meta property="og:title" content="Dagboksskrivande för psykisk hälsa – MittPsyke" />
-	<meta
-		property="og:description"
 		content="Att skriva dagbok kan vara ett enkelt sätt att reflektera, sortera tankar och se mönster över tid. MittPsyke gör det lätt att börja skriva på svenska."
 	/>
 	<meta property="og:type" content="website" />

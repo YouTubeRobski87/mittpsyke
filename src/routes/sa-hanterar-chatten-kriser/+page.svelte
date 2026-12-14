@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
@@ -13,15 +14,21 @@
 	//   chatthistoriken    ChatWindow.svelte (persistHistory: localStorage och
 	//                      chat_history för inloggade, inget för gäster)
 	// Ändras spärren ska sidan ändras i samma PR. Se crisis-page.test.ts.
+
+	const pageTitle = "Så hanterar chatten kriser | MittPsyke";
+	const pageDescription =
+		"Hur MittPsykes chatt upptäcker tecken på kris, vad som händer då och vilka begränsningar säkerhetsspärren har. Vid akut fara, ring 112.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/sa-hanterar-chatten-kriser" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Så hanterar chatten kriser | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Hur MittPsykes chatt upptäcker tecken på kris, vad som händer då och vilka begränsningar säkerhetsspärren har. Vid akut fara, ring 112."
+		content={pageDescription}
 	/>
 </svelte:head>
 

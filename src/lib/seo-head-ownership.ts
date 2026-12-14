@@ -35,7 +35,6 @@ const summaryCardHead = new Set([
 	'/hjalp-vid-angest-online',
 	'/humorsparning',
 	'/journalforing',
-	'/kbt',
 	'/samtalsstod-utan-vantetid/samtalsstod-vid-trauma'
 ]);
 
@@ -44,11 +43,22 @@ const standaloneSocialUrlHead = new Set([
 	'/tiktok'
 ]);
 
-const descriptionHead = new Set([
+const pageSocialText = new Set([
 	'/anonyma-berattelser',
-	'/anonyma-berattelser/dela',
 	'/ansvar',
 	'/ansvarsfull-ai',
+	'/feedback',
+	'/for-organisationer',
+	'/integritet',
+	'/om-skaparen',
+	'/redaktionell-metod',
+	'/sa-hanterar-chatten-kriser',
+	'/tillganglighet'
+]);
+
+const descriptionHead = new Set([
+	...pageSocialText,
+	'/anonyma-berattelser/dela',
 	'/artiklar/soro',
 	'/avregistrera',
 	'/blogg',
@@ -56,19 +66,12 @@ const descriptionHead = new Set([
 	'/blogg/kbt-dagbok-vs-fri-journalforing',
 	'/blogg/vad-ar-journalterapi',
 	'/cookies-och-leverantorer',
-	'/feedback',
-	'/for-organisationer',
 	'/guider-seo',
 	'/guider-seo/[pillar]/[guide]',
-	'/integritet',
 	'/kontakt',
 	'/kontakt-och-villkor',
-	'/om-skaparen',
-	'/redaktionell-metod',
 	'/sa-arbetar-vi-med-innehall',
 	'/sa-fungerar-mittpsyke',
-	'/sa-hanterar-chatten-kriser',
-	'/tillganglighet'
 ]);
 
 const titleOnlyHead = new Set([
@@ -101,18 +104,18 @@ export function getPageHeadOwnership(routeId: string | null) {
 	const id = routeId ?? '';
 	const fullSocial = completeSocialHead.has(id);
 	const chat = id === '/chat' || id === '/chat/[category]';
-	const summary = summaryCardHead.has(id);
+	const summary = summaryCardHead.has(id) || id === '/kbt';
 	const ownUrl = standaloneSocialUrlHead.has(id);
 	const ownSocialText = fullSocial || chat || summary || ownUrl || id === '/guider-seo/[pillar]';
 	const description = (ownSocialText && id !== '/4-7-8-andning-ovning') || descriptionHead.has(id);
 	return {
 		title: description || ownSocialText || titleOnlyHead.has(id),
 		description,
-		ogText: ownSocialText,
+		ogText: ownSocialText || pageSocialText.has(id),
 		ogType: fullSocial || chat || summary || id === '/blogg',
 		ogUrl: fullSocial || ownUrl,
 		twitterCard: fullSocial || summary,
-		twitterText: fullSocial || chat,
+		twitterText: fullSocial || chat || pageSocialText.has(id) || summaryCardHead.has(id),
 		robots: privateRobotsHead.has(id)
 	};
 }

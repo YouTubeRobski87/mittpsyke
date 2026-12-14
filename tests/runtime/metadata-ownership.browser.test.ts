@@ -6,6 +6,30 @@ import { chromium, type Browser } from 'playwright-core';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 
+const sharingPages = [
+	'/anonyma-berattelser',
+	'/ansvar',
+	'/ansvarsfull-ai',
+	'/feedback',
+	'/for-organisationer',
+	'/integritet',
+	'/om-skaparen',
+	'/redaktionell-metod',
+	'/sa-hanterar-chatten-kriser',
+	'/tillganglighet',
+	'/4-7-8-andning-ovning',
+	'/andningsovningar-mot-angest',
+	'/anonym-dagbok-online',
+	'/digital-dagbok-for-maende',
+	'/exponering-ovningar-mot-angest',
+	'/guider/anonym-dagbok-online',
+	'/guider/dagbok-och-reflektion',
+	'/hjalp-vid-angest-online',
+	'/humorsparning',
+	'/journalforing',
+	'/samtalsstod-utan-vantetid/samtalsstod-vid-trauma'
+];
+
 const pages = [
 	'/', '/guider', '/guider/angest', '/guider/angest/angest-pa-kvallen',
 	'/blogg', '/blogg/anonym-dagbok-online',
@@ -102,7 +126,7 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 			expect(path, String(family)).toBeDefined();
 			return path!;
 		});
-		const journey = [...pages, ...siblingRoutes, '/chat', '/'];
+		const journey = [...pages, ...sharingPages, ...siblingRoutes, '/chat', '/'];
 		const snapshots = new Map<string, ReturnType<typeof metadata>>();
 		for (const path of new Set([...journey, ...privatePages])) {
 			const response = await fetch(base + path, {
@@ -121,7 +145,7 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 			}
 			expect(placeholder, path).toBeNull();
 			if (path === '/dashboard/kvallsstugan') expect(fields.title).toEqual(['Kvällstugan – MittPsyke']);
-			expect(fields.robots ?? [], path).toEqual(robots[path] ? [robots[path]] : path.startsWith('/guider') || path.startsWith('/ovningar/') ||
+			expect(fields.robots ?? [], path).toEqual(robots[path] ? [robots[path]] : (path.startsWith('/guider') && !staticGuidePaths.has(path)) || path.startsWith('/ovningar/') ||
 				['/ovningar', '/psykiskt-stod-online'].includes(path) ? ['index, follow'] : []);
 			expect(fields.link ?? [], path).toEqual(['https://mittpsyke.se' + path.split('?')[0]]);
 			const structuredData = fields.script.map((item) => JSON.parse(item));
@@ -131,6 +155,19 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 				const article = structuredData.find((item) => item['@type'] === 'BlogPosting');
 				expect(article, path).toBeDefined();
 				expect(fields['og:image'], path).toEqual([article.image]);
+			}
+			if (path === '/skriv') {
+				for (const key of ['title', 'og:title', 'twitter:title']) {
+					expect(fields[key], key).toEqual(['Skriv lokalt eller chatta med AI | MittPsyke']);
+				}
+			}
+			if (sharingPages.includes(path)) {
+				expect(fields.robots ?? [], path).toEqual([]);
+				expect(fields['twitter:title'], path).toEqual(fields['og:title']);
+				expect(fields['og:title'], path).not.toContain('MittPsyke – Psykiskt stöd online');
+				for (const key of ['og:description', 'twitter:description']) {
+					expect(fields[key][0], path).not.toContain('Digitalt stöd för att skriva, reflektera och se mönster över tid.');
+				}
 			}
 			if (path.startsWith('/chat')) {
 				expect(fields['twitter:title']).toEqual(fields['og:title']);
