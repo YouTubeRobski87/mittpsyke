@@ -148,8 +148,14 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 			expect(fields.robots ?? [], path).toEqual(robots[path] ? [robots[path]] : (path.startsWith('/guider') && !staticGuidePaths.has(path)) || path.startsWith('/ovningar/') ||
 				['/ovningar', '/psykiskt-stod-online'].includes(path) ? ['index, follow'] : []);
 			expect(fields.link ?? [], path).toEqual(['https://mittpsyke.se' + path.split('?')[0]]);
-			const structuredData = fields.script.map((item) => JSON.parse(item));
-			expect(structuredData.map((item) => item['@type']), path).toContain('Organization');
+			// Sajtens noder ligger i ett gemensamt @graph; plocka ut dem som egna block.
+			const structuredData = fields.script.flatMap((item) => {
+				const parsed = JSON.parse(item);
+				return Array.isArray(parsed['@graph']) ? parsed['@graph'] : [parsed];
+			});
+			const types = structuredData.map((item) => item['@type']);
+			expect(types, path).toContain('Organization');
+			expect(types.filter((type) => type === 'WebSite'), path).toHaveLength(path === '/' ? 1 : 0);
 			expect(fields['twitter:image'], path).toEqual(fields['og:image']);
 			if (fields['og:type'][0] === 'article') {
 				const article = structuredData.find((item) => item['@type'] === 'BlogPosting');
