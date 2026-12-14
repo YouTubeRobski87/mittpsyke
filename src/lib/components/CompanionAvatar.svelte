@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { companionSrcset } from '$lib/companionImages';
 	import { COMPANION, COMPANION_PORTRAIT_IMAGE } from '$lib/progressCompanion';
 
 	type CompanionAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -43,6 +44,8 @@
 			 inte annonseras en andra gång. -->
 		<img
 			class="companion-portrait-photo"
+			sizes={size === 'xl' ? '6.5rem' : '3.5rem'}
+			srcset={companionSrcset(COMPANION_PORTRAIT_IMAGE)}
 			src={COMPANION_PORTRAIT_IMAGE}
 			alt=""
 			loading={size === 'xl' ? 'eager' : 'lazy'}

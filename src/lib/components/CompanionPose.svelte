@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { companionSrcset } from '$lib/companionImages';
 	import { onMount, untrack } from 'svelte';
 	import { createMotionAwareness } from '$lib/motionAwareness.svelte';
 	import { getCompanionDisplayState } from '$lib/companionStateMachine';
@@ -405,6 +406,8 @@
 		<img
 			class="companion-pose-image companion-pose-base"
 			data-micro-gesture={microGesture}
+			sizes={scene === 'progress' ? 'min(28vw, 280px)' : 'min(37vw, 280px)'}
+			srcset={companionSrcset(baseFrame.src)}
 			src={baseFrame.src}
 			alt=""
 			decoding="async"
@@ -413,6 +416,8 @@
 	{#if overlayFrame}
 		<img
 			class="companion-pose-image companion-pose-overlay"
+			sizes={scene === 'progress' ? 'min(28vw, 280px)' : 'min(37vw, 280px)'}
+			srcset={companionSrcset(overlayFrame.src)}
 			src={overlayFrame.src}
 			alt=""
 			decoding="async"
