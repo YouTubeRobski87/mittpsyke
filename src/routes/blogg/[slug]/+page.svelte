@@ -4,7 +4,7 @@
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
 	import SEO from '$lib/components/SEO.svelte';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { trackArticleView } from '$lib/analytics';
 	import { buildAuthorJsonLd, EDITORIAL_TEAM_NAME } from '$lib/editorial';
 	import { getArticleTopic } from '$lib/article-topic';
@@ -51,11 +51,14 @@
 			.replace(/\u2029/g, '\\u2029')
 	);
 
-	onMount(() => {
-		trackArticleView({
-			article_slug: article.slug,
-			category: 'blogg'
-		});
+	// En article_view per visad artikel. Läs vidare-länkarna pekar på samma
+	// route, så komponenten återanvänds vid klientnavigering och ett anrop vid
+	// montering räknade bara den första artikeln. Effekten körs därför om när
+	// artikeln byts. Samtycket kontrolleras i trackEvent; anropet körs i
+	// untrack så att bara slug är ett beroende.
+	$effect(() => {
+		const params = { article_slug: article.slug, category: 'blogg' };
+		untrack(() => trackArticleView(params));
 	});
 </script>
 
