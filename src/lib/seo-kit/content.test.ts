@@ -1,3 +1,4 @@
+import { getToolBySlug } from '../data/seo-architecture';
 import { describe, expect, it } from 'vitest';
 import {
 	findInvalidContentDateOrder,
@@ -56,5 +57,20 @@ describe('källstöd för nedstämdhet och depression', () => {
 		expect(guide.faqs[3].answer).toContain('Vid akut fara, ring 112');
 		expect(guide.content).toContain('https://stodlinjer.se');
 		expect(guide.relatedArticles).toHaveLength(4);
+	});
+});
+
+describe('Kontextuella vägar från stödguider', () => {
+	it.each([
+		['kbt', 'kbt-tekniker-hemma', 'tankefallor-kartlaggning'],
+		['sovproblem', 'kan-inte-sova-stress', 'dagens-avslut-reflektion'],
+		['depression', 'sma-steg-vid-nedstamdhet', 'daglig-reflektionsmall']
+	])('länkar från %s/%s till en befintlig övning', (pillar, slug, tool) => {
+		expect(getToolBySlug(tool)?.slug).toBe(tool);
+		expect(getGuideBySlugs(pillar, slug)?.content).toContain('href="/ovningar/' + tool + '"');
+	});
+
+	it('erbjuder fri skrivstart även utan reflektionsmall', () => {
+		expect(getGuideBySlugs('depression', 'sma-steg-vid-nedstamdhet')?.content).toContain('href="/skriv"');
 	});
 });

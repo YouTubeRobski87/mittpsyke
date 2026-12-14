@@ -477,6 +477,7 @@ export const seoSupportPages: Record<string, SeoSupportPageConfig> = {
 		resourceListTitle: 'Välj det format som passar dig bäst',
 		resourceListItems: [
 			{ href: '/chat', label: 'AI-chatten', description: 'om du vill börja i samtal direkt och sätta ord på det som känns närmast.' },
+			{ href: '/samtalsstod-utan-vantetid', label: 'AI-stöd medan du väntar på vård', description: 'kan hjälpa dig att sätta ord på tankar. MittPsyke erbjuder inte vård och ersätter inte stöd från en människa.' },
 			{ href: '/dagbok', label: 'Dagboken', description: 'om du vill skriva i lugn takt och återkomma över tid.' },
 			{ href: '/ovningar', label: 'Övningar', description: 'om du vill börja konkret med något som går att göra här och nu.' },
 			{ href: '/guider', label: 'Guider', description: 'om du först vill läsa och förstå mer om det du går igenom.' }

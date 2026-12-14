@@ -183,3 +183,13 @@ describe('chatt- och stödsidorna säger att chatten är en AI', () => {
 		}
 	});
 });
+
+it('skiljer information om väntan på vård från direktlänken till AI-chatten', () => {
+	const items = seoSupportPages['psykiskt-stod-online'].resourceListItems;
+	expect(items).toContainEqual(expect.objectContaining({ href: '/chat' }));
+	expect(items).toContainEqual(expect.objectContaining({
+		href: '/samtalsstod-utan-vantetid',
+		label: expect.stringMatching(/AI.*väntar på vård/),
+		description: expect.stringContaining('MittPsyke erbjuder inte vård och ersätter inte stöd från en människa.')
+	}));
+});
