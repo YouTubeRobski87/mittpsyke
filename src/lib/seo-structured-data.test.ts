@@ -2,15 +2,21 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const layoutSource = readFileSync(new URL('../routes/+layout.svelte', import.meta.url), 'utf8');
+const siteStructuredDataSource = readFileSync(new URL('./site-structured-data.ts', import.meta.url), 'utf8');
 const breadcrumbSource = readFileSync(new URL('./components/BreadcrumbSchema.svelte', import.meta.url), 'utf8');
 const articlePageSource = readFileSync(new URL('../routes/blogg/[slug]/+page.svelte', import.meta.url), 'utf8');
 
 	describe('public structured-data URLs', () => {
 	it('uses the central apex origin for organization and web application schema', () => {
-		expect(layoutSource).toContain("import { canonicalUrl, PUBLIC_SITE_ORIGIN } from '$lib/seo';");
-		expect(layoutSource).toContain('url: PUBLIC_SITE_ORIGIN,');
-		expect(layoutSource).toContain("logo: canonicalUrl('/logo.png'),");
-		expect(layoutSource).not.toContain('https://www.mittpsyke.se');
+		// Grafen byggs i site-structured-data.ts och renderas av layouten.
+		expect(layoutSource).toContain("from '$lib/site-structured-data';");
+		expect(siteStructuredDataSource).toContain("import { canonicalUrl, PUBLIC_SITE_ORIGIN } from '$lib/seo';");
+		expect(siteStructuredDataSource).toContain("export const SITE_HOME_URL = canonicalUrl('/');");
+		expect(siteStructuredDataSource).toContain('url: PUBLIC_SITE_ORIGIN,');
+		expect(siteStructuredDataSource).toContain("logo: canonicalUrl('/logo.png'),");
+		for (const source of [layoutSource, siteStructuredDataSource]) {
+			expect(source).not.toContain('https://www.mittpsyke.se');
+		}
 	});
 
 	it('normalizes breadcrumb schema URLs through the central canonical helper', () => {

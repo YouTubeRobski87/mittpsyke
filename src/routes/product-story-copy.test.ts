@@ -8,6 +8,7 @@ const aboutPage = projectFile('./om-mittpsyke/+page.svelte');
 const howPage = projectFile('./sa-fungerar-mittpsyke/+page.svelte');
 const chatPage = projectFile('../lib/components/ChatPage.svelte');
 const layout = projectFile('./+layout.svelte');
+const siteStructuredData = projectFile('../lib/site-structured-data.ts');
 
 describe('MittPsykes produktberättelse och dataflöden', () => {
 	it('beskriver skrivande, sparande och mönster som produktens sammanhang', () => {
@@ -93,7 +94,8 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 	it('beskriver inte den lokala dagboken som AI-driven i global metadata', () => {
 		// Den globala beskrivningen kommer från positioningCopy: dagboken först,
 		// chatten som ett valfritt tillägg, aldrig en AI-driven dagbok.
-		expect(layout.match(/description: positioningCopy\.structuredData/g)).toHaveLength(2);
+		expect(layout).toContain('buildSiteJsonLd(');
+		expect(siteStructuredData.match(/description: positioningCopy\.structuredData/g)).toHaveLength(2);
 		expect(positioningCopy.structuredData).toContain('Kravlös digital dagbok');
 		expect(positioningCopy.structuredData).toContain('Med valfri AI-chatt');
 		expect(layout).not.toContain('AI-driven dagbok');

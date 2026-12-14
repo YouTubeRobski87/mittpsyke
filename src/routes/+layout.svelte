@@ -31,9 +31,9 @@
 	} from '$lib/consent';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_CONTACT_PATH } from '$lib/contact';
 	import { GENERAL_SAFETY_COPY } from '$lib/safety-copy';
-	import { canonicalUrl, PUBLIC_SITE_ORIGIN } from '$lib/seo';
+	import { canonicalUrl } from '$lib/seo';
 	import { getPageHeadOwnership } from '$lib/seo-head-ownership';
-	import { positioningCopy } from '$lib/positioning-copy';
+	import { buildSiteJsonLd, serializeJsonLd } from '$lib/site-structured-data';
 	import { clearAccountChatHistory, getLocalStorageSafely } from '$lib/state/chat-memory';
 	import { page } from '$app/state';
 	import type { SupabaseClient, User } from '@supabase/supabase-js';
@@ -175,34 +175,13 @@
 	}
 
 	let { children, data } = $props();
-	const organizationJsonLd = {
-		'@context': 'https://schema.org',
-		'@type': 'Organization',
-		name: 'MittPsyke',
-		url: PUBLIC_SITE_ORIGIN,
-		email: PUBLIC_CONTACT_EMAIL,
-		description: positioningCopy.structuredData,
-		logo: canonicalUrl('/logo.png'),
-		founder: {
-			'@type': 'Person',
-			name: 'Robert Claesson'
-		},
-		areaServed: { '@type': 'Country', name: 'Sverige' }
-	};
-
-	const webApplicationJsonLd = {
-		'@context': 'https://schema.org',
-		'@type': 'WebApplication',
-		name: 'MittPsyke',
-		url: PUBLIC_SITE_ORIGIN,
-		description: positioningCopy.structuredData,
-		applicationCategory: 'HealthApplication',
-		inLanguage: 'sv',
-		offers: {
-			'@type': 'Offer',
-			price: '0'
-		}
-	};
+	// Organization, WebApplication och (bara på startsidan) WebSite i ett @graph.
+	const siteJsonLd = $derived(
+		buildSiteJsonLd({
+			includeWebSite: page.url.pathname === '/',
+			contactEmail: PUBLIC_CONTACT_EMAIL
+		})
+	);
 
 	const isChat = $derived(page.url.pathname === '/chat' || page.url.pathname.startsWith('/chat/'));
 	const isPrivateOrUtilityPage = $derived(
@@ -803,8 +782,7 @@
 			/>
 		{/if}
 		<meta name="twitter:image" content={ogImage} />
-		{@html `<script type="application/ld+json">${JSON.stringify(organizationJsonLd)}<\/script>`}
-		{@html `<script type="application/ld+json">${JSON.stringify(webApplicationJsonLd)}<\/script>`}
+		{@html `<script type="application/ld+json">${serializeJsonLd(siteJsonLd)}<\/script>`}
 	{/if}
 </svelte:head>
 

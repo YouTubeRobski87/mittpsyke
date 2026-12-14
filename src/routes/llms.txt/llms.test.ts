@@ -16,4 +16,20 @@ describe('llms.txt', () => {
 			expect(text).toContain(`https://mittpsyke.se${path}`);
 		}
 	});
+
+	it('använder produktnamnet Återblick och inte Framsteg', async () => {
+		const text = await GET().text();
+		expect(text).toContain('Återblick');
+		expect(text).not.toContain('Framsteg');
+	});
+
+	it('länkar bara till publika sidor på apex-domänen', async () => {
+		const text = await GET().text();
+		const urls = [...text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((m) => m[1]);
+		expect(urls.length).toBeGreaterThan(0);
+		for (const url of urls) {
+			expect(url).toMatch(/^https:\/\/mittpsyke\.se\/[a-z0-9-]+$/);
+			expect(url).not.toMatch(/dashboard|login|register|admin|api|framsteg|chat\//);
+		}
+	});
 });

@@ -71,6 +71,19 @@ Interwebsites originalrapport kunde inte identifieras. Ägarens återgivning i [
 
 Samtliga 107 BlogPosting har författare och publiceringsdatum. På /nar-familjen-ar-i-kris finns i stället Article med utgivare och ändringsdatum. Fastställ verklig författare och ursprungligt publiceringsdatum redaktionellt innan komplettering.
 
+### GEO etapp 1 – 14 december
+
+Utgångspunkt origin/main 7bf4ecc. Branchen codex/geo-llms fanns inte på GitHub, och de 39 lokala ändringarna som statusunderlaget nämner finns bara i ägarens arbetskopia. Inget av det har lästs eller ändrats här.
+
+- **llms.txt:** raden för Så fungerar MittPsyke säger nu Återblick i stället för Framsteg. Adressen /framsteg ändras inte och länkas inte från filen. De sju länkarna går till publika sidor på apex-domänen och gav 200 i produktion. Avgränsningen (inte vård, 112, 90101, 1177, stodlinjer.se) är oförändrad.
+- **Strukturerade data:** layoutens två fristående block är ersatta av ett @graph (src/lib/site-structured-data.ts) med `https://mittpsyke.se/#organization` och `#webapp` på alla sidor och `#website` bara på startsidan. WebSite har endast name, url, inLanguage och publisher. Organization.url är `https://mittpsyke.se/`, samma som startsidans canonical. WebApplication fick publisher och priceCurrency SEK (tjänsten är gratis, /premium tar ingen betalning). Ingen SearchAction, potentialAction eller alternateName. WebApplication.url står kvar utan snedstreck.
+- **Produktbeslut:** applicationCategory är fortsatt HealthApplication trots att beskrivningen säger "Inte vård". Alternativ, till exempel LifestyleApplication, är ett beslut för ägaren.
+- **Oförändrat:** lokal SSR från ren main och förslaget jämfördes för alla 270 sitemap-adresser. Sitemap och robots.txt var identiska, alla canonical lika och sidhuvudet i övrigt lika utom JSON-LD. Klientnavigering i Chromium mellan /, /om-mittpsyke och /blogg gav WebSite bara på startsidan och inga hydreringsvarningar.
+
+#### F5 – social standardtitel (bara rapporterat)
+
+I produktion 14 december hade ingen av de 270 sitemap-adresserna og:title eller twitter:title "MittPsyke – Psykiskt stöd online" och inga dubbla metadatafält (title, description, canonical, og:*, twitter:*, robots). Standardtexten finns däremot på sidor som saknas i sitemap. Indexerbara (inget noindex): /sa-fungerar-mittpsyke, /kontakt, /kontakt-och-villkor, /cookies-och-leverantorer, /avregistrera, /anonyma-berattelser/dela, /akademin och /dataintrang (de två sista även utan canonical). Med noindex: /login, /register, /aterstall-losenord, /checkin, /dagars-avtryck/checkin, /dashboard/installningar, /framsteg och /sok. /editor och /dev/varldsstadier svarar 200 utan noindex och utan sitemap. Att /sa-fungerar-mittpsyke saknas i sitemap trots att llms.txt länkar dit bör utredas i en egen PR. I src/lib/data/seo-support-pages.ts har tre länkar till /framsteg fortfarande etiketten Framsteg.
+
 ### F5 – komplettering av delningsfält
 
 De tidigare dubbla taggarna kunde inte reproduceras. Sidhuvudet i rotlayouten hämtade däremot sociala standardtexter när sidor hade egna söktexter i Svelte utan motsvarande siddata. Tio informationssidor fick generiska OG- och Twitter-texter. Elva landningar hade egen OG-text men ärvde generisk Twitter-titel. Åtta av dessa ärvde även beskrivningen. Den nya komponenten SocialText delar befintliga texter mellan plattformarna. Tre befintliga specifika Twitter-beskrivningar kommer fortsatt från siddata. seo-head-ownership.ts håller layoutens reservfält separata. Inga nya externa anrop.
