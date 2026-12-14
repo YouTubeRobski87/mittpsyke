@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('$env/dynamic/public', () => ({ env: {} }));
 
 const {
+	securityHeaders,
 	legacyPathRedirects,
 	legacyPageRedirects,
 	dedupeMetaDescriptions,
@@ -118,5 +119,47 @@ describe('dedupeMetaDescriptions', () => {
 	it('lämnar sidor med en enda metabeskrivning orörda', () => {
 		const html = '<meta name="description" content="Bara en"/>';
 		expect(dedupeMetaDescriptions(html)).toBe(html);
+	});
+});
+
+describe('cachegräns för personliga svar', () => {
+	const publicCache = 'public, max-age=300, s-maxage=3600';
+
+	async function probe(id: string, status = 200, cookie = '', data = false, privateLayout = false) {
+		const url = new URL('https://example.test' + id + (data ? '/__data.json' : ''));
+		const response = new Response(null, { status, headers: { 'cache-control': publicCache } });
+		if (status === 303) response.headers.set('location', '/login');
+		return securityHeaders({
+			event: {
+				url, route: { id }, locals: { privateLayout }, request: new Request(url),
+				cookies: { getAll: () => cookie ? [{ name: cookie, value: 'synthetic' }] : [] }
+			} as never,
+			resolve: async () => response
+		});
+	}
+
+	it.each(['/', '/dagbok/checkin', '/dashboard/kvallsstugan', '/api/layout-summary', '/framsteg', '/chat'])(
+		'skyddar %s vid direktbesök och datahämtning', async (id) => {
+			for (const data of [false, true]) {
+				expect((await probe(id, 200, '', data)).headers.get('cache-control')).toBe('private, no-store');
+			}
+		}
+	);
+
+	it.each([303, 401, 403, 500])('skyddar även status %i', async (status) => {
+		const response = await probe('/dagbok/checkin', status);
+		expect(response.status).toBe(status);
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		if (status === 303) expect(response.headers.get('location')).toBe('/login');
+	});
+
+	it('skiljer gäst från session i den gemensamma layouten', async () => {
+		expect((await probe('/blogg', 200, '', false, true)).headers.get('cache-control')).toBe('private, no-store');
+		for (const name of ['sb-test-auth-token.0', 'mittpsyke:sign-up-completed']) {
+			expect((await probe('/blogg', 200, name)).headers.get('cache-control')).toBe('private, no-store');
+		}
+		for (const path of ['/blogg', '/chatta-anonymt', '/dagbokstips']) {
+			expect((await probe(path)).headers.get('cache-control')).toBe(publicCache);
+		}
 	});
 });

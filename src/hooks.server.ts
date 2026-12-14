@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { env as publicEnv } from '$env/dynamic/public'
 import { redirect, type Handle } from '@sveltejs/kit'
 import { sequence } from '@sveltejs/kit/hooks'
+import { SIGN_UP_COMPLETED_COOKIE } from '$lib/sign-up-event'
 import { getSessionUser } from '$lib/server/admin-auth'
 import { getGuideBySlugs, getPillarBySlug } from '$lib/seo-kit/content'
 import { legacyBlogRedirects, mergedGuideRedirects } from '$lib/server/legacy-redirects'
@@ -137,8 +138,23 @@ const seoHeadCleanup: Handle = async ({ event, resolve }) => {
 }
 
 // --- Säkerhetsheaders ---
-const securityHeaders: Handle = async ({ event, resolve }) => {
+// Använd route-id även för SvelteKits __data.json. Roten växlar mellan
+// publik startsida och Mitt Hem. Layouten kan ge personliga data på alla sidor.
+const privateRoute = /^\/(?:api|admin|auth|analys|chat|checkin|dagbok|dashboard|framsteg|insikter|installningar|min-portal|notiser|portal|skriv|share)(?:\/|$)/
+
+export const securityHeaders: Handle = async ({ event, resolve }) => {
+	const route = event.route.id ?? event.url.pathname
+	// Läs före resolve eftersom sessionen kan förnyas eller rensas under anropet.
+	const privateRequest = route === '/' || privateRoute.test(route) ||
+		event.request.headers.has('authorization') ||
+		event.cookies.getAll().some(({ name }) =>
+			name.startsWith('sb-') || name === SIGN_UP_COMPLETED_COOKIE
+		)
 	const response = await resolve(event)
+
+	if (privateRequest || event.locals.privateLayout || response.headers.has('set-cookie')) {
+		response.headers.set('cache-control', 'private, no-store')
+	}
 
 	// Strict-Transport-Security (HSTS)
 	// Tvingar HTTPS i 1 år, inkl subdomains

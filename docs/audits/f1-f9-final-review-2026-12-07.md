@@ -103,6 +103,10 @@ Lokala SSR-svar från ren main och förslaget jämfördes för samtliga 270 sök
 
 Slutprov lokalt i Linux med syntetisk testmiljö. 68 riktade tester godkända, npm run check utan fel eller varningar, utökat Chromium-prov godkänt och npm run build godkänt med 3 396 passerade enhetstester. Tio databasberoende exporttester överhoppade. Första basbygget stoppades av det tidigare kända CRLF-felet i scripts/check-schema.mjs. LF användes enbart i Linux-kopian. GitHub CI och drift för detta förslag återstår.
 
+### F6 – mobilgranskning 2026-12-14
+
+[Resultat, mätmetod och PR-plan](f6-image-optimization-2026-12-06.md) på d07fa4bd omfattar 540 lokala Playwright-prov, 33 publika produktionsprov och 45 Lighthouse-körningar. Search Console och PSI gav otillräckligt fältunderlag. Störst bildkostnad i Mitt Hem, stor fontandel på startsidan och kvarvarande timers vid simulerad dold vy. Verifiera privata cachehuvuden före optimering. Endast dokumentation.
+
 ### F6 – kontroll utan kodändring
 
 I produktions-HTML hade 120 av 120 img-element alt-attribut. Textens relevans behöver fortfarande bedömas per motiv. 13 hade lazy loading, en hög hämtningsprioritet och en låg. Sex hade både bredd och höjd angivna på img-elementet. Även picture/source används för WebP. Se [F6](f6-image-optimization-2026-12-06.md) för AVIF-provet och de sju WebP-varianterna. /blogg skickade max-age 300, s-maxage 3600 och stale-while-revalidate 86400. Layouten laddar Supabase dynamiskt. Mät nyttan av övrig JavaScript per route innan uppdelning.
