@@ -129,6 +129,82 @@ Frekvens sedan dagbokstestet isolerades (2026-12-12 19:14): 22 körningar, 32 f�
 
 Inga assertions försvagas, inga omkörningar (retries) läggs till och inga timeouts höjs.
 
+## Genomförd åtgärd (2026-12-14, testkod enbart)
+
+Ingen produktkod, autentisering, integritetslogik eller AI-chatt är ändrad. Inga
+retries, inga höjda timeouts och oförändrad parallellism.
+
+**Isolering.** Ny hjälpfil `tests/runtime/support/isolated-kit-server.ts`
+(`createIsolatedKitServer`) med samma upplägg som `progress-health-withdrawal`:
+`configFile: false`, egen `cacheDir`, egen SvelteKit-`outDir` i testets temp-mapp,
+`server.hmr: false` och `watch.ignored` för `**/.svelte-kit/**`. Den sista behövdes:
+`tsconfig.json` ärver `.svelte-kit/tsconfig.json`, och när en annan process skrev om
+den tömde Vite sina cacher (se körning R1 nedan). Används av `chat-session-privacy`,
+`diary-draft-protection` och `metadata-ownership`. Under hela `test:browser` sker nu
+inga skrivningar i repots `.svelte-kit` efter vitest-starten (sista skrivning 1,3–1,6 s
+efter start i alla tio mätta körningar).
+
+**Förvärmning.** `warmRoutes` hämtar `/chat/samtal`, `/login`,
+`/dashboard/installningar`, `/integritet` och `/` från Node och följer alla moduler
+som sidornas webbläsarkod importerar (146 moduler). Därefter laddas varje sida en gång
+i webbläsaren (under 1 s per sida). Klart när alla nåbara moduler är hämtade, inom
+`beforeAll`-gränsen på 120 s. `optimizeDeps.entries` har kompletterats med `/` och
+`/integritet`.
+
+**Navigeringsvakt.** Varje ny dokumentladdning i en flik registreras. Navigeringar
+som testet gör eller väntar på (goto, goBack, reload, utloggning till `/login`,
+kontoradering till `/`) sker inom `intended()`. Allt annat fäller testet i
+`afterEach`, även om alla assertions gick igenom. Ett eget test bevisar att vakten
+upptäcker en `location.reload()` som testet inte begärt.
+
+**Positiva förutsättningar före negativa kontroller.** `expectIntactChatView`
+kräver samma dokument, hydrerad sida, `/chat`-sökväg och synligt textfält innan
+"syns inte" bedöms. Vid kontobyte krävs att det nya kontots historik har lästs och
+visas. `watchForText` bevakar hela dokumentet med en MutationObserver, så att även en
+kort blixt av fel kontos innehåll fäller testet.
+
+**Observerbara tillstånd i fejken.** `__testAuthEvents` (auth-händelse har nått
+lyssnarna), `__testHistoryReads` (historikläsning start/klar per användare),
+`__testConversationReads` och `__testSessionChecks`. Ersätter de fasta väntetiderna
+på rad 472 (400 ms före kontrollen), 491 och 519 (300 ms före kontobytet). Kontobytet
+sker nu bevisligen medan A:s läsning pågår. Kvarvarande väntetider är negativa
+observationsperioder som startar först efter en observerbar händelse.
+
+### Körningar, redovisade var för sig
+
+| Omgång | Vad | Resultat |
+|---|---|---|
+| F1 | chattestet ensamt, första versionen | rött i `beforeAll`: gästsidan `/integritet` sätter inte `testHydrated`. Förvärmningen väntar nu på `networkidle` |
+| F2 | chattestet ensamt | 26/27, bakåt-cache-testet: vyn var dold eftersom kontrollen fortfarande läste B:s historik. Testet väntar nu på B:s läsning och synlig vy |
+| F3 | bakåt-cache-testerna | 2/2 |
+| F4 | hela `test:browser` | 83/83 |
+| R1 | 5× chattestet med samtidig `svelte-kit sync` | **5/5 röda** i förvärmningen. Orsak: `.svelte-kit/tsconfig.json`. Åtgärd: `watch.ignored` |
+| R2 | 5× chattestet med sync | 5/5 gröna (27/27) |
+| R2 | 5× hela `test:browser` | **3/5 röda**, alla i chattestets förvärmning (`page.goto` över 30 s under full last), 2/5 gröna (83/83). Åtgärd: `warmRoutes` |
+| R3 | 5× chattestet med sync | 5/5 gröna (27/27, 87–94 s) |
+| R3 | 5× hela `test:browser` | 5/5 gröna (83/83, 104–105 s) |
+| R4 | slutlig kod: 5× chattestet med sync | 5/5 gröna (27/27, 88–96 s) |
+| R4 | slutlig kod: 5× hela `test:browser` (befintlig parallellism) | 5/5 gröna (83/83, 108–115 s). Inga oväntade omladdningar. Sista skrivning i `.svelte-kit` 1,3–1,7 s efter start |
+| | `npm run check`, `npm run build` (inkl. `test:unit`) | 0 fel; 3417 tester gröna, bygget klart |
+
+### Mutationstester i en isolerad kopia (produktkoden ändrad bara där)
+
+| Mutation | Resultat |
+|---|---|
+| M1: kontobyte och utloggning anropar inte `clearPrivateChatState` | 6 tester röda |
+| M2: chatten kontrollerar inte sessionen efter att historiken lästs | **grönt med första versionen** (A:s historik syntes cirka 0,3 s innan B:s läsning skrev över den, och kontrollen i efterhand missade det). Efter `watchForText`: rött, "A:s historik fanns i sidan någon gång efter kontobytet" |
+| M3: `clearAccountChatHistory` tar inte bort något | 5 tester röda |
+| M4: gamla uppsättningen (repots `.svelte-kit`, HMR på) och samtidig sync | 4 tester röda, alla med "oväntad omladdning". Ett av dem fångades bara av vakten och hade annars varit falskt grönt |
+
+### Kvarstående risker
+
+- Testerna använder fejkad Supabase och fejkad historik-API. De verifierar
+  klientens beteende, inte RLS eller den riktiga servern.
+- Negativa observationsperioder (800–1000 ms) finns kvar efter observerbara
+  händelser. Ett fel som visar sig först senare än så upptäcks inte.
+- `warmRoutes` följer bara de förvärmda sidornas noder. Besöker ett nytt test en
+  ny sida bör den läggas till i `WARM_ROUTES` och `optimizeEntries`.
+
 ## Regressionstester
 
 - Vakten i punkt 3 gäller för alla tester i filen.
