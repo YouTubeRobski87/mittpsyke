@@ -1,20 +1,21 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/andningsovningar-mot-angest" />
 
+<SocialText
+	title="Andningsövningar mot ångest | MittPsyke"
+	description="När ångesten stiger kan andning och enkla övningar hjälpa dig att landa och ta nästa steg i lugn takt."
+/>
+
 <svelte:head>
 	<title>Andningsövningar mot ångest | Lugna verktyg online | MittPsyke</title>
 	<meta
 		name="description"
 		content="Prova andningsövningar mot ångest och hitta lugnare verktyg när tankarna snurrar."
-	/>
-	<meta property="og:title" content="Andningsövningar mot ångest | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När ångesten stiger kan andning och enkla övningar hjälpa dig att landa och ta nästa steg i lugn takt."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />

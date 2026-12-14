@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import DiaryHero from '$lib/components/DiaryHero.svelte';
 	import InBrief from '$lib/components/InBrief.svelte';
@@ -6,16 +7,16 @@
 
 <SEO canonical="https://mittpsyke.se/digital-dagbok-for-maende" />
 
+<SocialText
+	title="Digital dagbok för mående | MittPsyke"
+	description="Läs om lokala utkast, sparade anteckningar och återkommande teman i Återblick."
+/>
+
 <svelte:head>
 	<title>Digital dagbok för mående – så fungerar den | MittPsyke</title>
 	<meta
 		name="description"
 		content="Så fungerar MittPsykes digitala dagbok. Skriv ett lokalt utkast utan konto, välj vilka inlägg du sparar och se mönster över tid i Återblick."
-	/>
-	<meta property="og:title" content="Digital dagbok för mående | MittPsyke" />
-	<meta
-		property="og:description"
-		content="Läs om lokala utkast, sparade anteckningar och återkommande teman i Återblick."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />

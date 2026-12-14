@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import { enhance } from '$app/forms';
 	import SEO from '$lib/components/SEO.svelte';
 	import type { ActionData } from './$types';
@@ -26,15 +27,21 @@
 	const message = $derived(typeof form?.message === 'string' ? form.message : '');
 	const fieldErrors = $derived((form?.fieldErrors ?? {}) as FieldErrors);
 	const values = $derived((form?.values ?? {}) as FormValues);
+
+	const pageTitle = "Feedback | MittPsyke";
+	const pageDescription =
+		"Lämna lugn och enkel feedback om MittPsyke. Det hjälper oss att göra sidan tydligare, tryggare och mer hjälpsam.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/feedback" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Feedback | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Lämna lugn och enkel feedback om MittPsyke. Det hjälper oss att göra sidan tydligare, tryggare och mer hjälpsam."
+		content={pageDescription}
 	/>
 </svelte:head>
 

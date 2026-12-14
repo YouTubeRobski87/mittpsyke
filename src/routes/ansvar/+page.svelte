@@ -1,16 +1,23 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
+
+	const pageTitle = "Ansvarsinfo | MittPsyke";
+	const pageDescription =
+		"Tydlig information om MittPsyke som AI-baserat samtalsstöd, dess begränsningar och när du bör söka vård.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/ansvar" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Ansvarsinfo | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Tydlig information om MittPsyke som AI-baserat samtalsstöd, dess begränsningar och när du bör söka vård."
+		content={pageDescription}
 	/>
 </svelte:head>
 

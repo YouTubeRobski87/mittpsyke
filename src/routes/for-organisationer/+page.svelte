@@ -1,19 +1,26 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import { PUBLIC_CONTACT_MAILTO } from '$lib/contact';
 	import { dataflowCopy } from '$lib/dataflow-copy';
 
 	const contactHref = `${PUBLIC_CONTACT_MAILTO}?subject=${encodeURIComponent('Förfrågan från organisation')}`;
+
+	const pageTitle = "MittPsyke för företag och organisationer";
+	const pageDescription =
+		"Utforska hur MittPsyke kan användas som ett lågtröskligt digitalt stöd för psykiskt välbefinnande i företag, föreningar och organisationer.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/for-organisationer" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>MittPsyke för företag och organisationer</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Utforska hur MittPsyke kan användas som ett lågtröskligt digitalt stöd för psykiskt välbefinnande i företag, föreningar och organisationer."
+		content={pageDescription}
 	/>
 </svelte:head>
 

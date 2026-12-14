@@ -1,17 +1,24 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_POSTAL_ADDRESS } from '$lib/contact';
 	import { dataflowCopy } from '$lib/dataflow-copy';
+
+	const pageTitle = "Integritetspolicy | MittPsyke";
+	const pageDescription =
+		"Tydlig information om vilka uppgifter MittPsyke kan behandla, varför de används, hur länge de sparas och vilka rättigheter du har.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/integritet" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Integritetspolicy | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Tydlig information om vilka uppgifter MittPsyke kan behandla, varför de används, hur länge de sparas och vilka rättigheter du har."
+		content={pageDescription}
 	/>
 </svelte:head>
 

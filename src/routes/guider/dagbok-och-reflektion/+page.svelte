@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import DiaryHero from '$lib/components/DiaryHero.svelte';
 	import { dataflowCopy } from '$lib/dataflow-copy';
@@ -54,11 +55,14 @@
 
 <SEO canonical="https://mittpsyke.se/guider/dagbok-och-reflektion" />
 
+<SocialText
+	title={`${title} | MittPsyke`}
+	description={description}
+/>
+
 <svelte:head>
 	<title>{title} | MittPsyke</title>
 	<meta name="description" content={description} />
-	<meta property="og:title" content={`${title} | MittPsyke`} />
-	<meta property="og:description" content={description} />
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
 	{@html `<script type="application/ld+json">${JSON.stringify(articleSchema)}<\/script>`}

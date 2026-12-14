@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import DiaryHero from '$lib/components/DiaryHero.svelte';
 	import InBrief from '$lib/components/InBrief.svelte';
@@ -7,16 +8,16 @@
 
 <SEO canonical="https://mittpsyke.se/anonym-dagbok-online" />
 
+<SocialText
+	title="Anonym dagbok online | MittPsyke"
+	description={`Skriv av dig anonymt direkt i webbläsaren. ${dataflowCopy.anonymousDiary.short}`}
+/>
+
 <svelte:head>
 	<title>Anonym dagbok online utan konto | Skriv direkt | MittPsyke</title>
 	<meta
 		name="description"
 		content={`Skriv av dig anonymt direkt i webbläsaren. Inget konto behövs. ${dataflowCopy.anonymousDiary.storage}`}
-	/>
-	<meta property="og:title" content="Anonym dagbok online | MittPsyke" />
-	<meta
-		property="og:description"
-		content={`Skriv av dig anonymt direkt i webbläsaren. ${dataflowCopy.anonymousDiary.short}`}
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />

@@ -1,20 +1,21 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/samtalsstod-utan-vantetid/samtalsstod-vid-trauma" />
 
+<SocialText
+	title="Samtalsstöd vid trauma | MittPsyke"
+	description="När svåra minnen tar plats kan du börja varsamt, skriva av dig och hitta ett lugnt nästa steg."
+/>
+
 <svelte:head>
 	<title>Samtalsstöd vid trauma | Lugn reflektion och nästa steg | MittPsyke</title>
 	<meta
 		name="description"
 		content="Få samtalsstöd vid trauma i lugn takt genom reflektion, dagbok och varsamma nästa steg online."
-	/>
-	<meta property="og:title" content="Samtalsstöd vid trauma | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När svåra minnen tar plats kan du börja varsamt, skriva av dig och hitta ett lugnt nästa steg."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
