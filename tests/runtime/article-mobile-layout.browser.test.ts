@@ -58,11 +58,17 @@ it('keeps every article element inside real Chromium viewports', async () => {
 		plugins: [
 			svelte(),
 			{
+				// SvelteKits virtuella moduler finns inte i ett fristående Vite-bygge.
+				// Sidan importerar analytics (article_view), som läser $app/environment
+				// och $env/dynamic/public. Utan mätnings-ID är analys avstängd här.
 				name: 'article-layout-app-state',
-				resolveId: (id) => id === '$app/state' ? '\0article-layout-app-state' : undefined,
-				load: (id) => id === '\0article-layout-app-state'
-					? "export const page={url:new URL('https://mittpsyke.se/blogg/amne/test/testartikel')}"
-					: undefined
+				resolveId: (id) => ['$app/state', '$app/environment', '$env/dynamic/public'].includes(id) ? `\0article-layout:${id}` : undefined,
+				load: (id) => {
+					if (id === '\0article-layout:$app/state') return "export const page={url:new URL('https://mittpsyke.se/blogg/amne/test/testartikel')}";
+					if (id === '\0article-layout:$app/environment') return 'export const browser=true;export const dev=false;export const building=false;export const version="test";';
+					if (id === '\0article-layout:$env/dynamic/public') return 'export const env={};';
+					return undefined;
+				}
 			}
 		],
 		resolve: { alias: { '$lib': resolve('src/lib') } },
