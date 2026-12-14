@@ -5,6 +5,8 @@
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
 	import SEO from '$lib/components/SEO.svelte';
+	import { untrack } from 'svelte';
+	import { trackArticleView } from '$lib/analytics';
 	import { getArticleTopic } from '$lib/article-topic';
 	import { getArticleNextStep, splitArticleContent } from '$lib/article-next-step';
 
@@ -28,6 +30,17 @@
 				}).replace(/</g, '\\u003c')
 			: null
 	);
+
+	// En article_view per visad artikel. Relaterade artiklar länkar till samma
+	// route, så komponenten återanvänds vid klientnavigering och onMount skulle
+	// bara räknas för den första. Effekten körs därför om när artikeln byts.
+	// Samtycket kontrolleras i trackEvent: utan ja skickas ingenting. Bara
+	// slug och ämne är beroenden; anropet körs i untrack så att inget annat
+	// reaktivt värde kan ge en extra händelse för samma visning.
+	$effect(() => {
+		const params = { article_slug: article.slug, category: article.collection };
+		untrack(() => trackArticleView(params));
+	});
 </script>
 
 <SEO {canonical} />
