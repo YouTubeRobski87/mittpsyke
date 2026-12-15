@@ -81,25 +81,29 @@ HTTP-cache och webbläsarens back-forward cache (BFCache) är separata mekanisme
 ### BFCache
 - Lagrar hela sidans tillstånd (DOM, JavaScript, minne) vid navigation
 - Aktiveras när användaren navigerar bakåt/framåt i historiken
-- **Styrs INTE direkt av `Cache-Control`-headrar**
-- Chrome 96+ och Firefox 97+ respekterar `no-store` för BFCache-eviction
+- **Sedan Chrome 116** tillåts no-store-sidor (CCNS) i BFCache med reducerad
+  timeout (3 min istället för 10 min). Full utrullning mars–april 2025.
+  Ref: https://developer.chrome.com/docs/web-platform/bfcache-ccns
+- Chrome evictar CCNS-sidor från BFCache vid cookie-ändring (utloggning)
 - Safari kan återställa sidor från BFCache även med `no-store`
 
 ### MittPsykes skydd mot BFCache-exponering
 
-1. **`Cache-Control: private, no-store`** — Chrome och Firefox evictar BFCache-poster
-2. **`pageshow`-guard i root layout** — på `event.persisted === true` anropas
-   `invalidateAll()` som tvingar SvelteKit att köra om alla load-funktioner
-   (inkl `getUser()`). Sessionsbyten detekteras och UI:t uppdateras.
+1. **`Cache-Control: private, no-store`** — Chrome evictar vid cookie-ändring
+   (utloggning). Ger 3 min timeout istället för 10.
+2. **Synkron döljning + omvalidering** (`src/lib/bfcache-session-guard.ts`) —
+   vid `pageshow` med `persisted: true`: sidan döljs synkront med
+   `visibility: hidden`, sedan körs `invalidateAll()` som tvingar SvelteKit
+   att köra om alla load-funktioner (inkl `getUser()`). Först när omvalideringen
+   är klar visas sidan igen. Inga personliga uppgifter exponeras under väntan.
 3. **`onAuthStateChange`** — fångar sessionsändringar i realtid (inklusive andra flikar)
-4. **Full navigation vid utloggning** — `window.location.href = '/login'` bryter
-   BFCache-kedjan i de flesta webbläsare
+4. **Full navigation vid utloggning** — `window.location.href = '/login'`
 
-Testade scenarier:
-- Bakåtknapp efter utloggning: `no-store` + BFCache-guard + full navigation
-- Bakåtknapp efter kontobyte: `invalidateAll()` validerar om session
-- Navigation mellan privat och publik sida: `no-store` på den privata
-- Sidan återställd efter fördröjning: `invalidateAll()` hämtar färsk session
+Regressionstester (6 st i `bfcache-session-guard.test.ts`):
+- Synkron döljning vid BFCache-återställning
+- Synlighet återställs efter lyckad/misslyckad invalidateAll
+- Vanlig navigation (persisted: false) ignoreras
+- Lyssnare rensas vid avmontering
 
 ## Sessionscookietiming
 
@@ -145,8 +149,9 @@ sessionen förnyas vid nästa request. Ingen säkerhetsrisk.
 | API-endpoints | `no-store` — alla personliga, korrekt |
 | BFCache-guard | Minimal — `invalidateAll()` körs bara vid `pageshow` med `persisted: true` |
 
-Enda merkostnaden: inloggade användare som besöker bloggsidor missar BFCache i
-Chrome/Firefox. Detta är en konsekvens av att root layout alltid laddar
+Enda merkostnaden: inloggade användare som besöker bloggsidor får reducerad
+BFCache-timeout i Chrome (3 min istället för 10 min). Sidor evictas även vid
+cookie-ändring. Detta är en konsekvens av att root layout alltid laddar
 sessionsdata. Avlastning kräver arkitekturändringar utanför F6-scopet.
 
 ## Förexisterande problem
@@ -186,7 +191,10 @@ separat granskningsspår. Inga breda beroendeuppdateringar görs inom denna PR.
 | `src/hooks.server.ts` | Utökat `privateRoute`-regex med `avregistrera` och `spegelvattnet` |
 | `src/hooks.server.test.ts` | Utökade cache-gränstester (39 → 46 testfall) |
 | `src/routes/+layout.server.ts` | `privateLayout`-flagga vid autentiserad session |
-| `src/routes/+layout.svelte` | BFCache-guard (`pageshow` → `invalidateAll()`) |
+| `src/routes/+layout.svelte` | Importerar BFCache-guard |
+| `src/lib/bfcache-session-guard.ts` | Synkron döljning + invalidateAll vid BFCache-restore |
+| `src/lib/bfcache-session-guard.test.ts` | 6 regressionstester för BFCache-guard |
+| `src/hooks-integration.test.ts` | 15 cacheisoleringstester (gäst/A/B/utloggad/cookie-timing) |
 | `src/app.d.ts` | `privateLayout?: boolean` i `App.Locals` |
 | `docs/audits/f6-cache-control-audit-2026-12-15.md` | Denna rapport |
 | `docs/audits/f6-image-optimization-2026-12-06.md` | Övertagen från original-F6 |
@@ -196,8 +204,17 @@ separat granskningsspår. Inga breda beroendeuppdateringar görs inom denna PR.
 
 | Testsvit | Resultat |
 |---|---|
-| Cache-gränstester (`hooks.server.test.ts`) | 39+ assertions i 10+ testfall |
-| Enhetstester (`npm run test:unit`) | Godkänt |
-| Typkontroll (`svelte-check`) | 0 fel, 0 varningar |
-| Produktionsbygge (`npm run build`) | Godkänt |
+| Cache-gränstester (`hooks.server.test.ts`) | 38 assertions |
+| Cacheisolering (`hooks-integration.test.ts`) | 15 tester (gäst/A/B/utloggad/cookie-timing/__data.json) |
+| BFCache-guard (`bfcache-session-guard.test.ts`) | 6 tester (synkron döljning, omvalidering, cleanup) |
+| Enhetstester (`npm run test:unit`) | 269 filpass, 3428 assertions |
+| Typkontroll (`svelte-check`) | 0 fel (66 förexisterande i browser-tester) |
+| GitHub CI (run 49541285825) | Godkänt |
 | `git diff --check` | Inga whitespace-problem |
+
+### Notering om lokalt bygge
+
+`npm run build` lokalt avbryts av `tests/schema/schema-verification.test.ts`
+(förexisterande `.mjs`-importfel, finns på main). GitHub CI:s produktionsbygge
+passerar (Node 24 på Ubuntu). Skillnaden beror troligen på plattformsspecifik
+modulupplösning. SvelteKit 2.70.2 bekräftad.
