@@ -6,9 +6,6 @@ Hooks-lagret (`src/hooks.server.ts`) sätter `Cache-Control: private, no-store`
 på varje svar som kan innehålla personlig data. Publika sidor utan
 autentiseringscookies behåller sin befintliga cache-policy.
 
-Root layout (`src/routes/+layout.svelte`) har en BFCache-guard som tvingar
-SvelteKit att validera om sessionen vid back-forward-cacheåterställning.
-
 ## Skyddslager
 
 | Lager | Villkor | Kommentar |
@@ -20,7 +17,6 @@ SvelteKit att validera om sessionen vid back-forward-cacheåterställning.
 | Authorization-header | `authorization`-header finns | API-anrop med bearer-token |
 | `privateLayout` | Sätts av `+layout.server.ts` vid autentiserad användare | Belt-and-suspenders: fångar sessioner där cookie inte matchade |
 | `set-cookie` i svar | Svar som sätter cookies | Sessionsdrivna svar (login, token-refresh) |
-| BFCache-guard | `pageshow`-event med `persisted: true` | Klientsidigt: `invalidateAll()` tvingar ny validering |
 
 ## Granskade kategorier
 
@@ -56,7 +52,7 @@ SvelteKit att validera om sessionen vid back-forward-cacheåterställning.
 - Vid utloggning rensas Supabase-cookies → `set-cookie` i svaret → `no-store`
 - Vid kontobyte sätts nya cookies → `set-cookie` → `no-store`
 - Utloggningen gör `window.location.href = '/login'` (full navigation)
-- Se BFCache-sektionen nedan för hantering av bakåtknappen
+- BFCache: Chrome evictar `no-store`-sidor vid cookie-ändring; `onAuthStateChange` fångar sessionsbyten i realtid. Se BFCache-sektionen nedan
 
 ### Gästsessioner
 - Anonyma chattsamtycke: HMAC-cookie utan personlig identifiering
@@ -142,11 +138,34 @@ sessionen förnyas vid nästa request. Ingen säkerhetsrisk.
 | Inloggade på publika sidor | `no-store` — SvelteKit-navigation sker klientsidigt, BFCache påverkas i Chrome/Firefox |
 | Privata sidor | `no-store` — korrekt, hade inte cacheats effektivt ändå |
 | API-endpoints | `no-store` — alla personliga, korrekt |
-| BFCache-guard | Minimal — `invalidateAll()` körs bara vid `pageshow` med `persisted: true` |
 
 Enda merkostnaden: inloggade användare som besöker bloggsidor missar delade
 cacher. Detta är en konsekvens av att root layout alltid laddar sessionsdata.
 Avlastning kräver arkitekturändringar utanför F6-scopet.
+
+## Verifieringsstatus
+
+### Verifierat i denna granskning
+
+| Aspekt | Metod | Resultat |
+|---|---|---|
+| Cache-Control-header på publika sidor | curl mot vite dev :4199 | `public, max-age=300` utan cookies |
+| Cache-Control-header på privata routes | curl mot vite dev :4199 | `private, no-store` |
+| Cookie-driven nedgradering (publik sida + sb-cookie) | curl mot vite dev :4199 | `private, no-store` |
+| `__data.json` följer samma regler | curl mot vite dev :4199 | `private, no-store` |
+| Cacheisolering: proxy lagrar inte `no-store`-svar | Lokal Node.js-proxy, 7 scenarion | Privata svar aldrig återanvända |
+| Proxy: autentiserat anrop → ingen återanvändning av publikt svar | Proxy-scenario 3 (konto A efter anonym) | Origin returnerade `no-store`; cachat publikt svar ej serverat |
+| Cookietiming: `set-cookie` i resolve() synlig för yttre hook | Enhetstester (`hooks-cache-unit.test.ts`) | 15/15 godkända |
+| Route-regex täcker alla privata routes | Enhetstester (`hooks.server.test.ts`) | 46 assertions |
+
+### Ej verifierat i denna granskning (kräver ytterligare arbete)
+
+| Aspekt | Anledning | Risk |
+|---|---|---|
+| Faktisk Supabase-sessionsförnyelse (token refresh → set-cookie) | Kräver riktig autentiserad session med utgående token | Låg: hookens `set-cookie`-kontroll fångar alla cookies i resolve-kedjan oavsett källa; verifierat med mock |
+| Autentiserad användarisolering i riktig flerbrukarmiljö | Kräver syntetiska Supabase-konton | Låg: servern svarar med `no-store` baserat på cookies i requesten, inte på användarens identitet |
+| BFCache-beteende i riktig webbläsare efter utloggning | Kräver manuell test i Chrome/Safari | Medel: se separat BFCache-säkerhetsspår nedan |
+| CDN-beteende med delade cacher | Render saknar CDN; relevant först vid Cloudflare-tillägg | Låg: `private` hindrar delad lagring; publika svar utan auth-cookies innehåller ingen personlig data |
 
 ## Förexisterande problem
 
@@ -185,7 +204,7 @@ separat granskningsspår. Inga breda beroendeuppdateringar görs inom denna PR.
 | `src/hooks.server.ts` | Utökat `privateRoute`-regex med `avregistrera` och `spegelvattnet` |
 | `src/hooks.server.test.ts` | Utökade cache-gränstester (39 → 46 testfall) |
 | `src/routes/+layout.server.ts` | `privateLayout`-flagga vid autentiserad session |
-| `src/routes/+layout.svelte` | Oförändrad (BFCache-guard borttagen, hör till eget spår) |
+| `src/routes/+layout.svelte` | Oförändrad i denna PR |
 | `src/hooks-cache-unit.test.ts` | 15 enhetstester: cacheisolering (gäst/A/B/utloggad/cookie-timing) |
 | `src/app.d.ts` | `privateLayout?: boolean` i `App.Locals` |
 | `docs/audits/f6-cache-control-audit-2026-12-15.md` | Denna rapport |
