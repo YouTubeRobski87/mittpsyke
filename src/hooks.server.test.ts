@@ -138,7 +138,12 @@ describe('cachegräns för personliga svar', () => {
 		});
 	}
 
-	it.each(['/', '/dagbok/checkin', '/dashboard/kvallsstugan', '/api/layout-summary', '/framsteg', '/chat'])(
+	it.each([
+		'/', '/dagbok/checkin', '/dashboard/kvallsstugan', '/api/layout-summary',
+		'/framsteg', '/chat', '/spegelvattnet', '/avregistrera',
+		'/api/chat', '/api/diary/heatmap', '/insikter', '/installningar',
+		'/admin', '/analys', '/skriv'
+	])(
 		'skyddar %s vid direktbesök och datahämtning', async (id) => {
 			for (const data of [false, true]) {
 				expect((await probe(id, 200, '', data)).headers.get('cache-control')).toBe('private, no-store');
@@ -153,6 +158,33 @@ describe('cachegräns för personliga svar', () => {
 		if (status === 303) expect(response.headers.get('location')).toBe('/login');
 	});
 
+	it('skyddar set-cookie-svar oavsett route', async () => {
+		const url = new URL('https://example.test/blogg');
+		const response = new Response(null, { status: 200, headers: { 'cache-control': publicCache, 'set-cookie': 'sb-test=x; Path=/' } });
+		const result = await securityHeaders({
+			event: {
+				url, route: { id: '/blogg' }, locals: { privateLayout: false }, request: new Request(url),
+				cookies: { getAll: () => [] }
+			} as never,
+			resolve: async () => response
+		});
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('skyddar authorization-header-anrop', async () => {
+		const url = new URL('https://example.test/blogg');
+		const response = new Response(null, { status: 200, headers: { 'cache-control': publicCache } });
+		const result = await securityHeaders({
+			event: {
+				url, route: { id: '/blogg' }, locals: { privateLayout: false },
+				request: new Request(url, { headers: { authorization: 'Bearer test' } }),
+				cookies: { getAll: () => [] }
+			} as never,
+			resolve: async () => response
+		});
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
 	it('skiljer gäst från session i den gemensamma layouten', async () => {
 		expect((await probe('/blogg', 200, '', false, true)).headers.get('cache-control')).toBe('private, no-store');
 		for (const name of ['sb-test-auth-token.0', 'mittpsyke:sign-up-completed']) {
@@ -160,6 +192,13 @@ describe('cachegräns för personliga svar', () => {
 		}
 		for (const path of ['/blogg', '/chatta-anonymt', '/dagbokstips']) {
 			expect((await probe(path)).headers.get('cache-control')).toBe(publicCache);
+		}
+	});
+
+	it('bevarar publik cachning på statiska sidor', async () => {
+		for (const path of ['/blogg', '/om-mittpsyke', '/guider', '/angest', '/depression', '/kontakt-och-villkor']) {
+			const result = await probe(path);
+			expect(result.headers.get('cache-control')).toBe(publicCache);
 		}
 	});
 });

@@ -140,7 +140,7 @@ const seoHeadCleanup: Handle = async ({ event, resolve }) => {
 // --- Säkerhetsheaders ---
 // Använd route-id även för SvelteKits __data.json. Roten växlar mellan
 // publik startsida och Mitt Hem. Layouten kan ge personliga data på alla sidor.
-const privateRoute = /^\/(?:api|admin|auth|analys|chat|checkin|dagbok|dashboard|framsteg|insikter|installningar|min-portal|notiser|portal|skriv|share)(?:\/|$)/
+const privateRoute = /^\/(?:api|admin|auth|analys|avregistrera|chat|checkin|dagbok|dashboard|framsteg|insikter|installningar|min-portal|notiser|portal|skriv|share|spegelvattnet)(?:\/|$)/
 
 export const securityHeaders: Handle = async ({ event, resolve }) => {
 	const route = event.route.id ?? event.url.pathname
