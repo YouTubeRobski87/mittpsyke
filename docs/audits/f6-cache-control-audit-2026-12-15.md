@@ -87,23 +87,18 @@ HTTP-cache och webbläsarens back-forward cache (BFCache) är separata mekanisme
 - Chrome evictar CCNS-sidor från BFCache vid cookie-ändring (utloggning)
 - Safari kan återställa sidor från BFCache även med `no-store`
 
-### MittPsykes skydd mot BFCache-exponering
+### MittPsykes befintliga skydd
 
 1. **`Cache-Control: private, no-store`** — Chrome evictar vid cookie-ändring
    (utloggning). Ger 3 min timeout istället för 10.
-2. **Synkron döljning + omvalidering** (`src/lib/bfcache-session-guard.ts`) —
-   vid `pageshow` med `persisted: true`: sidan döljs synkront med
-   `visibility: hidden`, sedan körs `invalidateAll()` som tvingar SvelteKit
-   att köra om alla load-funktioner (inkl `getUser()`). Först när omvalideringen
-   är klar visas sidan igen. Inga personliga uppgifter exponeras under väntan.
-3. **`onAuthStateChange`** — fångar sessionsändringar i realtid (inklusive andra flikar)
-4. **Full navigation vid utloggning** — `window.location.href = '/login'`
+2. **`onAuthStateChange`** — fångar sessionsändringar i realtid (inklusive andra flikar)
+3. **Full navigation vid utloggning** — `window.location.href = '/login'`
 
-Regressionstester (6 st i `bfcache-session-guard.test.ts`):
-- Synkron döljning vid BFCache-återställning
-- Synlighet återställs efter lyckad/misslyckad invalidateAll
-- Vanlig navigation (persisted: false) ignoreras
-- Lyssnare rensas vid avmontering
+### Separat säkerhetsspår: global BFCache-guard
+
+En global `pageshow`-guard med synkron döljning och `invalidateAll()` kräver
+separat granskning och eget PR. Risken är att `invalidateAll()` misslyckas och
+sidan antingen förblir dold eller visar gammal data. Utanför F6-scopet.
 
 ## Sessionscookietiming
 
@@ -149,10 +144,9 @@ sessionen förnyas vid nästa request. Ingen säkerhetsrisk.
 | API-endpoints | `no-store` — alla personliga, korrekt |
 | BFCache-guard | Minimal — `invalidateAll()` körs bara vid `pageshow` med `persisted: true` |
 
-Enda merkostnaden: inloggade användare som besöker bloggsidor får reducerad
-BFCache-timeout i Chrome (3 min istället för 10 min). Sidor evictas även vid
-cookie-ändring. Detta är en konsekvens av att root layout alltid laddar
-sessionsdata. Avlastning kräver arkitekturändringar utanför F6-scopet.
+Enda merkostnaden: inloggade användare som besöker bloggsidor missar delade
+cacher. Detta är en konsekvens av att root layout alltid laddar sessionsdata.
+Avlastning kräver arkitekturändringar utanför F6-scopet.
 
 ## Förexisterande problem
 
@@ -191,10 +185,8 @@ separat granskningsspår. Inga breda beroendeuppdateringar görs inom denna PR.
 | `src/hooks.server.ts` | Utökat `privateRoute`-regex med `avregistrera` och `spegelvattnet` |
 | `src/hooks.server.test.ts` | Utökade cache-gränstester (39 → 46 testfall) |
 | `src/routes/+layout.server.ts` | `privateLayout`-flagga vid autentiserad session |
-| `src/routes/+layout.svelte` | Importerar BFCache-guard |
-| `src/lib/bfcache-session-guard.ts` | Synkron döljning + invalidateAll vid BFCache-restore |
-| `src/lib/bfcache-session-guard.test.ts` | 6 regressionstester för BFCache-guard |
-| `src/hooks-integration.test.ts` | 15 cacheisoleringstester (gäst/A/B/utloggad/cookie-timing) |
+| `src/routes/+layout.svelte` | Oförändrad (BFCache-guard borttagen, hör till eget spår) |
+| `src/hooks-cache-unit.test.ts` | 15 enhetstester: cacheisolering (gäst/A/B/utloggad/cookie-timing) |
 | `src/app.d.ts` | `privateLayout?: boolean` i `App.Locals` |
 | `docs/audits/f6-cache-control-audit-2026-12-15.md` | Denna rapport |
 | `docs/audits/f6-image-optimization-2026-12-06.md` | Övertagen från original-F6 |
@@ -205,16 +197,33 @@ separat granskningsspår. Inga breda beroendeuppdateringar görs inom denna PR.
 | Testsvit | Resultat |
 |---|---|
 | Cache-gränstester (`hooks.server.test.ts`) | 38 assertions |
-| Cacheisolering (`hooks-integration.test.ts`) | 15 tester (gäst/A/B/utloggad/cookie-timing/__data.json) |
-| BFCache-guard (`bfcache-session-guard.test.ts`) | 6 tester (synkron döljning, omvalidering, cleanup) |
-| Enhetstester (`npm run test:unit`) | 269 filpass, 3428 assertions |
+| Enhetstester cacheisolering (`hooks-cache-unit.test.ts`) | 15 tester (gäst/A/B/utloggad/cookie-timing/__data.json) |
 | Typkontroll (`svelte-check`) | 0 fel (66 förexisterande i browser-tester) |
-| GitHub CI (run 49541285825) | Godkänt |
-| `git diff --check` | Inga whitespace-problem |
+| Riktig HTTP-verifiering (vite dev :4199) | 4 scenarion manuellt verifierade |
+| Lokal cacheproxy-test | 7 scenarion, inga privata svar läckte |
+
+### Riktig HTTP-verifiering
+
+Testad mot körande SvelteKit-server (vite dev, port 4199):
+
+| Scenario | Cookie | Cache-Control |
+|---|---|---|
+| `/blogg` utan cookies | (ingen) | `public, max-age=300, s-maxage=3600, stale-while-revalidate=86400` |
+| `/dagbok` | (ingen) | `private, no-store` |
+| `/blogg` med sb-cookie | `sb-project-auth-token.0=fake` | `private, no-store` |
+| `/dagbok/__data.json` | (ingen) | `private, no-store` |
+
+### Lokal cacheproxy-test
+
+En enkel Node.js-proxy som lagrar svar enligt HTTP-regler verifierade att:
+- Publika svar lagras och serveras till nästa besökare
+- `private, no-store`-svar aldrig lagras
+- Samma URL med konto A:s cookie → no-store (ej lagrad)
+- Samma URL med konto B:s cookie → no-store (ej lagrad)
+- Utloggad besökare → publik cache fungerar igen
 
 ### Notering om lokalt bygge
 
 `npm run build` lokalt avbryts av `tests/schema/schema-verification.test.ts`
 (förexisterande `.mjs`-importfel, finns på main). GitHub CI:s produktionsbygge
-passerar (Node 24 på Ubuntu). Skillnaden beror troligen på plattformsspecifik
-modulupplösning. SvelteKit 2.70.2 bekräftad.
+passerar (Node 24 på Ubuntu). SvelteKit 2.70.2 bekräftad.

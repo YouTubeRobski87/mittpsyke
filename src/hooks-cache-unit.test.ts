@@ -1,16 +1,16 @@
 /**
- * Integrationstester för hooks-pipelinen.
+ * Enhetstester för securityHeaders-hookens cachestyrning.
  *
- * SvelteKits sequence() kräver en intern request store som bara finns vid
- * riktiga serveranrop. Dessa tester simulerar kedjan securityHeaders →
- * supabaseAuth manuellt och verifierar:
+ * Testar den exporterade securityHeaders-funktionen med mockade
+ * event/resolve — INTE riktiga HTTP-anrop. SvelteKits sequence()
+ * kräver en intern request store, så kedjan simuleras manuellt.
  *
- * 1. Cookietiming: set-cookie som sätts under resolve() (token-refresh)
- *    syns i securityHeaders response-kontroll.
- * 2. Cacheisolering: samma URL med olika cookies ger rätt Cache-Control.
+ * Verifierar:
+ * 1. Cacheisolering: samma URL med olika cookies → rätt Cache-Control.
+ * 2. Cookietiming: set-cookie i resolve()-svaret syns i response-kontrollen.
  * 3. __data.json: siddata-endpoints behandlas identiskt.
  *
- * Verifierad mot SvelteKit 2.70.2 (npm ls @sveltejs/kit).
+ * SvelteKit 2.70.2.
  */
 import { describe, expect, it, vi } from 'vitest';
 

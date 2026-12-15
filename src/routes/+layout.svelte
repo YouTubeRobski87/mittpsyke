@@ -4,7 +4,6 @@
 	import { setContext } from 'svelte';
 	import { DIARY_LEAVE_CONTEXT, type DiaryLeaveContext } from '$lib/diary-leave-context';
 	import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
-	import { installBfcacheSessionGuard } from '$lib/bfcache-session-guard';
 	import {
 		ANALYTICS_ENABLED,
 		markFullNavigationPending,
@@ -359,11 +358,6 @@
 			cancelled = true;
 			unsubscribe?.();
 		};
-	});
-
-	$effect(() => {
-		if (!browser) return;
-		return installBfcacheSessionGuard();
 	});
 
 	let logoutPending = $state(false);
