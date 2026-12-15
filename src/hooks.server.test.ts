@@ -201,4 +201,52 @@ describe('cachegräns för personliga svar', () => {
 			expect(result.headers.get('cache-control')).toBe(publicCache);
 		}
 	});
+
+	it('gästsamtyckescookien triggar inte no-store ensam', async () => {
+		const result = await probe('/blogg', 200, 'mittpsyke_chat_consent');
+		expect(result.headers.get('cache-control')).toBe(publicCache);
+	});
+
+	it('autentiserad på publik sida skyddas via sb-cookie', async () => {
+		const result = await probe('/blogg', 200, 'sb-auth-token.0');
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('autentiserad på publik sida skyddas via privateLayout', async () => {
+		const result = await probe('/blogg', 200, '', false, true);
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('sessionssvar med set-cookie under resolve skyddas', async () => {
+		const url = new URL('https://example.test/blogg');
+		const result = await securityHeaders({
+			event: {
+				url, route: { id: '/blogg' }, locals: { privateLayout: false },
+				request: new Request(url),
+				cookies: { getAll: () => [] }
+			} as never,
+			resolve: async () => {
+				const r = new Response(null, { status: 200, headers: { 'cache-control': publicCache } });
+				r.headers.set('set-cookie', 'sb-refresh=new-token; Path=/; HttpOnly');
+				return r;
+			}
+		});
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('två olika sb-cookies ger båda no-store', async () => {
+		for (const name of ['sb-auth-token.0', 'sb-another-project.0']) {
+			const result = await probe('/blogg', 200, name);
+			expect(result.headers.get('cache-control')).toBe('private, no-store');
+		}
+	});
+
+	it('__data.json-endpoints behandlas likadant', async () => {
+		for (const path of ['/dagbok/checkin', '/framsteg', '/spegelvattnet']) {
+			const result = await probe(path, 200, '', true);
+			expect(result.headers.get('cache-control')).toBe('private, no-store');
+		}
+		const publicData = await probe('/blogg', 200, '', true);
+		expect(publicData.headers.get('cache-control')).toBe(publicCache);
+	});
 });

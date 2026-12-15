@@ -3,7 +3,7 @@
 	import { browser } from '$app/environment';
 	import { setContext } from 'svelte';
 	import { DIARY_LEAVE_CONTEXT, type DiaryLeaveContext } from '$lib/diary-leave-context';
-	import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, invalidateAll, onNavigate } from '$app/navigation';
 	import {
 		ANALYTICS_ENABLED,
 		markFullNavigationPending,
@@ -358,6 +358,18 @@
 			cancelled = true;
 			unsubscribe?.();
 		};
+	});
+
+	// BFCache-guard: Safari och äldre webbläsare kan återställa en privat sida
+	// från back-forward cache efter utloggning eller kontobyte. invalidateAll()
+	// tvingar SvelteKit att köra om samtliga load-funktioner (inkl getUser()).
+	$effect(() => {
+		if (!browser) return;
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) invalidateAll();
+		};
+		window.addEventListener('pageshow', onPageShow);
+		return () => window.removeEventListener('pageshow', onPageShow);
 	});
 
 	let logoutPending = $state(false);
