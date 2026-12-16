@@ -4,7 +4,7 @@
 
 **Plats** – Återblick → Insikter → Det som ofta fanns med under lättare dagar.
 
-**Status** – Implementerat för granskning i `codex/aterblick-positive-feedback` från `82e440ed`. Fristående från F6.0 och F6.1. Ingen produktionsändring.
+**Status** – Squashmergat till `main` via [PR #229](https://github.com/YouTubeRobski87/mittpsyke/pull/229). Fristående från F6.0 och F6.1. Produktionsprov återstår.
 
 ### Produktbeslut
 
@@ -44,3 +44,12 @@ Igenkänningen gäller temat över perioder. Ett namnbyte behåller den. Vid än
 **Kvarstående risk.** Supabase Auth ersätter hela det nästlade fältet. Kön omfattar bara denna endpoint i en serverprocess. Olika instanser, andra skrivvägar eller en sen skrivning efter timeout kan fortfarande ge förlorade uppdateringar. Utred separat en atomär uppdatering per konto och tema med versionskontroll i ett gemensamt datalager. Ingen databas- eller autentiseringsändring i PR #229.
 
 **Resultat.** 49 riktade tester godkända. Sidtestet i Chromium gick igenom isolerat efter ett lokalt Svelte-serverfel i första körningen. Typkontrollen gav 0 fel och 0 varningar. Produktionsbygget gick igenom med 3 465 godkända och 10 överhoppade enhetstester. [CI för respektive commit i PR #229](https://github.com/YouTubeRobski87/mittpsyke/pull/229/checks).
+
+### Merge och verifiering den 16 december 2026
+
+- Granskat PR-huvud `c6d9a4be` med [godkänd CI 49728826709](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/49728826709). PR:n markerades som redo för granskning och squashmergades till [dc6579557bc078e3944619e8aedd4b3bf0044547](https://github.com/YouTubeRobski87/mittpsyke/commit/dc6579557bc078e3944619e8aedd4b3bf0044547).
+- Filträdet är identiskt med det granskade PR-huvudet. [CI på main 49729641926](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/49729641926) godkänd. Den valfria schemakontrollen mot en live-databas hoppades över.
+- [Separat tekniskt förbättringsspår för samtidiga temaval](plans/aterblick-samtidiga-temaval.md) beskriver risken mellan serverinstanser och föreslagna acceptanstester.
+- Produktionskontroll kräver att den publika versionsuppgiften i `GET /api/chat` motsvarar merge-committen och att två verifierade syntetiska konton finns tillgängliga. Använd inga privata konton. Avbryt vid oväntade uppgifter.
+- Återstående prov med syntetiskt underlag i konto A är **Det känns igen**, omladdning, **Ångra bekräftelse**, namnbyte och avvisning. Kontrollera efter kontobyte att konto B bara visar sina egna uppgifter. Kontrollera även att A behåller sina egna val när användaren byter tillbaka. Återställ testvalen.
+- Vid kontroll 06.01 UTC rapporterade produktionen fortfarande `82e440ed07a27bf2aaa6e8d1002832bb4025fa8d`. Render-statusen för `dc657955` kunde inte bekräftas. Ingen verifierad inloggningsväg för två syntetiska produktionskonton var tillgänglig. Inga produktionskonton öppnades och inga produktionsdata ändrades i testsyfte.
