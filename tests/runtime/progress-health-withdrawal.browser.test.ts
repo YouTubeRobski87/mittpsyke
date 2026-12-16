@@ -356,9 +356,33 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		expect(await insights.evaluate(() => document.activeElement?.textContent?.trim())).toBe('Det här stämmer inte');
 		await insights.keyboard.press('Shift+Tab');
 		expect(await positive.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
-		await positive.evaluate(el => { if (el instanceof HTMLButtonElement) { el.click(); el.click(); } });
+		// Håll svaret öppet så att även det korta spartillståndet kan kontrolleras.
+		let releaseSave!: () => void;
+		const heldSave = new Promise<void>(resolve => { releaseSave = resolve; });
+		let attempts = 0;
+		await insights.route('**/api/diary/insights', async route => {
+			attempts++;
+			await heldSave;
+			await route.continue();
+		});
+		try {
+			await insights.keyboard.press('Enter');
+			await card.getByText('Sparar…').waitFor();
+			expect(await positive.evaluate(el => el.matches(':disabled'))).toBe(true);
+			expect(await card.getByRole('button', { name: 'Det här stämmer inte' }).isDisabled()).toBe(true);
+			expect(await card.ariaSnapshot()).toContain('button "Det känns igen" [disabled]');
+			expect(await confirmed.count()).toBe(0);
+			await positive.evaluate(el => { if (el instanceof HTMLButtonElement) { el.click(); el.click(); } });
+			await insights.keyboard.press('Space');
+			await insights.keyboard.press('Enter');
+		} finally {
+			releaseSave();
+		}
 		await confirmed.waitFor();
 		expect(writes).toBe(1);
+		expect(attempts).toBe(1);
+		await insights.unroute('**/api/diary/insights');
+		expect(await undo.evaluate(el => el === document.activeElement)).toBe(true);
 		await checkLayout();
 		for (const light of [false, true]) {
 			const contrast = await undo.evaluate((el, light) => {
@@ -388,6 +412,8 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await insights.route('**/api/diary/insights', route => route.abort(), { times: 1 });
 		await undo.click();
 		await card.getByRole('alert').waitFor();
+		expect(await card.getByRole('alert').innerText()).toContain('Det gick inte att bekräfta att ändringen sparades. Försök igen.');
+		expect(await undo.isEnabled()).toBe(true);
 		expect(await confirmed.isVisible()).toBe(true);
 		await undo.press('Enter');
 		await positive.waitFor();

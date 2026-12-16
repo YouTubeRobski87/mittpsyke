@@ -21,16 +21,26 @@ Igenkänningen gäller temat över perioder. Ett namnbyte behåller den. Vid än
 - PUT på samma endpoint verifierar token, konto och samtycke, läser aktuella korrigeringar och skriver endast det aktuella metadatafältet via Supabase Auth med samma token. Kontots id i anropet används för kontroll. Auth avgör ägarskap. Ingen ny tabell, migration eller ändring av RLS. Befintliga dagboksläsningar använder fortsatt användarens token och id-filter.
 - Svaren är privata med `no-store`. Ingen ny klientlagring eller analysrapportering. Befintliga `watchDiaryAccess` rensar vid kontobyte och utloggning. Kortet avbryter pågående anrop vid avmontering. Exporten omfattar redan metadatafältet och kontoradering tar bort Auth-kontot.
 - Temats id kan i sig vara känsligt. Supabase kan inkludera användarmetadata i sessionens JWT. Hantera därför sessionen som privat. För igenkänning sparas ingen kopia av underlaget, datum eller fritext. Metadata används aldrig som behörighetsbevis.
-- Upprepade val är idempotenta. Kortet spärrar parallella ändringar under sparning. Samtidiga ändringar från olika enheter kan fortfarande skriva över varandra eftersom Supabase ersätter hela fältet.
+- Upprepade val är idempotenta. Kortet spärrar parallella ändringar under sparning. Insikts-API:t köar skrivningar per verifierat konto inom samma serverprocess. Se kvarstående begränsning nedan.
 
 ### Bilder med syntetiska data vid 390 px
 
 [Före](screenshots/aterblick/fore.png) · [Efter](screenshots/aterblick/efter.png) · [Bekräftat](screenshots/aterblick/bekraftat.png)
 
-### Lokal verifiering
+### Lokal verifiering av bb560aeb
 
 - Riktad körning av Återblick och insikts-API gav 220 godkända tester. Slutlig enhetssvit via `npm run build` gav 3 464 godkända, 10 överhoppade och inga fel. Produktionsbygget godkänt. `npm run check` gav 0 fel och 0 varningar.
 - Syntetiska Auth-svar för två konton och en ny session. API-testet jämför hela analyssvaret före och efter igenkänning med enbart visningsflaggan borttagen. Testar även namnbyte, upprepning, ångra, avvisning, återvisning, ändrat underlag och återkallat samtycke.
 - Chromium på riktiga Återblickssidan med syntetiska uppgifter. Kontroller vid 320, 375, 390, 430, 768 och 1 280 px med 100 och 200 procent textstorlek, inklusive knappöverlappning och kortets bredd. Verifierade fokus, tangentbord, tillgänglighetsträd, kontrast på ångraknappen, dubbelklick, omladdning, nätfel vid ångra, nytt försök, kontobyte och utloggning.
 - Flikar, diagram och underlag godkända. Lokala Chromium gav tomt resultat med `--dump-dom`. Playwright läste därför sidans DOM i Chromium åt samma test. Sidtestet nådde tidsgränsen under parallell belastning och gick igenom separat med ordinarie tidsgräns.
 - Appen är permanent mörk. Ljusa färgvariabler simulerades för det bekräftade läget. Ingen manuell provning med fysisk mobil eller uppläsande skärmläsare. Ingen produktionsdata, livekonton eller livekontroll av RLS. Granskningen gäller kod och syntetiska svar.
+
+### Slutkontroll av PR #229 efter granskning av bb560aeb
+
+**Sparknappen.** Båda svaren använder nu HTML-attributet `disabled` under sparning. Den positiva knappen gäller även ångra. Om webbläsaren släpper fokus återfår knappen det efter sparförsöket så länge användaren inte har flyttat vidare. Chromium-testet höll svaret öppet och kontrollerade inaktivering, statusen ”Sparar…”, tillgänglighetsträdet, Enter, mellanslag, upprepade klick och en enda skrivning. Efter nätfel fanns felmeddelandet kvar och det gick att försöka igen. Ingen manuell skärmläsarprovning.
+
+**Samtidiga sessioner.** Regressionstestet låter två syntetiska sessioner för samma konto läsa identiska utgångsvärden innan någon skriver. På bb560aeb svarade båda med 200 men ett temaval försvann. Nu väntar varje anrop på sin tur inom samma serverprocess. Det läser sedan om temaval och verifierar konto och oförändrat samtycke före skrivning. Kön frigörs även vid fel. Testet verifierar båda markeringarna, befintligt temanamn och att endast `progress_theme_overrides` skickas i metadatauppdateringen. Övriga inställningar och samtycke bevaras i den simulerade Auth-tjänsten.
+
+**Kvarstående risk.** Supabase Auth ersätter hela det nästlade fältet. Kön omfattar bara denna endpoint i en serverprocess. Olika instanser, andra skrivvägar eller en sen skrivning efter timeout kan fortfarande ge förlorade uppdateringar. Utred separat en atomär uppdatering per konto och tema med versionskontroll i ett gemensamt datalager. Ingen databas- eller autentiseringsändring i PR #229.
+
+**Resultat.** 49 riktade tester godkända. Sidtestet i Chromium gick igenom isolerat efter ett lokalt Svelte-serverfel i första körningen. Typkontrollen gav 0 fel och 0 varningar. Produktionsbygget gick igenom med 3 465 godkända och 10 överhoppade enhetstester. [CI för respektive commit i PR #229](https://github.com/YouTubeRobski87/mittpsyke/pull/229/checks).

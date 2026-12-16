@@ -93,9 +93,15 @@
 		}
 	}
 
-	async function toggleRecognition(theme: LighterDaysTheme) {
+	async function toggleRecognition(theme: LighterDaysTheme, button: HTMLButtonElement) {
+		const hadFocus = document.activeElement === button;
 		const value = !theme.recognized;
 		if (await saveOverrides(theme.id, value ? 'recognize' : 'undo')) onRecognized?.(theme, value);
+		// Native disabled kan släppa fokus. Flytta inte tillbaka den som gått vidare.
+		await tick();
+		if (hadFocus && button.isConnected && document.activeElement === document.body) {
+			button.focus({ preventScroll: true });
+		}
 	}
 
 	async function startRename(theme: LighterDaysTheme) {
@@ -207,7 +213,7 @@
 							{/if}
 						</p>
 						<div class="feedback-actions" role="group" aria-label={`Din upplevelse av ${theme.label}`}>
-							<button type="button" class="lighter-days-action" aria-disabled={saving} onclick={() => toggleRecognition(theme)}>
+							<button type="button" class="lighter-days-action" disabled={saving} onclick={(event) => toggleRecognition(theme, event.currentTarget)}>
 								{theme.recognized ? 'Ångra bekräftelse' : 'Det känns igen'}
 							</button>
 							<button type="button" class="lighter-days-action" disabled={saving} onclick={() => hideTheme(theme)}>

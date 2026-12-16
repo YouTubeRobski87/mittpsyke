@@ -97,6 +97,21 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	}
 };
 
+// En kö per verifierat konto i den här serverprocessen. Inga token eller teman i nyckeln.
+const pendingThemeWrites = new Map<string, Promise<void>>();
+
+async function acquireThemeWrite(accountId: string) {
+	const previous = pendingThemeWrites.get(accountId);
+	let release!: () => void;
+	const turn = new Promise<void>(resolve => { release = resolve; });
+	pendingThemeWrites.set(accountId, turn);
+	await previous;
+	return () => {
+		if (pendingThemeWrites.get(accountId) === turn) pendingThemeWrites.delete(accountId);
+		release();
+	};
+}
+
 /** Samma användartoken vid läsning och skrivning även om webbläsaren byter konto. */
 export const PUT: RequestHandler = async ({ request }) => {
 	const token = getAccessToken(request.headers.get('authorization'));
@@ -107,11 +122,23 @@ export const PUT: RequestHandler = async ({ request }) => {
 	const client = createTokenClient(token);
 	const { PUBLIC_SUPABASE_URL: url, PUBLIC_SUPABASE_ANON_KEY: apikey } = env;
 	if (!client || !url || !apikey) return respond({}, 503);
+	let release: (() => void) | undefined;
 	try {
+		const { data: { user: owner }, error: authError } = await client.auth.getUser(token);
+		if (authError || !owner || owner.is_anonymous || owner.id !== change.accountId) return respond({}, 401);
+		if (!hasHealthConsentRecord(owner.user_metadata?.health_data_processing_consent)) return consentRequired();
+
+		release = await acquireThemeWrite(owner.id);
+		// Även den första läsningen kan ha överlappat en annan skrivning.
+		// Läs därför om både korrigeringar och samtycke efter att vi fått vår tur.
+		if (request.signal.aborted) return respond({}, 408);
 		const { data: { user }, error } = await client.auth.getUser(token);
 		if (error || !user || user.is_anonymous || user.id !== change.accountId) return respond({}, 401);
 		if (!hasHealthConsentRecord(user.user_metadata?.health_data_processing_consent)) return consentRequired();
 
+		if (user.user_metadata.health_data_processing_consent.timestamp !==
+			owner.user_metadata.health_data_processing_consent.timestamp) return consentRequired();
+		if (request.signal.aborted) return respond({}, 408);
 		const current = readThemeOverrides(user);
 		const { id, action } = change;
 		const hidden = isThemeHidden(current, id);
@@ -137,5 +164,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 		return respond({ saved: true });
 	} catch {
 		return respond({}, 503);
+	} finally {
+		release?.();
 	}
 };

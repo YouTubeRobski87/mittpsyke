@@ -198,3 +198,53 @@ describe('Temaval är personliga och separata från analysen', () => {
 		expect(await write('undo')).toBe(403);
 	});
 });
+
+it('bevarar två samtidiga temaval från olika sessioner och övriga metadata i samma serverprocess', async () => {
+	const metadata = {
+		health_data_processing_consent: initialConsent,
+		preference: { language: 'sv' },
+		progress_theme_overrides: { Motion: { label: 'Promenader' } }
+	};
+	const writes: string[] = [];
+	const reads = new Set<string>();
+	let bothRead!: () => void;
+	const barrier = new Promise<void>(resolve => { bothRead = resolve; });
+	vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+		const token = new Headers(init?.headers).get('authorization');
+		if (!token || !['Bearer session-1', 'Bearer session-2'].includes(token) ||
+			new URL(String(input)).pathname !== '/auth/v1/user') throw new Error('Unexpected request');
+		if (init?.method === 'PUT') {
+			const patch = JSON.parse(String(init.body)).data;
+			expect(Object.keys(patch)).toEqual(['progress_theme_overrides']);
+			writes.push(token);
+			Object.assign(metadata, patch);
+		}
+		// De första läsningarna ser exakt samma utgångsläge.
+		const snapshot = Response.json({ id: users[0], user_metadata: metadata });
+		if (init?.method !== 'PUT' && !reads.has(token)) {
+			reads.add(token);
+			if (reads.size === 2) bothRead();
+			await barrier;
+		}
+		return snapshot;
+	});
+	const save = (session: string, id: string) => {
+		const request = new Request('https://mittpsyke.invalid/api/diary/insights', {
+			method: 'PUT',
+			headers: { Authorization: `Bearer ${session}`, [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION },
+			body: JSON.stringify({ accountId: users[0], id, action: 'recognize' })
+		});
+		return PUT({ request } as Parameters<typeof PUT>[0]);
+	};
+	const responses = await Promise.all([save('session-1', 'Motion'), save('session-2', 'Sömn')]);
+	expect(responses.map(response => response.status)).toEqual([200, 200]);
+	expect(writes.sort()).toEqual(['Bearer session-1', 'Bearer session-2']);
+	expect(metadata).toEqual({
+		health_data_processing_consent: initialConsent,
+		preference: { language: 'sv' },
+		progress_theme_overrides: {
+			Motion: { label: 'Promenader', lighterDaysRecognized: true },
+			Sömn: { lighterDaysRecognized: true }
+		}
+	});
+});
