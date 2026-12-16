@@ -4,7 +4,7 @@
 
 **Plats** – Återblick → Insikter → Det som ofta fanns med under lättare dagar.
 
-**Status** – Squashmergat till `main` via [PR #229](https://github.com/YouTubeRobski87/mittpsyke/pull/229). Fristående från F6.0 och F6.1. Produktionsprov återstår.
+**Status** – Squashmergat till `main` via [PR #229](https://github.com/YouTubeRobski87/mittpsyke/pull/229). Fristående från F6.0 och F6.1. Driftsättning verifierad. Inloggade produktionsprov återstår.
 
 ### Produktbeslut
 
@@ -53,3 +53,6 @@ Igenkänningen gäller temat över perioder. Ett namnbyte behåller den. Vid än
 - Produktionskontroll kräver att den publika versionsuppgiften i `GET /api/chat` motsvarar merge-committen och att två verifierade syntetiska konton finns tillgängliga. Använd inga privata konton. Avbryt vid oväntade uppgifter.
 - Återstående prov med syntetiskt underlag i konto A är **Det känns igen**, omladdning, **Ångra bekräftelse**, namnbyte och avvisning. Kontrollera efter kontobyte att konto B bara visar sina egna uppgifter. Kontrollera även att A behåller sina egna val när användaren byter tillbaka. Återställ testvalen.
 - Vid kontroll 06.01 UTC rapporterade produktionen fortfarande `82e440ed07a27bf2aaa6e8d1002832bb4025fa8d`. Render-statusen för `dc657955` kunde inte bekräftas. Ingen verifierad inloggningsväg för två syntetiska produktionskonton var tillgänglig. Inga produktionskonton öppnades och inga produktionsdata ändrades i testsyfte.
+- Render bekräftade därefter att tjänsten `mittpsyke` följer `main` med automatisk driftsättning avstängd. Senaste aktiva driftsättning vid kontrollen var manuell och gällde `82e440ed`. Merge och godkänd CI medför därför inte automatiskt att funktionen är tillgänglig i produktion.
+- Efter separat godkännande kontrollerades att `main` fortfarande pekade på `dc657955`. Den manuella driftsättningen `dep-dch2jd1ksfps738ad2pg` blev live 06.06.46 UTC utan ändrade Render-inställningar. Både Render och produktionens versionssvar bekräftade `dc6579557bc078e3944619e8aedd4b3bf0044547`.
+- Utloggad kontroll av `/framsteg?tab=insights` visade ett märkt påhittat exempel. Inloggade prov och isolering mellan två konton väntar på verifierade syntetiska testsessioner. Inga kontoadresser eller sessionslänkar sparas här.
