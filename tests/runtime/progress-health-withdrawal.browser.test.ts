@@ -18,6 +18,9 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 	let holdNextRead = false;
 	let releaseRead = () => {};
 	const account = { id: 'synthetic-account', user_metadata: {} };
+	let feedback = false;
+	let recognized = false;
+	let writes = 0;
 	const authorizedResponse = (period: ReturnType<typeof parseProgressPeriod>) => ({
 		analysis: buildProgressAnalysis([
 			{ id: 'm1', created_at: '2026-07-22T10:00:00Z', mood: 6, text: '', tags: [] },
@@ -25,7 +28,13 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 			{ id: 's2', created_at: '2026-07-29T10:00:00Z', mood: null, text: 'Jag var trött hela förmiddagen.', tags: [] },
 			{ id: 's3', created_at: '2026-08-06T10:00:00Z', mood: 7, text: 'Somnade tidigt för en gångs skull.', tags: ['mp:helpful:v1:music'] }
 		], period, new Date('2026-08-15T12:00:00Z')),
-		lighterDays: null, support: null
+		lighterDays: feedback ? {
+			periodDays: period, hiddenThemes: [], lowConfidence: false, themes: [],
+			helpfulPatterns: { ready: true, themes: [{
+				id: 'Motion', label: 'Promenader', recognized, count: 4, base: 6, otherCount: 1, otherBase: 8,
+				evidence: [], note: 'Fyra anteckningar.', comparison: 'En annan anteckning.'
+			}] }
+		} : null, support: null
 	});
 
 	const fixtureDir = await mkdtemp(join(tmpdir(), 'mittpsyke-progress-consent-'));
@@ -45,6 +54,7 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 				const file = id.replaceAll('\\', '/');
 				if (file.endsWith('/src/lib/supabase.ts')) return `
 					const user = ${JSON.stringify(account)};
+					const listeners = new Set();
 					const session = { user, access_token: 'synthetic-token' };
 					export const supabase = { auth: {
 						getUser: async () => ({ data: { user: { ...user, user_metadata: {
@@ -55,9 +65,14 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 							await fetch('/fixture/consent', { method: 'PUT', body: JSON.stringify(data.health_data_processing_consent) });
 							return { error: null };
 						},
-						onAuthStateChange: () => {
+						onAuthStateChange: (listener) => {
+							listeners.add(listener);
+							window.changeAccount = id => {
+								user.id = id;
+								for (const notify of listeners) notify(id ? 'SIGNED_IN' : 'SIGNED_OUT', id ? session : null);
+							};
 							window.progressFixtureHydrated = true;
-							return { data: { subscription: { unsubscribe() {} } } };
+							return { data: { subscription: { unsubscribe() { listeners.delete(listener); } } } };
 						}
 					}, from: () => ({ select: () => ({ eq: () => ({
 						maybeSingle: async () => ({ data: null, error: null })
@@ -93,6 +108,15 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 							evening: { rows: [], status: 'complete' }
 						}));
 					} else if (url.pathname === '/api/diary/insights') {
+						if (req.method === 'PUT') {
+							const chunks: Buffer[] = [];
+							for await (const chunk of req) chunks.push(chunk);
+							const change = JSON.parse(Buffer.concat(chunks).toString());
+							writes++;
+							recognized = change.action === 'recognize';
+							res.writeHead(200, { 'content-type': 'application/json' }).end('{"saved":true}');
+							return;
+						}
 						if (holdNextRead) {
 							holdNextRead = false;
 							pending = true;
@@ -290,6 +314,119 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		expect(await evenings.count()).toBe(0);
 		expect(await card.count()).toBe(0);
 		expect(pageErrors).toEqual([]);
+
+		// Samma riktiga sida med enbart syntetiska temauppgifter.
+		insights.setDefaultTimeout(6000);
+		feedback = true;
+		await grant.click();
+		const positive = card.getByRole('button', { name: 'Det känns igen' });
+		const undo = card.getByRole('button', { name: 'Ångra bekräftelse' });
+		const confirmed = card.getByText('Du känner igen det här');
+		await card.getByText('Promenader', { exact: true }).waitFor();
+		await insights.setViewportSize({ width: 390, height: 900 });
+		await positive.waitFor();
+		const checkLayout = async () => {
+			for (const width of [320, 375, 390, 430, 768, 1280]) {
+				await insights.setViewportSize({ width, height: 900 });
+				for (const size of ['100%', '200%']) {
+					await insights.evaluate(size => document.documentElement.style.fontSize = size, size);
+					const fits = await card.evaluate(el => {
+						const buttons = [...el.querySelectorAll('button')];
+						const box = el.getBoundingClientRect();
+						return box.right <= innerWidth + 1 && box.left >= 0 && el.scrollWidth <= el.clientWidth + 1 &&
+							buttons.every((button, index) => {
+								const a = button.getBoundingClientRect();
+								return button.scrollWidth <= button.clientWidth + 1 && buttons.slice(index + 1).every(other => {
+									const b = other.getBoundingClientRect();
+									return a.right <= b.left || a.bottom <= b.top || b.right <= a.left || b.bottom <= a.top;
+								});
+							});
+					});
+					expect(fits, width + ' ' + size).toBe(true);
+				}
+			}
+			await insights.evaluate(() => document.documentElement.style.fontSize = '');
+			await insights.setViewportSize({ width: 390, height: 900 });
+		};
+		await checkLayout();
+		if (process.env.FEEDBACK_IMAGES) await card.screenshot({ path: 'docs/screenshots/aterblick/efter.png' });
+		expect(await card.ariaSnapshot()).toContain('button "Det här stämmer inte"');
+		await positive.focus();
+		await insights.keyboard.press('Tab');
+		expect(await insights.evaluate(() => document.activeElement?.textContent?.trim())).toBe('Det här stämmer inte');
+		await insights.keyboard.press('Shift+Tab');
+		expect(await positive.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+		// Håll svaret öppet så att även det korta spartillståndet kan kontrolleras.
+		let releaseSave!: () => void;
+		const heldSave = new Promise<void>(resolve => { releaseSave = resolve; });
+		let attempts = 0;
+		await insights.route('**/api/diary/insights', async route => {
+			attempts++;
+			await heldSave;
+			await route.continue();
+		});
+		try {
+			await insights.keyboard.press('Enter');
+			await card.getByText('Sparar…').waitFor();
+			expect(await positive.evaluate(el => el.matches(':disabled'))).toBe(true);
+			expect(await card.getByRole('button', { name: 'Det här stämmer inte' }).isDisabled()).toBe(true);
+			expect(await card.ariaSnapshot()).toContain('button "Det känns igen" [disabled]');
+			expect(await confirmed.count()).toBe(0);
+			await positive.evaluate(el => { if (el instanceof HTMLButtonElement) { el.click(); el.click(); } });
+			await insights.keyboard.press('Space');
+			await insights.keyboard.press('Enter');
+		} finally {
+			releaseSave();
+		}
+		await confirmed.waitFor();
+		expect(writes).toBe(1);
+		expect(attempts).toBe(1);
+		await insights.unroute('**/api/diary/insights');
+		expect(await undo.evaluate(el => el === document.activeElement)).toBe(true);
+		await checkLayout();
+		for (const light of [false, true]) {
+			const contrast = await undo.evaluate((el, light) => {
+				const root = document.documentElement;
+				if (light) {
+					root.style.setProperty('--surface', '0 0% 100%');
+					root.style.setProperty('--foreground', '222 26% 9%');
+				}
+				const luminance = (rgb: string) => rgb.match(/\d+/g)!.reduce((sum, channel, i) => {
+					const c = Number(channel) / 255;
+					return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+				}, 0);
+				const fg = luminance(getComputedStyle(el).color);
+				const bg = luminance(getComputedStyle(el).backgroundColor);
+				return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+			}, light);
+			expect(contrast).toBeGreaterThanOrEqual(4.5);
+			if (light) await checkLayout();
+		}
+		await insights.evaluate(() => {
+			document.documentElement.style.removeProperty('--surface');
+			document.documentElement.style.removeProperty('--foreground');
+		});
+		if (process.env.FEEDBACK_IMAGES) await card.screenshot({ path: 'docs/screenshots/aterblick/bekraftat.png' });
+		await insights.reload({ waitUntil: 'domcontentloaded' });
+		await undo.waitFor();
+		await insights.route('**/api/diary/insights', route => route.abort(), { times: 1 });
+		await undo.click();
+		await card.getByRole('alert').waitFor();
+		expect(await card.getByRole('alert').innerText()).toContain('Det gick inte att bekräfta att ändringen sparades. Försök igen.');
+		expect(await undo.isEnabled()).toBe(true);
+		expect(await confirmed.isVisible()).toBe(true);
+		await undo.press('Enter');
+		await positive.waitFor();
+		await positive.press('Space');
+		await confirmed.waitFor();
+		await insights.evaluate('window.changeAccount("other-account")');
+		await card.waitFor({ state: 'detached' });
+		expect(await confirmed.count()).toBe(0);
+		await insights.reload({ waitUntil: 'domcontentloaded' });
+		await confirmed.waitFor();
+		await insights.evaluate('window.changeAccount(null)');
+		await card.waitFor({ state: 'detached' });
+		expect(await confirmed.count()).toBe(0);
 	} finally {
 		releaseRead();
 		await browser?.close();

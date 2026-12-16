@@ -1350,6 +1350,10 @@
 						</section>
 					{:else if hasSensitiveDataConsent}
 						<LighterDaysCard
+							accountId={data.helpfulReminderAccount?.id}
+							onRecognized={(theme, value) => {
+								if (lighterDaysView?.helpfulPatterns?.themes.includes(theme)) theme.recognized = value;
+							}}
 							view={lighterDaysView?.periodDays === selectedPeriod ? lighterDaysView : null}
 							comparisonLimited={Boolean(progressAnalysis?.coverage.truncated)}
 							loading={insightsLoading}
@@ -1906,6 +1910,10 @@
 	.progress-tab-panel:not([hidden]) {
 		display: grid;
 		gap: 1rem;
+	}
+
+	#progress-panel-insights {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.progress-tab-panel:focus-visible {
@@ -3151,6 +3159,7 @@
 		.card,
 		.progress-tab-panel :global(.personal-reflection-card),
 		.progress-tab-panel :global(.lighter-days) { padding: 1.5rem; }
+		#progress-panel-insights :global(.lighter-days) { padding: min(1.5rem, 5vw); }
 		.companion-media::after { height: 62%; }
 		/* Samma långsamma vattenrörelse, men mjukare och mindre tydlig på den
 		   smalare beskärningen så reflexerna läser som ljus i vattnet. */

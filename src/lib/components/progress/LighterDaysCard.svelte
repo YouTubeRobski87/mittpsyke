@@ -9,24 +9,23 @@
 	import { supabase } from '$lib/supabase';
 	import { getVisibleComparisonThemes } from '$lib/progress-summary-request';
 	import { diaryEntryHref } from '$lib/diary-entry-link';
-	import {
-		MAX_THEME_LABEL_LENGTH,
-		PROGRESS_THEME_OVERRIDES_KEY,
-		normalizeProgressThemeOverrides,
-		renameTheme,
-		setThemeHidden,
-		type ProgressThemeOverrides
-	} from '$lib/progress-theme-overrides';
+	import { MAX_THEME_LABEL_LENGTH } from '$lib/progress-theme-overrides';
+	import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
+	import { tick, onDestroy } from 'svelte';
 	import type { LighterDaysTheme, LighterDaysView } from '$lib/progress-lighter-days-types';
 
 	let {
 		view,
+		accountId,
+		onRecognized,
 		loading = false,
 		failed = false,
 		comparisonLimited = false,
 		onChanged = () => {}
 	}: {
 		view: LighterDaysView | null;
+		accountId?: string;
+		onRecognized?: (theme: LighterDaysTheme, value: boolean) => void;
 		loading?: boolean;
 		failed?: boolean;
 		comparisonLimited?: boolean;
@@ -57,55 +56,80 @@
 		return value.toFixed(1).replace('.', ',');
 	}
 
-	/** Läser de senaste korrigeringarna direkt från kontot, ändrar och sparar. */
-	async function saveOverrides(update: (current: ProgressThemeOverrides) => ProgressThemeOverrides) {
-		if (saving) return false;
+	let more = $state<string | null>(null);
+	const lifetime = new AbortController();
+	onDestroy(() => lifetime.abort());
+
+	async function saveOverrides(id: string, action: 'rename' | 'hide' | 'restore' | 'recognize' | 'undo', label?: string) {
+		if (saving || !accountId) return false;
 		saving = true;
 		saveError = '';
+		const owner = accountId;
+		const original = view;
 		try {
-			const {
-				data: { user },
-				error
-			} = await supabase.auth.getUser();
-			if (error || !user) throw new Error('Du behöver vara inloggad för att ändra teman.');
-			const current = normalizeProgressThemeOverrides(user.user_metadata?.[PROGRESS_THEME_OVERRIDES_KEY]);
-			const { error: updateError } = await supabase.auth.updateUser({
-				data: { [PROGRESS_THEME_OVERRIDES_KEY]: update(current) }
+			const { data: { session } } = await supabase.auth.getSession();
+			if (lifetime.signal.aborted || original !== view || accountId !== owner) return false;
+			if (!session || session.user.id !== owner || session.user.is_anonymous) throw new Error();
+			const response = await fetch('/api/diary/insights', {
+				method: 'PUT',
+				cache: 'no-store',
+				signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(15000)]),
+				headers: {
+					Authorization: `Bearer ${session.access_token}`,
+					[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
+					'Content-Type': 'application/json'
+				},
+				body: JSON.stringify({ accountId: owner, id, action, label })
 			});
-			if (updateError) throw updateError;
-			await onChanged();
-			return true;
+			if (!response.ok || !(await response.json()).saved) throw new Error();
+			if (lifetime.signal.aborted || original !== view || accountId !== owner) return false;
+			if (action !== 'recognize' && action !== 'undo') await onChanged();
+			return !lifetime.signal.aborted;
 		} catch {
-			saveError = 'Kunde inte spara ändringen just nu. Dina inlägg är oförändrade.';
+			saveError = 'Det gick inte att bekräfta att ändringen sparades. Försök igen.';
 			return false;
 		} finally {
 			saving = false;
 		}
 	}
 
-	function startRename(theme: LighterDaysTheme) {
+	async function toggleRecognition(theme: LighterDaysTheme, button: HTMLButtonElement) {
+		const hadFocus = document.activeElement === button;
+		const value = !theme.recognized;
+		if (await saveOverrides(theme.id, value ? 'recognize' : 'undo')) onRecognized?.(theme, value);
+		// Native disabled kan släppa fokus. Flytta inte tillbaka den som gått vidare.
+		await tick();
+		if (hadFocus && button.isConnected && document.activeElement === document.body) {
+			button.focus({ preventScroll: true });
+		}
+	}
+
+	async function startRename(theme: LighterDaysTheme) {
+		more = null;
 		renaming = theme.id;
 		renameValue = theme.label;
+		await tick();
+		document.getElementById('rename-' + theme.id)?.focus();
 		saveError = '';
 	}
 
 	async function submitRename(theme: LighterDaysTheme) {
-		const saved = await saveOverrides((current) => renameTheme(current, theme.id, renameValue));
+		const saved = await saveOverrides(theme.id, 'rename', renameValue);
 		if (saved) renaming = null;
 	}
 
 	async function resetName(theme: LighterDaysTheme) {
-		const saved = await saveOverrides((current) => renameTheme(current, theme.id, ''));
+		const saved = await saveOverrides(theme.id, 'rename', '');
 		if (saved) renaming = null;
 	}
 
 	async function hideTheme(theme: LighterDaysTheme) {
-		const saved = await saveOverrides((current) => setThemeHidden(current, theme.id, true));
+		const saved = await saveOverrides(theme.id, 'hide');
 		if (saved) receipt = { id: theme.id, label: theme.label };
 	}
 
 	async function showTheme(id: string) {
-		const saved = await saveOverrides((current) => setThemeHidden(current, id, false));
+		const saved = await saveOverrides(id, 'restore');
 		if (saved && receipt?.id === id) receipt = null;
 	}
 
@@ -181,7 +205,22 @@
 						     "Visa underlaget" för den som vill väga det själv. -->
 						<p class="lighter-days-note">{sentenceStart(theme.label)} fanns oftare med på dina lättare dagar.</p>
 
-						<div class="lighter-days-actions">
+						<p class="feedback-prompt" role="status">
+							{#if theme.recognized}
+								<span aria-hidden="true">✓</span> Du känner igen det här
+							{:else}
+								Känner du igen det här mönstret?
+							{/if}
+						</p>
+						<div class="feedback-actions" role="group" aria-label={`Din upplevelse av ${theme.label}`}>
+							<button type="button" class="lighter-days-action" disabled={saving} onclick={(event) => toggleRecognition(theme, event.currentTarget)}>
+								{theme.recognized ? 'Ångra bekräftelse' : 'Det känns igen'}
+							</button>
+							<button type="button" class="lighter-days-action" disabled={saving} onclick={() => hideTheme(theme)}>
+								Det här stämmer inte
+							</button>
+						</div>
+						<div class="lighter-days-actions secondary-actions">
 							<button
 								type="button"
 								class="lighter-days-action"
@@ -194,13 +233,14 @@
 								{evidenceLabel(theme)}
 							</button>
 							{#if renaming !== theme.id}
-								<button type="button" class="lighter-days-action" disabled={saving} onclick={() => startRename(theme)}>
-									Byt namn
-								</button>
+								<button type="button" class="lighter-days-action" aria-expanded={more === theme.id}
+									onclick={() => more = more === theme.id ? null : theme.id}>Fler val</button>
+								{#if more === theme.id}
+									<button type="button" class="lighter-days-action" disabled={saving} onclick={() => startRename(theme)}>
+										Byt namn
+									</button>
+								{/if}
 							{/if}
-							<button type="button" class="lighter-days-action" disabled={saving} onclick={() => hideTheme(theme)}>
-								Det här stämmer inte
-							</button>
 						</div>
 
 						{#if openThemeId === theme.id}
@@ -251,6 +291,7 @@
 			</p>
 		{/if}
 
+		<span role="status">{saving ? 'Sparar…' : ''}</span>
 		{#if saveError}<p class="lighter-days-error" role="alert">{saveError}</p>{/if}
 
 		{#if view.hiddenThemes.length > 0}
@@ -392,7 +433,48 @@
 		cursor: default;
 	}
 
-	.lighter-days-action:focus-visible,
+	.lighter-days {
+		overflow-wrap: anywhere;
+	}
+
+	.feedback-prompt {
+		margin: 0.25rem 0 0.5rem;
+		color: hsl(var(--foreground));
+		font-size: 0.94rem;
+	}
+
+	.feedback-actions {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+		gap: 0.5rem;
+		max-width: 27rem;
+	}
+
+	.feedback-actions button {
+		padding: 0.4rem;
+		border-radius: 0.85rem;
+	}
+
+	.lighter-days-action {
+		min-width: 0;
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.secondary-actions .lighter-days-action {
+		background: transparent;
+		border: none;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		padding: 0.25rem;
+	}
+
+	.lighter-days-action:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
+
 	.lighter-days-entry-link {
 		display: inline-block;
 		margin-top: 0.3rem;
@@ -523,7 +605,7 @@
 		}
 
 		.lighter-days-theme {
-			padding: 0.9rem;
+			padding: min(0.9rem, 4vw);
 		}
 	}
 
