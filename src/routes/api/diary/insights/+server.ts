@@ -1,3 +1,5 @@
+import { env } from '$env/dynamic/public';
+import { PROGRESS_THEME_OVERRIDES_KEY, renameTheme, setThemeHidden, setThemeRecognized } from '$lib/progress-theme-overrides';
 import { json } from '@sveltejs/kit';
 import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
 import { TOPICS } from '$lib/server/diary-insight-analysis';
@@ -78,6 +80,12 @@ export const GET: RequestHandler = async ({ request, url }) => {
 			currentConsent.timestamp !== consent.timestamp
 		) return consentRequired();
 
+		// Lägg till användarens tolkning först efter analys och urval.
+		if (lighterDays.helpfulPatterns) {
+			lighterDays.helpfulPatterns.themes = lighterDays.helpfulPatterns.themes.map(theme =>
+				themeOverrides[theme.id]?.lighterDaysRecognized ? { ...theme, recognized: true } : theme
+			);
+		}
 		return respond({
 			analysis,
 			lighterDays,
@@ -86,5 +94,48 @@ export const GET: RequestHandler = async ({ request, url }) => {
 	} catch {
 		console.error('Insights request failed');
 		return respond({ error: 'Internal server error' }, 500);
+	}
+};
+
+/** Samma användartoken vid läsning och skrivning även om webbläsaren byter konto. */
+export const PUT: RequestHandler = async ({ request }) => {
+	const token = getAccessToken(request.headers.get('authorization'));
+	if (!token) return respond({}, 401);
+	if (!hasSensitiveConsentHeader(request)) return consentRequired();
+	const change = await request.json().catch(() => null);
+	if (!change || !TOPICS.some(topic => topic.label === change.id)) return respond({}, 400);
+	const client = createTokenClient(token);
+	const { PUBLIC_SUPABASE_URL: url, PUBLIC_SUPABASE_ANON_KEY: apikey } = env;
+	if (!client || !url || !apikey) return respond({}, 503);
+	try {
+		const { data: { user }, error } = await client.auth.getUser(token);
+		if (error || !user || user.is_anonymous || user.id !== change.accountId) return respond({}, 401);
+		if (!hasHealthConsentRecord(user.user_metadata?.health_data_processing_consent)) return consentRequired();
+
+		const current = readThemeOverrides(user);
+		const { id, action } = change;
+		const hidden = isThemeHidden(current, id);
+		if (hidden && action !== 'restore' && action !== 'hide') return respond({}, 409);
+		let next;
+		if (action === 'recognize' || action === 'undo') {
+			next = setThemeRecognized(current, id, action === 'recognize');
+		} else if (action === 'hide' || action === 'restore') {
+			next = setThemeHidden(current, id, action === 'hide');
+		} else if (action === 'rename' && typeof change.label === 'string') {
+			next = renameTheme(current, id, change.label);
+		} else return respond({}, 400);
+
+		// Supabase Auth begränsar /user till tokenägaren. Ingen administratörsnyckel.
+		const result = await fetch(new URL('/auth/v1/user', url), {
+			method: 'PUT',
+			headers: { apikey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+			cache: 'no-store',
+			signal: AbortSignal.timeout(10000),
+			body: JSON.stringify({ data: { [PROGRESS_THEME_OVERRIDES_KEY]: next } })
+		});
+		if (!result.ok || (await result.json()).id !== user.id) return respond({}, 502);
+		return respond({ saved: true });
+	} catch {
+		return respond({}, 503);
 	}
 };

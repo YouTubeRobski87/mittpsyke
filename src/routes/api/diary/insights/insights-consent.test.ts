@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHealthConsentRecord, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
-import { GET } from './+server';
+import { GET, PUT } from './+server';
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 vi.mock('$env/dynamic/public', () => ({
@@ -137,5 +137,64 @@ describe('Aktuellt hälsosamtycke i Återblick', () => {
 		expect(response.ok).toBe(false);
 		expect(await response.json()).not.toHaveProperty('analysis');
 		expect(diaryReads).toHaveLength(stage === 'före läsning' ? 0 : 1);
+	});
+});
+
+describe('Temaval är personliga och separata från analysen', () => {
+	it('isolerar två konton, bevarar namn och rensar igenkänning vid avvisning', async () => {
+		const stored = new Map<string, object>();
+		const rows = [1, 2, 9, 10, 3, 4, 5, 6, 7, 8, 11].map((day, i) => ({
+			id: String(day), created_at: new Date(Date.UTC(2026, 10, day, 12)).toISOString(),
+			text: i < 4 ? 'Promenad.' : 'Vanlig dag hemma.', mood: i < 4 ? 8 : 4, tags: []
+		}));
+		vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+			const token = new Headers(init?.headers).get('authorization')?.slice(7);
+			const id = token === 'renewed-session-a' ? users[0] : token;
+			if (!id || !users.includes(id)) throw new Error('Unknown token');
+			if (new URL(String(input)).pathname === '/auth/v1/user') {
+				if (init?.method === 'PUT') stored.set(id, JSON.parse(String(init.body)).data);
+				return Response.json({ id, user_metadata: { health_data_processing_consent: consent, ...stored.get(id) } });
+			}
+			return Response.json(rows, { headers: { 'Content-Range': `0-${rows.length - 1}/${rows.length}` } });
+		});
+		const write = async (action: string, accountId = users[0], id = 'Motion') => {
+			const request = new Request('https://mittpsyke.invalid/api/diary/insights', {
+				method: 'PUT',
+				headers: { Authorization: 'Bearer account-a', [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION },
+				body: JSON.stringify({ accountId, id, action, label: 'Promenader' })
+			});
+			const response = await PUT({ request } as Parameters<typeof PUT>[0]);
+			expect(response.headers.get('cache-control')).toBe('private, no-store');
+			return response.status;
+		};
+		const read = async (token = users[0]) => (await call(token)).json();
+		const before = await read();
+		expect(await write('recognize', users[1])).toBe(401);
+		expect(await write('recognize', users[0], 'okänt')).toBe(400);
+		expect(stored.size).toBe(0);
+		expect(await write('recognize')).toBe(200);
+		expect(await write('recognize')).toBe(200);
+		expect(stored.get(users[0])).toEqual({ progress_theme_overrides: { Motion: { lighterDaysRecognized: true } } });
+		expect(await read(users[1])).toEqual(before);
+		const after = await read('renewed-session-a');
+		const theme = after.lighterDays.helpfulPatterns.themes[0];
+		expect(theme.recognized).toBe(true);
+		delete theme.recognized;
+		expect(after).toEqual(before);
+		expect(await write('undo')).toBe(200);
+		expect(await read()).toEqual(before);
+		await write('recognize');
+		await write('rename');
+		expect((await read()).lighterDays.helpfulPatterns.themes[0]).toMatchObject({ label: 'Promenader', recognized: true });
+		await write('hide');
+		expect(await write('recognize')).toBe(409);
+		expect((await read()).lighterDays.helpfulPatterns.themes).toEqual([]);
+		await write('restore');
+		expect((await read()).lighterDays.helpfulPatterns.themes[0].recognized).toBeUndefined();
+		await write('recognize');
+		rows.splice(0, 3);
+		expect((await read()).lighterDays.helpfulPatterns.themes).toEqual([]);
+		consent = null;
+		expect(await write('undo')).toBe(403);
 	});
 });

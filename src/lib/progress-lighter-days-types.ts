@@ -22,6 +22,7 @@ export type LighterDaysTheme = {
 	/** Visningsnamn: användarens eget om temat bytt namn. */
 	label: string;
 	renamed: boolean;
+	recognized?: boolean;
 	/** n: antal inlägg med högre humör där temat fanns med. */
 	count: number;
 	/** Jämförelsebasen: alla inlägg med högre humör i perioden. */

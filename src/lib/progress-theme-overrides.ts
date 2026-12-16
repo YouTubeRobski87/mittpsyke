@@ -14,6 +14,8 @@ export type ProgressThemeOverride = {
 	label?: string;
 	/** Sant när användaren markerat "Det här stämmer inte". */
 	hidden?: boolean;
+	/** Personlig igenkänning av temat i kortet för lättare dagar. */
+	lighterDaysRecognized?: true;
 };
 
 /** Nyckeln är temats tekniska id, dvs originalnamnet i TOPICS. */
@@ -42,12 +44,13 @@ export function normalizeProgressThemeOverrides(
 	for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
 		if (known && !known.has(id)) continue;
 		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-		const entry = raw as { label?: unknown; hidden?: unknown };
+		const entry = raw as { label?: unknown; hidden?: unknown; lighterDaysRecognized?: unknown };
 		const override: ProgressThemeOverride = {};
 		const label = normalizeThemeLabel(entry.label);
 		if (label && label !== id) override.label = label;
 		if (entry.hidden === true) override.hidden = true;
-		if (override.label || override.hidden) result[id] = override;
+		else if (entry.lighterDaysRecognized === true) override.lighterDaysRecognized = true;
+		if (override.label || override.hidden || override.lighterDaysRecognized) result[id] = override;
 	}
 	return result;
 }
@@ -72,7 +75,8 @@ function withOverride(
 	const cleaned: ProgressThemeOverride = {};
 	if (label && label !== id) cleaned.label = label;
 	if (merged.hidden === true) cleaned.hidden = true;
-	if (cleaned.label || cleaned.hidden) next[id] = cleaned;
+	else if (merged.lighterDaysRecognized === true) cleaned.lighterDaysRecognized = true;
+	if (cleaned.label || cleaned.hidden || cleaned.lighterDaysRecognized) next[id] = cleaned;
 	else delete next[id];
 	return next;
 }
@@ -93,6 +97,14 @@ export function setThemeHidden(
 	hidden: boolean
 ): ProgressThemeOverrides {
 	return withOverride(overrides, id, { hidden });
+}
+
+export function setThemeRecognized(
+	overrides: ProgressThemeOverrides,
+	id: string,
+	recognized: boolean
+): ProgressThemeOverrides {
+	return withOverride(overrides, id, { lighterDaysRecognized: recognized || undefined });
 }
 
 type SupportLike = {

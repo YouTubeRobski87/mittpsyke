@@ -58,7 +58,11 @@ describe('kortet "Det som ofta fanns med under lättare dagar"', () => {
 	it('låter användaren byta namn och ta bort temat utan att röra inläggen', () => {
 		expect(card).toContain('Byt namn');
 		expect(card).toContain('Det här stämmer inte');
-		expect(card).toContain('supabase.auth.updateUser');
+		expect(card).toContain("fetch('/api/diary/insights'");
+		expect(card).toContain("method: 'PUT'");
+		expect(insightsEndpoint).toContain("new URL('/auth/v1/user', url)");
+		expect(insightsEndpoint).toContain('user.id !== change.accountId');
+		expect(insightsEndpoint).toContain('[PROGRESS_THEME_OVERRIDES_KEY]: next');
 		expect(card).not.toMatch(/from\('diary'\)|\/api\/diary\/(delete|update)/);
 	});
 
