@@ -303,7 +303,7 @@
 		</div>
 	</section>
 
-	<!-- 8. Samarbeten och rekommendationer. Sist i huvudinnehållet, direkt före
+	<!-- 8. Rekommendationer. Sist i huvudinnehållet, direkt före
 		 sidfoten. Länkarna finns bara här och upprepas inte i sidfoten. -->
 	<HomeRecommendations />
 </div>
