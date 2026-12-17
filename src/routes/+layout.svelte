@@ -8,6 +8,7 @@
 		ANALYTICS_ENABLED,
 		markFullNavigationPending,
 		needsTrackerFreeNavigation,
+		installTrackerPrivacyBoundary,
 		shouldLoadPageTracker,
 		trackAuthCompletedFromPendingState,
 		trackInternalLinkClicked,
@@ -552,6 +553,7 @@
 		window.addEventListener('click', handleTrackerBoundaryClick, true);
 		window.addEventListener('auxclick', handleTrackerBoundaryClick, true);
 		window.addEventListener('submit', handleTrackerBoundarySubmit, true);
+		const removeTrackerPrivacyBoundary = installTrackerPrivacyBoundary();
 
 		return () => {
 			window.removeEventListener(ANALYTICS_CONSENT_EVENT, handleConsentChange);
@@ -559,6 +561,7 @@
 			window.removeEventListener('click', handleTrackerBoundaryClick, true);
 			window.removeEventListener('auxclick', handleTrackerBoundaryClick, true);
 			window.removeEventListener('submit', handleTrackerBoundarySubmit, true);
+			removeTrackerPrivacyBoundary();
 		};
 	});
 

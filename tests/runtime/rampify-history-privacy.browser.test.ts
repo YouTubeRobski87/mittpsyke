@@ -1,0 +1,106 @@
+import { resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import { build } from 'vite';
+import { expect, it } from 'vitest';
+
+// Rampify skickar sidvisning vid popstate och engagemang vid pagehide och
+// visibilitychange, med window.location.href. Vid bakåt in i sökningen är
+// adressen redan /sok?q=<söktext> när händelserna kommer. Låtsasskriptet nedan
+// lyssnar på samma händelser på samma sätt som tracker.js och skickar adressen.
+const FAKE_TRACKER = `(function(){
+	var s = document.currentScript;
+	if (!s || !s.getAttribute('data-site-id')) return;
+	function send(kind){ navigator.sendBeacon('https://www.rampify.dev/api/collect', JSON.stringify({ kind: kind, url: location.href })); }
+	send('load');
+	window.addEventListener('popstate', function(){ setTimeout(function(){ send('popstate'); }, 10); });
+	window.addEventListener('pagehide', function(){ send('pagehide'); });
+	document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') send('hidden'); });
+})();`;
+
+it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async () => {
+	const fixture = [
+		"import { initializeAnalytics, trackPageView, installTrackerPrivacyBoundary } from '$lib/analytics';",
+		"localStorage.setItem('cookie-consent', 'accepted');",
+		'installTrackerPrivacyBoundary();',
+		'await initializeAnalytics();',
+		'trackPageView(new URL(location.href));',
+		"window.__goPublic = () => { history.pushState({}, '', '/guider/stress'); trackPageView(new URL(location.href)); };"
+	].join('\n');
+	const modules: Record<string, string> = {
+		'rampify-history-fixture': fixture,
+		'$app/environment': 'export const browser = true, dev = false;',
+		'$env/dynamic/public': "export const env = { PUBLIC_GA_MEASUREMENT_ID: 'G-SYNTHETIC' };"
+	};
+	const bundle = await build({
+		configFile: false,
+		logLevel: 'error',
+		resolve: { alias: { '$lib': resolve('src/lib') } },
+		plugins: [{
+			name: 'rampify-history',
+			resolveId: id => id.endsWith('rampify-history-fixture') ? '\0rampify-history-fixture' : Object.hasOwn(modules, id) ? '\0' + id : undefined,
+			load: id => modules[id.slice(1)]
+		}],
+		build: { write: false, target: 'esnext', lib: { entry: 'rampify-history-fixture', formats: ['es'], fileName: 'fixture' } }
+	});
+	const output = Array.isArray(bundle) ? bundle[0] : bundle;
+	if (!('output' in output)) throw new Error('Missing fixture bundle');
+	const chunk = output.output.find(item => item.type === 'chunk');
+	if (!chunk || chunk.type !== 'chunk') throw new Error('Missing fixture script');
+
+	const browser = await chromium.launch({
+		executablePath: process.env.CHROME_BIN ?? (process.platform === 'win32'
+			? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome')
+	});
+	try {
+		const context = await browser.newContext();
+		const collected: string[] = [];
+		let documentLoads = 0;
+		await context.route('**/*', route => {
+			const request = route.request();
+			const url = new URL(request.url());
+			if (url.origin === 'https://mittpsyke.se' && url.pathname === '/fixture.js') {
+				return route.fulfill({ contentType: 'application/javascript', body: chunk.code });
+			}
+			if (url.origin === 'https://mittpsyke.se') {
+				documentLoads++;
+				return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>t</title><script type="module" src="/fixture.js"></script>' });
+			}
+			if (url.hostname === 'www.rampify.dev' && url.pathname === '/tracker.js') {
+				return route.fulfill({ contentType: 'application/javascript', body: FAKE_TRACKER });
+			}
+			if (url.hostname === 'www.rampify.dev') {
+				collected.push(request.postData() ?? '');
+				return route.fulfill({ status: 204, body: '' });
+			}
+			if (url.hostname === 'www.googletagmanager.com') {
+				return route.fulfill({ contentType: 'application/javascript', body: '' });
+			}
+			return route.abort();
+		});
+		const page = await context.newPage();
+
+		// Besöket börjar på sökningen: där laddas Rampify inte alls.
+		await page.goto('https://mittpsyke.se/sok?q=hemlig-sokfras');
+		await page.waitForFunction(() => 'goPublic' in window || '__goPublic' in window);
+		expect(await page.evaluate(() => document.getElementById('mittpsyke-rampify'))).toBeNull();
+
+		// En publik sida inom appen laddar Rampify, som skickar sin sidvisning.
+		await page.evaluate(() => (window as unknown as { __goPublic: () => void }).__goPublic());
+		await expect.poll(() => collected.some(body => body.includes('/guider/stress'))).toBe(true);
+		const loadsBeforeBack = documentLoads;
+
+		// Bakåt: adressen blir /sok?q=… innan popstate. Sidan ska laddas om utan
+		// att Rampify hinner skicka något.
+		await page.evaluate(() => history.back());
+		await expect.poll(() => documentLoads).toBeGreaterThan(loadsBeforeBack);
+		await page.waitForFunction(() => '__goPublic' in window);
+		await page.waitForTimeout(300);
+
+		expect(page.url()).toBe('https://mittpsyke.se/sok?q=hemlig-sokfras');
+		expect(await page.evaluate(() => document.getElementById('mittpsyke-rampify'))).toBeNull();
+		expect(collected.join('\n')).not.toContain('hemlig-sokfras');
+		expect(collected.join('\n')).not.toContain('/sok');
+	} finally {
+		await browser.close();
+	}
+}, 30000);

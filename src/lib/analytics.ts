@@ -214,6 +214,48 @@ export function needsTrackerFreeNavigation(target: URL) {
 	);
 }
 
+/** Sant när Rampify körs och adressen redan är en känslig sida. */
+export function isTrackerOnSensitivePage() {
+	if (!browser) return false;
+	return (
+		!shouldLoadPageTracker(window.location.pathname) &&
+		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
+	);
+}
+
+/**
+ * Vid bakåt/framåt har adressen redan bytts till den känsliga sidan när
+ * popstate skickas. Rampify lyssnar själv på popstate (ny sidvisning) och på
+ * pagehide och visibilitychange (engagemang), och skickar då window.location.href,
+ * alltså /chat/<ämne> eller /sok?q=<söktext>. Lyssnarna här ligger i
+ * capture-fasen på samma mål som Rampifys och körs därför före dem. De stoppar
+ * händelsen helt och laddar om sidan som ett nytt dokument, där Rampify aldrig
+ * laddas. Det stoppar även SvelteKits popstate, men sidan laddas ju om.
+ */
+export function installTrackerPrivacyBoundary() {
+	if (!browser) return () => {};
+
+	const onPopState = (event: PopStateEvent) => {
+		if (!isTrackerOnSensitivePage()) return;
+		event.stopImmediatePropagation();
+		markFullNavigationPending();
+		window.location.reload();
+	};
+	const onHide = (event: Event) => {
+		if (isTrackerOnSensitivePage()) event.stopImmediatePropagation();
+	};
+
+	window.addEventListener('popstate', onPopState, true);
+	window.addEventListener('pagehide', onHide, true);
+	document.addEventListener('visibilitychange', onHide, true);
+
+	return () => {
+		window.removeEventListener('popstate', onPopState, true);
+		window.removeEventListener('pagehide', onHide, true);
+		document.removeEventListener('visibilitychange', onHide, true);
+	};
+}
+
 export function disableAnalytics() {
 	if (!browser) return;
 

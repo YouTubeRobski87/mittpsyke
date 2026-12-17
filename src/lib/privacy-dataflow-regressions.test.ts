@@ -272,6 +272,19 @@ describe('privacy-safe navigation and analytics', () => {
 			expect(analytics).toMatch(/export function trackEvent[\s\S]*?\|\| fullNavigationPending\) return;/);
 		});
 
+		it('bakåt/framåt in på en känslig sida stoppar Rampifys egna händelser', () => {
+			// Adressen är redan känslig när popstate, pagehide och visibilitychange
+			// kommer. Capture-lyssnarna körs före Rampifys och stoppar händelsen.
+			// Beteendet prövas i riktig Chromium i rampify-history-privacy.browser.test.ts.
+			expect(analytics).toContain("window.addEventListener('popstate', onPopState, true)");
+			expect(analytics).toContain("window.addEventListener('pagehide', onHide, true)");
+			expect(analytics).toContain("document.addEventListener('visibilitychange', onHide, true)");
+			expect(analytics).toMatch(
+				/const onPopState = [\s\S]*?if \(!isTrackerOnSensitivePage\(\)\) return;\s*event\.stopImmediatePropagation\(\);\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);/
+			);
+			expect(layout).toContain('const removeTrackerPrivacyBoundary = installTrackerPrivacyBoundary();');
+		});
+
 		it('känsliga sidor ger nästa sida bara ursprunget som referrer', () => {
 			expect(layout).toMatch(
 				/\{#if !shouldLoadPageTracker\(page\.url\.pathname\)\}[\s\S]*?<meta name="referrer" content="strict-origin" \/>/
