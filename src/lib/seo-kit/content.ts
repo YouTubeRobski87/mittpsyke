@@ -1522,9 +1522,9 @@ Om oron börjar påverka sömnen regelbundet är det ett tecken på att du fört
 		description:
 			'Vaknar du med ångest på natten? Läs om möjliga förklaringar, hur du kan göra stunden mer hanterbar och när det är bra att söka vård.',
 		publishedAt: '2026-08-21',
-		seoTitle: 'Vaknar med ångest på natten – varför händer det? | MittPsyke',
+		seoTitle: 'Vaknar med ångest och hjärtklappning på natten | MittPsyke',
 		seoDescription:
-			'Vaknar du med ångest på natten? Få lugn information om möjliga förklaringar, vad du kan göra i stunden och när du bör söka vård.',
+			'Vaknar du med ångest eller hjärtklappning mitt i natten? Läs om möjliga förklaringar, vad som kan hjälpa i stunden och när du bör söka vård.',
 		content: `## När du vaknar med ångest på natten
 
 		Att vakna med oro, hjärtklappning eller en stark obehagskänsla kan vara skrämmande, särskilt när det är mörkt och du kanske är trött och desorienterad. Du behöver inte förstå exakt varför det händer just då. Först kan det räcka att hjälpa dig själv att komma tillbaka till stunden.
