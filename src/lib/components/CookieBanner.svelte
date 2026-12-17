@@ -89,7 +89,7 @@
 		declineAnalyticsConsent();
 		cookieBannerOpen.set(false);
 		// Redan körd tredjepartskod kan inte säkert avregistreras. En omladdning
-		// startar sidan i nekat läge och förhindrar nya GA-/Ahrefs-anrop.
+		// startar sidan i nekat läge och förhindrar nya GA-/Rampify-anrop.
 		if (wasAccepted && browser) window.location.reload();
 	}
 </script>

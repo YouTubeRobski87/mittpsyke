@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Cookiebannern ska ge två likvärdiga val. Ingen fylld primärknapp mot en svag
 // outline-knapp: designen får inte styra beslutet. Och innan besökaren valt
-// "Acceptera analys" får varken Google Analytics eller Ahrefs laddas.
+// "Acceptera analys" får varken Google Analytics eller Rampify laddas.
 
 const banner = readFileSync(join(process.cwd(), 'src/lib/components/CookieBanner.svelte'), 'utf8');
 const markup = banner.slice(banner.indexOf('{#if $cookieBannerOpen}'), banner.indexOf('<style>'));
@@ -50,7 +50,14 @@ describe('cookiebannerns två val', () => {
 vi.mock('$app/environment', () => ({ browser: true, dev: false }));
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_GA_MEASUREMENT_ID: 'G-TEST123' } }));
 
-type FakeScript = { id: string; src: string; async: boolean; dataset: Record<string, string>; addEventListener: () => void };
+type FakeScript = {
+	id: string;
+	src: string;
+	async: boolean;
+	defer?: boolean;
+	dataset: Record<string, string>;
+	addEventListener: () => void;
+};
 
 function installFakeBrowser() {
 	const store = new Map<string, string>();
@@ -94,7 +101,7 @@ describe('ingen analys laddas före samtycke', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('laddar varken Google Analytics eller Ahrefs och skickar inga event utan samtycke', async () => {
+	it('laddar varken Google Analytics eller Rampify och skickar inga event utan samtycke', async () => {
 		const { appended, fakeWindow } = installFakeBrowser();
 		const analytics = await import('$lib/analytics');
 
@@ -129,9 +136,16 @@ describe('ingen analys laddas före samtycke', () => {
 		void analytics.initializeAnalytics();
 
 		expect(appended.map((script) => script.src)).toEqual([
-			'https://www.googletagmanager.com/gtag/js?id=G-TEST123',
-			'https://analytics.ahrefs.com/analytics.js'
+			'https://www.googletagmanager.com/gtag/js?id=G-TEST123'
 		]);
+		// Rampify laddas vid första sidvisningen och skickar sedan egna sidvisningar.
+		analytics.trackPageView(new URL('https://mittpsyke.se/'));
+		expect(appended.map((script) => script.src)).toEqual([
+			'https://www.googletagmanager.com/gtag/js?id=G-TEST123',
+			'https://www.rampify.dev/tracker.js'
+		]);
+		expect(appended[1].defer).toBe(true);
+		expect(appended[1].dataset.siteId).toBe('a701c11a-3f96-4513-a7b2-812881c6ec8c');
 		// Första gtag-anropet är standardsamtycket, där all lagring nekas.
 		const [first] = (fakeWindow.dataLayer ?? []) as IArguments[];
 		expect(Array.from(first)).toEqual([
@@ -139,5 +153,21 @@ describe('ingen analys laddas före samtycke', () => {
 			'default',
 			{ analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }
 		]);
+	});
+
+	it('laddar inte Rampify på chattens ämnessida, inte ens med samtycke', async () => {
+		const { appended, fakeWindow } = installFakeBrowser();
+		Object.assign(fakeWindow.location, {
+			pathname: '/chat/angest',
+			href: 'https://mittpsyke.se/chat/angest'
+		});
+		const consent = await import('$lib/consent');
+		const analytics = await import('$lib/analytics');
+
+		consent.grantAnalyticsConsent();
+		void analytics.initializeAnalytics();
+		analytics.trackPageView(new URL('https://mittpsyke.se/chat/angest'));
+
+		expect(appended.map((script) => script.src)).not.toContain('https://www.rampify.dev/tracker.js');
 	});
 });

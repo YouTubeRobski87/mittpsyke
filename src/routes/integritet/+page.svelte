@@ -362,10 +362,10 @@
 				</tr>
 				<tr>
 					<th scope="row" class="px-4 py-3 font-normal text-left">Cookie-fri webbstatistik</th>
-					<td class="px-4 py-3">Ahrefs Web Analytics</td>
-					<td class="px-4 py-3">Se leverantörsavtal</td>
+					<td class="px-4 py-3">Rampify</td>
+					<td class="px-4 py-3">Kan ske utanför EU/EES enligt Rampifys integritetspolicy</td>
 					<td class="px-4 py-3">Samtycke</td>
-					<td class="px-4 py-3">Aggregerad statistik</td>
+					<td class="px-4 py-3">Sessions-id raderas när fliken stängs; statistik sparas samlad</td>
 				</tr>
 			</tbody>
 		</table>
@@ -403,13 +403,15 @@
 	<h2 class="text-lg font-semibold mt-8 mb-2">Kakor och analyser</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
 		MittPsyke använder analysverktyg för att förstå hur sajten används och förbättra upplevelsen.
-		Google Analytics och Ahrefs Web Analytics aktiveras <strong>endast om du godkänner</strong>
-		analys i cookie-bannern. Ahrefs används utan cookies men behandlar bland annat sid-URL,
-		referrer och teknisk användningsdata. Du kan när som helst ändra ditt val i cookieinställningarna.
+		Google Analytics och Rampify aktiveras <strong>endast om du godkänner</strong>
+		analys i cookie-bannern. Rampify används utan cookies men behandlar bland annat sid-URL,
+		referrer, skärmstorlek, webbläsarens språk och teknisk användningsdata, och lagrar ett
+		slumpmässigt sessions-id i webbläsarens sessionStorage som försvinner när fliken stängs.
+		Du kan när som helst ändra ditt val i cookieinställningarna.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Till Google Analytics skickas sidadresser utan sökfrågor och utan chattens ämne. Ahrefs laddas inte alls på
-		chattens sidor eller på sökningen.
+		Till Google Analytics skickas sidadresser utan sökfrågor och utan chattens ämne. Rampify laddas inte alls på
+		chattens sidor, på sökningen eller på QR-sidan.
 	</p>
 
 	<!-- LAGRINGSTID -->
@@ -443,7 +445,7 @@
 			<li><strong>Have I Been Pwned:</strong> när du själv kontrollerar en e-postadress, se <a href="#dataintrang" class="underline hover:no-underline">dataintrångskontrollen</a>.</li>
 			<li><strong>STRATO:</strong> hanterar e-post till MittPsykes kontaktadress, inklusive meddelanden från kontaktformuläret.</li>
 			<li><strong>Tidigare leverantör:</strong> Soro användes för att leverera bloggartiklar och bilder. Artiklarna och bilderna levereras nu från MittPsyke.</li>
-			<li><strong>Google Analytics och Ahrefs:</strong> statistik om hur sajten används, bara efter ditt samtycke.</li>
+			<li><strong>Google Analytics och Rampify:</strong> statistik om hur sajten används, bara efter ditt samtycke.</li>
 		</ul>
 	</section>
 

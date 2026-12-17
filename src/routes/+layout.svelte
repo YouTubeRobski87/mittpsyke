@@ -7,8 +7,8 @@
 	import {
 		ANALYTICS_ENABLED,
 		markFullNavigationPending,
-		needsAhrefsFreeNavigation,
-		shouldLoadAhrefs,
+		needsTrackerFreeNavigation,
+		shouldLoadPageTracker,
 		trackAuthCompletedFromPendingState,
 		trackInternalLinkClicked,
 		trackLandingPageViewOnce,
@@ -460,11 +460,10 @@
 		});
 	}
 
-	// Ahrefs lyssnar på varje länkklick och hoppar bara över klick som redan är
-	// förhindrade. Lyssnaren körs i capture-fasen, före både Ahrefs och SvelteKit,
-	// så att en länk till en känslig sida (chatten, sökningen) blir en hel
-	// sidladdning utan att Ahrefs ser länkmålet.
-	function handleAhrefsBoundaryClick(event: MouseEvent) {
+	// Lyssnaren körs i capture-fasen, före både Rampify och SvelteKit, så att en
+	// länk till en känslig sida (chatten, sökningen) blir en hel sidladdning och
+	// Rampify aldrig ser den känsliga adressen via pushState.
+	function handleTrackerBoundaryClick(event: MouseEvent) {
 		if (event.defaultPrevented) return;
 		if (event.type === 'auxclick' && event.button !== 1) return;
 
@@ -479,7 +478,7 @@
 		} catch {
 			return;
 		}
-		if (!needsAhrefsFreeNavigation(destination)) return;
+		if (!needsTrackerFreeNavigation(destination)) return;
 
 		event.preventDefault();
 		const opensNewTab =
@@ -498,8 +497,8 @@
 	}
 
 	// Samma gräns för GET-formulär, t.ex. sökfältet i headern (/sok?q=…).
-	// Ahrefs hoppar över förhindrade submit, och SvelteKit tar då inte över.
-	function handleAhrefsBoundarySubmit(event: SubmitEvent) {
+	// SvelteKit tar inte över ett förhindrat submit.
+	function handleTrackerBoundarySubmit(event: SubmitEvent) {
 		if (event.defaultPrevented) return;
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'get') return;
@@ -510,7 +509,7 @@
 		} catch {
 			return;
 		}
-		if (!needsAhrefsFreeNavigation(destination)) return;
+		if (!needsTrackerFreeNavigation(destination)) return;
 
 		event.preventDefault();
 		const params = new URLSearchParams();
@@ -550,16 +549,16 @@
 
 		window.addEventListener(ANALYTICS_CONSENT_EVENT, handleConsentChange);
 		document.addEventListener('click', handleInternalLinkClick);
-		window.addEventListener('click', handleAhrefsBoundaryClick, true);
-		window.addEventListener('auxclick', handleAhrefsBoundaryClick, true);
-		window.addEventListener('submit', handleAhrefsBoundarySubmit, true);
+		window.addEventListener('click', handleTrackerBoundaryClick, true);
+		window.addEventListener('auxclick', handleTrackerBoundaryClick, true);
+		window.addEventListener('submit', handleTrackerBoundarySubmit, true);
 
 		return () => {
 			window.removeEventListener(ANALYTICS_CONSENT_EVENT, handleConsentChange);
 			document.removeEventListener('click', handleInternalLinkClick);
-			window.removeEventListener('click', handleAhrefsBoundaryClick, true);
-			window.removeEventListener('auxclick', handleAhrefsBoundaryClick, true);
-			window.removeEventListener('submit', handleAhrefsBoundarySubmit, true);
+			window.removeEventListener('click', handleTrackerBoundaryClick, true);
+			window.removeEventListener('auxclick', handleTrackerBoundaryClick, true);
+			window.removeEventListener('submit', handleTrackerBoundarySubmit, true);
 		};
 	});
 
@@ -610,10 +609,10 @@
 		};
 	});
 
-	// Samma gräns för goto(), formulär och bakåt/framåt: kör Ahrefs redan på
-	// sidan laddas den känsliga sidan som ett nytt dokument, där Ahrefs aldrig laddas.
+	// Samma gräns för goto(), formulär och bakåt/framåt: kör Rampify redan på
+	// sidan laddas den känsliga sidan som ett nytt dokument, där Rampify aldrig laddas.
 	beforeNavigate(({ to, type, cancel }) => {
-		if (!to?.url || type === 'leave' || !needsAhrefsFreeNavigation(to.url)) return;
+		if (!to?.url || type === 'leave' || !needsTrackerFreeNavigation(to.url)) return;
 
 		markFullNavigationPending();
 		if (type === 'popstate') {
@@ -726,9 +725,9 @@
 
 <svelte:head>
     <meta name="seobility" content="071531d0f6c0c987d277990fe526c5d4" />
-	{#if !shouldLoadAhrefs(page.url.pathname)}
+	{#if !shouldLoadPageTracker(page.url.pathname)}
 		<!-- Nästa sida som laddas från en känslig sida får bara ursprunget som
-		     referrer, aldrig /chat/<ämne> eller /sok?q=<söktext>. Ahrefs läser
+		     referrer, aldrig /chat/<ämne> eller /sok?q=<söktext>. Rampify läser
 		     document.referrer oförändrad. -->
 		<meta name="referrer" content="strict-origin" />
 	{/if}

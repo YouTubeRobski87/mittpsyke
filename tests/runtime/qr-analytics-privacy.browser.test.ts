@@ -82,6 +82,7 @@ it('queues only allowed QR sources and drops URL-encoded campaign markers', asyn
 		}
 		expect(intercepted).toContain('www.googletagmanager.com');
 		expect(intercepted).not.toContain('analytics.ahrefs.com');
+		expect(intercepted).not.toContain('rampify.dev');
 	} finally {
 		await browser.close();
 	}
