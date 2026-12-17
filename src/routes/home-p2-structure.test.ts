@@ -130,7 +130,7 @@ describe('Startsidans P2-struktur', () => {
 	it('avslutar med en CTA där kontot kommer efter skrivandet', () => {
 		const closing = sectionOf('closing-title');
 		// Avslutande CTA är sista sektionen med eget innehåll. Efter den kommer
-		// bara samarbeten och rekommendationer, direkt före sidfoten.
+		// bara rekommendationer, direkt före sidfoten.
 		const closingStart = body.lastIndexOf('<section', body.indexOf('aria-labelledby="closing-title"'));
 		const recommendationsStart = body.lastIndexOf(
 			'<section',
