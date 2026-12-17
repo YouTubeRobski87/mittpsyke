@@ -77,17 +77,18 @@ describe('trust pages', () => {
 		expect(guestBranch).not.toMatch(/\.from\((['"])(guest_)?(conversations|messages)\1\)/);
 	});
 
-	// Ahrefs laddas inuti den samtyckesgrindade initializern, så tabellens
-	// rättsliga grund måste vara samtycke - inte berättigat intresse.
-	it('lists consent as the legal basis for Ahrefs web analytics', () => {
+	// Rampify laddas bara efter analyssamtycke, så tabellens rättsliga grund
+	// måste vara samtycke - inte berättigat intresse.
+	it('lists consent as the legal basis for Rampify web analytics', () => {
 		const source = projectFile('./integritet/+page.svelte');
-		const ahrefsRow = source.slice(
+		const rampifyRow = source.slice(
 			source.indexOf('Cookie-fri webbstatistik'),
 			source.indexOf('Cookie-fri webbstatistik') + 400
 		);
-		expect(ahrefsRow).toContain('Ahrefs Web Analytics');
-		expect(ahrefsRow).toContain('Samtycke');
-		expect(ahrefsRow).not.toContain('Berättigat intresse');
+		expect(rampifyRow).toContain('Rampify');
+		expect(rampifyRow).toContain('Samtycke');
+		expect(rampifyRow).not.toContain('Berättigat intresse');
+		expect(source).not.toContain('Ahrefs');
 	});
 
 	// Punkt 6 i helhetsanalysen 2026-10-31. Bara bekräftade platser står med:

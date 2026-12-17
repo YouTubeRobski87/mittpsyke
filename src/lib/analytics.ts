@@ -103,8 +103,9 @@ const RETURN_VISIT_STORAGE_KEY = 'mittpsyke:last-analytics-visit-at';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AUTH_FUNNEL_MAX_AGE_MS = 60 * 60 * 1000;
 const GTAG_SCRIPT_ID = 'mittpsyke-gtag';
-const AHREFS_SCRIPT_ID = 'mittpsyke-ahrefs';
-const AHREFS_DATA_KEY = 'XG5Lo0Q/lYLzWqNByIXjLQ';
+const RAMPIFY_SCRIPT_ID = 'mittpsyke-rampify';
+const RAMPIFY_SCRIPT_SRC = 'https://www.rampify.dev/tracker.js';
+const RAMPIFY_SITE_ID = 'a701c11a-3f96-4513-a7b2-812881c6ec8c';
 
 let analyticsInitialized = false;
 let analyticsInitPromise: Promise<boolean> | null = null;
@@ -164,51 +165,30 @@ function loadGtagScript(): Promise<void> {
 }
 
 /**
- * Ahrefs får aldrig se de känsliga sidorna: chatten (/chat, /chat/<ämne>) och
- * sökningen (/sok?q=<söktext>). Skriptet läser själv sidadress med query,
- * titel, referrer och varje länkklick, och har ingen inställning för att
- * undanta sökvägar. Det laddas därför aldrig där, och en sida där det redan
- * körs lämnas med en hel sidladdning när besökaren går till en känslig sida.
+ * Rampify får aldrig se de känsliga sidorna: chatten (/chat, /chat/<ämne>),
+ * sökningen (/sok?q=<söktext>) och QR-landningen (/qr?src=…). Skriptet skickar
+ * själv hela sidadressen med query vid laddning och vid varje pushState och
+ * popstate, och har ingen inställning för att undanta sökvägar. Det laddas
+ * därför aldrig där, och en sida där det redan körs lämnas med en hel
+ * sidladdning när besökaren går till en känslig sida.
  */
-export function shouldLoadAhrefs(pathname: string) {
+export function shouldLoadPageTracker(pathname: string) {
 	return !/^\/(chat|sok|qr)(\/|$)/i.test(pathname);
 }
 
-type AhrefsWindow = Window & { AhrefsAnalytics?: { sendEvent: (name: string) => void } };
+function loadRampifyScript() {
+	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent()) return;
+	if (!shouldLoadPageTracker(window.location.pathname)) return;
+	if (document.getElementById(RAMPIFY_SCRIPT_ID)) return;
 
-// Löses när skriptet laddats (true) eller misslyckats (false).
-let ahrefsReadyPromise: Promise<boolean> | null = null;
-
-function loadAhrefsScript(): Promise<void> {
-	if (!browser || !ANALYTICS_ENABLED) return Promise.resolve();
-	if (!shouldLoadAhrefs(window.location.pathname)) return Promise.resolve();
-	if (ahrefsReadyPromise || document.getElementById(AHREFS_SCRIPT_ID)) return Promise.resolve();
-
+	// Skriptet läser data-site-id via document.currentScript och skickar sedan
+	// en egen sidvisning direkt, och en ny vid varje sidbyte inom appen.
 	const script = document.createElement('script');
-	script.id = AHREFS_SCRIPT_ID;
-	script.async = true;
-	script.src = 'https://analytics.ahrefs.com/analytics.js';
-	script.dataset.key = AHREFS_DATA_KEY;
-	// Skriptet skickar annars egna sidvisningar vid varje pushState och popstate,
-	// även in på känsliga sidor. Sidvisningarna skickas i stället av sendAhrefsPageView.
-	script.dataset.noPageviewAuto = '';
-	ahrefsReadyPromise = new Promise((resolve) => {
-		script.addEventListener('load', () => resolve(true), { once: true });
-		script.addEventListener('error', () => resolve(false), { once: true });
-	});
+	script.id = RAMPIFY_SCRIPT_ID;
+	script.defer = true;
+	script.src = RAMPIFY_SCRIPT_SRC;
+	script.dataset.siteId = RAMPIFY_SITE_ID;
 	document.head.appendChild(script);
-	return Promise.resolve();
-}
-
-function sendAhrefsPageView(url: URL) {
-	if (!shouldLoadAhrefs(url.pathname)) return;
-
-	// Ett besök som började på en känslig sida laddar Ahrefs först på den första publika sidan.
-	void loadAhrefsScript();
-	void ahrefsReadyPromise?.then((loaded) => {
-		if (!loaded || window.location.pathname !== url.pathname) return;
-		(window as AhrefsWindow).AhrefsAnalytics?.sendEvent('pageview');
-	});
 }
 
 // Sätts när sidan byts med en hel sidladdning. Då ska inga event skickas från
@@ -221,17 +201,59 @@ export function markFullNavigationPending() {
 }
 
 /**
- * Sant när Ahrefs redan körs på sidan och målet är en känslig sida. Skriptet
+ * Sant när Rampify redan körs på sidan och målet är en känslig sida. Skriptet
  * kan inte stängas av, så navigeringen måste bli en hel sidladdning: då får
- * den känsliga sidan ett eget dokument där Ahrefs aldrig laddas.
+ * den känsliga sidan ett eget dokument där Rampify aldrig laddas.
  */
-export function needsAhrefsFreeNavigation(target: URL) {
+export function needsTrackerFreeNavigation(target: URL) {
 	if (!browser) return false;
 	return (
 		target.origin === window.location.origin &&
-		!shouldLoadAhrefs(target.pathname) &&
-		document.getElementById(AHREFS_SCRIPT_ID) !== null
+		!shouldLoadPageTracker(target.pathname) &&
+		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
 	);
+}
+
+/** Sant när Rampify körs och adressen redan är en känslig sida. */
+export function isTrackerOnSensitivePage() {
+	if (!browser) return false;
+	return (
+		!shouldLoadPageTracker(window.location.pathname) &&
+		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
+	);
+}
+
+/**
+ * Vid bakåt/framåt har adressen redan bytts till den känsliga sidan när
+ * popstate skickas. Rampify lyssnar själv på popstate (ny sidvisning) och på
+ * pagehide och visibilitychange (engagemang), och skickar då window.location.href,
+ * alltså /chat/<ämne> eller /sok?q=<söktext>. Lyssnarna här ligger i
+ * capture-fasen på samma mål som Rampifys och körs därför före dem. De stoppar
+ * händelsen helt och laddar om sidan som ett nytt dokument, där Rampify aldrig
+ * laddas. Det stoppar även SvelteKits popstate, men sidan laddas ju om.
+ */
+export function installTrackerPrivacyBoundary() {
+	if (!browser) return () => {};
+
+	const onPopState = (event: PopStateEvent) => {
+		if (!isTrackerOnSensitivePage()) return;
+		event.stopImmediatePropagation();
+		markFullNavigationPending();
+		window.location.reload();
+	};
+	const onHide = (event: Event) => {
+		if (isTrackerOnSensitivePage()) event.stopImmediatePropagation();
+	};
+
+	window.addEventListener('popstate', onPopState, true);
+	window.addEventListener('pagehide', onHide, true);
+	document.addEventListener('visibilitychange', onHide, true);
+
+	return () => {
+		window.removeEventListener('popstate', onPopState, true);
+		window.removeEventListener('pagehide', onHide, true);
+		document.removeEventListener('visibilitychange', onHide, true);
+	};
 }
 
 export function disableAnalytics() {
@@ -271,7 +293,7 @@ export async function initializeAnalytics() {
 
 	setDefaultConsent(gtag);
 
-	analyticsInitPromise = Promise.all([loadGtagScript(), loadAhrefsScript()])
+	analyticsInitPromise = loadGtagScript()
 		.then(() => {
 			if (!hasAnalyticsConsent()) return false;
 			gtag('consent', 'update', {
@@ -296,7 +318,9 @@ export function trackPageView(url: URL) {
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || fullNavigationPending) return;
 
 	void sendPageView(url);
-	sendAhrefsPageView(url);
+	// Ett besök som började på en känslig sida laddar Rampify först på den
+	// första publika sidan. Därefter skickar skriptet sidvisningarna själv.
+	loadRampifyScript();
 }
 
 /**

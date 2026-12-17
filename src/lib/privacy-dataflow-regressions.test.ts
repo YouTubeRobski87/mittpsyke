@@ -9,7 +9,7 @@ import {
 	sanitizeAnalyticsHref,
 	sanitizeAnalyticsPath,
 	sanitizeAnalyticsReferrer,
-	shouldLoadAhrefs
+	shouldLoadPageTracker
 } from './analytics';
 import {
 	consumeDiaryCheckinPrefill,
@@ -117,7 +117,7 @@ describe('privacy-safe navigation and analytics', () => {
 			expect(getAnalyticsQrParams(url.searchParams.get('src'))).toEqual({});
 			expect(getAnalyticsCampaignFields(url).campaign_source).toBeUndefined();
 		}
-		expect(shouldLoadAhrefs('/qr')).toBe(false);
+		expect(shouldLoadPageTracker('/qr')).toBe(false);
 	});
 
 	it('nollställer kampanjfälten på sidor utan kampanj och släpper inget som liknar e-post', () => {
@@ -222,94 +222,110 @@ describe('privacy-safe navigation and analytics', () => {
 		});
 	});
 
-	describe('Ahrefs körs aldrig på chattens sidor', () => {
-		// Ahrefs-skriptet läser själv adress, titel, referrer och varje länkklick.
-		// I produktion fick det /chat/angest som pageview, som x-link-click och som
-		// referrer på nästa sida.
+	describe('Rampify körs aldrig på chattens sidor', () => {
+		// Rampify-skriptet skickar själv hela adressen vid laddning och vid varje
+		// pushState och popstate, och läser document.referrer. Samma risk som
+		// Ahrefs hade: i produktion fick Ahrefs /chat/angest som pageview.
 		const analytics = projectFile('./analytics.ts');
 		const layout = projectFile('../routes/+layout.svelte');
 
 		it('laddas inte på /chat, /chat/angest eller /chat/depression', () => {
 			for (const path of ['/chat', '/chat/angest', '/chat/depression', '/chat/tvangstankar', '/Chat/E']) {
-				expect(shouldLoadAhrefs(path)).toBe(false);
+				expect(shouldLoadPageTracker(path)).toBe(false);
 			}
 		});
 
 		it('laddas fortfarande på publika innehållssidor', () => {
 			for (const path of ['/', '/guider', '/guider/angest', '/blogg', '/om-mittpsyke', '/chatta-anonymt']) {
-				expect(shouldLoadAhrefs(path)).toBe(true);
+				expect(shouldLoadPageTracker(path)).toBe(true);
 			}
 		});
 
-		it('skriptet laddas bara efter kontroll av sökvägen och utan egna sidvisningar', () => {
+		it('skriptet laddas bara efter samtycke och kontroll av sökvägen', () => {
 			expect(analytics).toMatch(
-				/function loadAhrefsScript\(\)[\s\S]*?if \(!shouldLoadAhrefs\(window\.location\.pathname\)\) return[\s\S]*?document\.head\.appendChild\(script\)/
+				/function loadRampifyScript\(\) \{\s*if \(!browser \|\| !ANALYTICS_ENABLED \|\| !hasAnalyticsConsent\(\)\) return;\s*if \(!shouldLoadPageTracker\(window\.location\.pathname\)\) return;[\s\S]*?document\.head\.appendChild\(script\)/
 			);
-			// Utan data-no-pageview-auto skickar skriptet sidvisningar vid pushState
-			// och popstate, även in i chatten.
-			expect(analytics).toContain("script.dataset.noPageviewAuto = ''");
+			expect(analytics).toContain("script.src = RAMPIFY_SCRIPT_SRC;");
+			// Skriptet laddas från trackPageView, som bara körs efter samtycke och
+			// aldrig under en hel sidladdning till en känslig sida.
 			expect(analytics).toMatch(
-				/function sendAhrefsPageView\(url: URL\) \{\s*if \(!shouldLoadAhrefs\(url\.pathname\)\) return;/
+				/export function trackPageView[\s\S]*?\|\| fullNavigationPending\) return;\s*void sendPageView\(url\);[\s\S]*?loadRampifyScript\(\);/
 			);
-			expect(analytics).toMatch(/void sendPageView\(url\);\s*sendAhrefsPageView\(url\);/);
 		});
 
-		it('en sida där Ahrefs redan körs går till chatten med en hel sidladdning', () => {
-			// Länkklick fångas i capture-fasen, före Ahrefs egen klicklyssnare.
-			expect(layout).toContain("window.addEventListener('click', handleAhrefsBoundaryClick, true)");
-			expect(layout).toContain("window.addEventListener('auxclick', handleAhrefsBoundaryClick, true)");
+		it('en sida där Rampify redan körs går till chatten med en hel sidladdning', () => {
+			// Länkklick fångas i capture-fasen, före SvelteKits pushState.
+			expect(layout).toContain("window.addEventListener('click', handleTrackerBoundaryClick, true)");
+			expect(layout).toContain("window.addEventListener('auxclick', handleTrackerBoundaryClick, true)");
 			expect(layout).toMatch(
-				/if \(!needsAhrefsFreeNavigation\(destination\)\) return;\s*event\.preventDefault\(\);/
+				/if \(!needsTrackerFreeNavigation\(destination\)\) return;\s*event\.preventDefault\(\);/
+			);
+			expect(analytics).toMatch(
+				/export function needsTrackerFreeNavigation[\s\S]*?document\.getElementById\(RAMPIFY_SCRIPT_ID\) !== null/
 			);
 			// goto(), formulär och bakåt/framåt. Analysen tystas under omladdningen,
 			// annars ger bakåt in i chatten dubbla page_view.
 			expect(layout).toMatch(
-				/beforeNavigate\([\s\S]*?needsAhrefsFreeNavigation\(to\.url\)\) return;\s*markFullNavigationPending\(\);/
+				/beforeNavigate\([\s\S]*?needsTrackerFreeNavigation\(to\.url\)\) return;\s*markFullNavigationPending\(\);/
 			);
 			expect(analytics).toMatch(/export function trackPageView[\s\S]*?\|\| fullNavigationPending\) return;/);
 			expect(analytics).toMatch(/export function trackEvent[\s\S]*?\|\| fullNavigationPending\) return;/);
 		});
 
+		it('bakåt/framåt in på en känslig sida stoppar Rampifys egna händelser', () => {
+			// Adressen är redan känslig när popstate, pagehide och visibilitychange
+			// kommer. Capture-lyssnarna körs före Rampifys och stoppar händelsen.
+			// Beteendet prövas i riktig Chromium i rampify-history-privacy.browser.test.ts.
+			expect(analytics).toContain("window.addEventListener('popstate', onPopState, true)");
+			expect(analytics).toContain("window.addEventListener('pagehide', onHide, true)");
+			expect(analytics).toContain("document.addEventListener('visibilitychange', onHide, true)");
+			expect(analytics).toMatch(
+				/const onPopState = [\s\S]*?if \(!isTrackerOnSensitivePage\(\)\) return;\s*event\.stopImmediatePropagation\(\);\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);/
+			);
+			expect(layout).toContain('const removeTrackerPrivacyBoundary = installTrackerPrivacyBoundary();');
+		});
+
 		it('känsliga sidor ger nästa sida bara ursprunget som referrer', () => {
 			expect(layout).toMatch(
-				/\{#if !shouldLoadAhrefs\(page\.url\.pathname\)\}[\s\S]*?<meta name="referrer" content="strict-origin" \/>/
+				/\{#if !shouldLoadPageTracker\(page\.url\.pathname\)\}[\s\S]*?<meta name="referrer" content="strict-origin" \/>/
 			);
 		});
 	});
 
-	describe('ingen sökfråga från /sok når Ahrefs', () => {
+	describe('ingen sökfråga från /sok når Rampify', () => {
 		// I produktion fick Ahrefs /sok?q=<söktext> som pageview-adress, som
-		// x-link-click-mål, vid bakåt och som referrer på nästa sida.
+		// x-link-click-mål, vid bakåt och som referrer på nästa sida. Rampify
+		// läser adressen på samma sätt och har samma gräns.
 		const layout = projectFile('../routes/+layout.svelte');
 		const pathOf = (href: string) => new URL(href, 'https://mittpsyke.se').pathname;
 
 		it('laddas inte på /sok, oavsett query', () => {
 			for (const href of ['/sok', '/sok?q=ångest', '/sok?q=testfras_ahrefs', '/sok?q=x&utm_source=y', '/SOK?q=x']) {
-				expect(shouldLoadAhrefs(pathOf(href))).toBe(false);
+				expect(shouldLoadPageTracker(pathOf(href))).toBe(false);
 			}
 		});
 
 		it('laddas fortfarande på publika sidor, även de som liknar /sok', () => {
 			for (const href of ['/guider', '/guider/sovproblem', '/sokord', '/blogg?page=2']) {
-				expect(shouldLoadAhrefs(pathOf(href))).toBe(true);
+				expect(shouldLoadPageTracker(pathOf(href))).toBe(true);
 			}
 		});
 
-		it('publik sida → /sok: länkar och GET-formulär blir hel sidladdning före Ahrefs', () => {
-			// Länkklick går via samma gräns som chatten (needsAhrefsFreeNavigation
-			// bygger på shouldLoadAhrefs). Sökfältet i headern är ett GET-formulär.
-			expect(layout).toContain("window.addEventListener('submit', handleAhrefsBoundarySubmit, true)");
+		it('publik sida → /sok: länkar och GET-formulär blir hel sidladdning före Rampify', () => {
+			// Länkklick går via samma gräns som chatten (needsTrackerFreeNavigation
+			// bygger på shouldLoadPageTracker). Sökfältet i headern är ett GET-formulär.
+			expect(layout).toContain("window.addEventListener('submit', handleTrackerBoundarySubmit, true)");
 			expect(layout).toMatch(
-				/function handleAhrefsBoundarySubmit[\s\S]*?form\.method\.toLowerCase\(\) !== 'get'[\s\S]*?if \(!needsAhrefsFreeNavigation\(destination\)\) return;\s*event\.preventDefault\(\);/
+				/function handleTrackerBoundarySubmit[\s\S]*?form\.method\.toLowerCase\(\) !== 'get'[\s\S]*?if \(!needsTrackerFreeNavigation\(destination\)\) return;\s*event\.preventDefault\(\);/
 			);
 			expect(layout).toMatch(/<form class="mobile-search-panel" action="\/sok" method="GET">/);
 		});
 
 		it('/sok → publik sida: referrer bär aldrig sökfrågan', () => {
-			// Meta-taggen gäller alla sidor där Ahrefs inte laddas, alltså även /sok.
-			expect(shouldLoadAhrefs('/sok')).toBe(false);
+			// Meta-taggen gäller alla sidor där Rampify inte laddas, alltså även /sok.
+			expect(shouldLoadPageTracker('/sok')).toBe(false);
 			expect(layout).toMatch(
-				/\{#if !shouldLoadAhrefs\(page\.url\.pathname\)\}[\s\S]*?<meta name="referrer" content="strict-origin" \/>/
+				/\{#if !shouldLoadPageTracker\(page\.url\.pathname\)\}[\s\S]*?<meta name="referrer" content="strict-origin" \/>/
 			);
 		});
 
@@ -344,10 +360,14 @@ describe('privacy-safe navigation and analytics', () => {
 		}
 	});
 
-	it('loads Ahrefs through the consent-gated analytics initializer', () => {
-		expect(projectFile('../app.html')).not.toContain('analytics.ahrefs.com/analytics.js');
+	it('loads Rampify only through the consent-gated analytics code, and Ahrefs not at all', () => {
+		const app = projectFile('../app.html');
 		const analytics = projectFile('./analytics.ts');
-		expect(analytics).toContain('Promise.all([loadGtagScript(), loadAhrefsScript()])');
+		const hooks = projectFile('../hooks.server.ts');
+		expect(app).not.toContain('rampify.dev/tracker.js');
+		expect(app).not.toContain('analytics.ahrefs.com');
+		expect(analytics).not.toContain('analytics.ahrefs.com');
+		expect(hooks).not.toContain('analytics.ahrefs.com');
 		expect(analytics).toContain('!hasAnalyticsConsent()');
 	});
 });

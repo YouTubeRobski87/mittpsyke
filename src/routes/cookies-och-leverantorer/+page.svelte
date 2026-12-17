@@ -29,7 +29,7 @@
 		<ul>
 			<li>Vissa tekniska funktioner behövs för att sidan, konto och inställningar ska fungera.</li>
 			<li>Google Analytics används bara när du har godkänt analys i cookieinställningarna.</li>
-			<li>Ahrefs Web Analytics används för cookie-fri, samlad webbstatistik först efter ditt analyssamtycke.</li>
+			<li>Rampify används för cookie-fri webbstatistik först efter ditt analyssamtycke.</li>
 			<li>Du kan ändra ditt val genom att öppna cookieinställningarna igen.</li>
 		</ul>
 	</section>
@@ -48,8 +48,8 @@
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Analysverktyg</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Google Analytics och Ahrefs Web Analytics aktiveras först när du har godkänt analys.
-		Ahrefs används utan cookies men behandlar ändå teknisk användningsdata för samlad webbstatistik.
+		Google Analytics och Rampify aktiveras först när du har godkänt analys.
+		Rampify används utan cookies men behandlar ändå teknisk användningsdata för webbstatistik.
 	</p>
 	<section class="provider-card" aria-label="Google Analytics">
 		<h3 class="text-base font-semibold mt-0 mb-2">Google Analytics</h3>
@@ -60,13 +60,13 @@
 			<li><strong>Samtycke:</strong> krävs.</li>
 		</ul>
 	</section>
-	<section class="provider-card mt-3" aria-label="Ahrefs Web Analytics">
-		<h3 class="text-base font-semibold mt-0 mb-2">Ahrefs Web Analytics</h3>
+	<section class="provider-card mt-3" aria-label="Rampify">
+		<h3 class="text-base font-semibold mt-0 mb-2">Rampify</h3>
 		<ul>
-			<li><strong>Syfte:</strong> samlad statistik om trafik och sidvisningar.</li>
-			<li><strong>När det aktiveras:</strong> först efter att du godkänt analys.</li>
-			<li><strong>Typ av data:</strong> sid-URL, referrer och teknisk användningsdata som sammanställs utan cookies enligt Ahrefs standardinställning.</li>
-			<li><strong>Samtycke:</strong> krävs i MittPsyke även om Ahrefs inte sätter analyscookies.</li>
+			<li><strong>Syfte:</strong> statistik om trafik, trafikkällor och vilka sidor besök börjar på.</li>
+			<li><strong>När det aktiveras:</strong> först efter att du godkänt analys. Laddas aldrig på chatten, sökningen eller QR-sidan.</li>
+			<li><strong>Typ av data:</strong> sid-URL, referrer, skärmstorlek, webbläsarens språk, klick på länkar till andra webbplatser och teknisk användningsdata. Ett slumpmässigt sessions-id lagras i sessionStorage och försvinner när fliken stängs.</li>
+			<li><strong>Samtycke:</strong> krävs i MittPsyke även om Rampify inte sätter cookies.</li>
 		</ul>
 	</section>
 
@@ -122,10 +122,10 @@
 			<p>Analys och statistik om hur webbplatsen används, om du samtycker.</p>
 			<p>Kan behandla teknisk användningsdata och sidvisningar.</p>
 		</section>
-		<section class="provider-card" aria-label="Ahrefs Web Analytics">
-			<h3 class="text-base font-semibold mt-0 mb-2">Ahrefs Web Analytics</h3>
-			<p>Cookie-fri, samlad statistik om trafik och sidvisningar.</p>
-			<p>Används för att följa webbplatsens användning och verifiera installationen i Ahrefs.</p>
+		<section class="provider-card" aria-label="Rampify">
+			<h3 class="text-base font-semibold mt-0 mb-2">Rampify</h3>
+			<p>Cookie-fri statistik om trafik och sidvisningar, om du samtycker.</p>
+			<p>Uppgifterna kan behandlas utanför EU/EES enligt Rampifys egen integritetspolicy.</p>
 		</section>
 	</div>
 
