@@ -30,3 +30,22 @@ Kontoexport är en separat, uttrycklig begäran från ägaren. Endast exportens 
 Om transaktionen misslyckas, rulla tillbaka den och verifiera migrationshistoriken. Efter en genomförd migration är förstahandsvalet att återställa applikationsversionen och behålla tabell, RLS och data. Bevara exportstödet eller markera berörda exporter som ofullständiga under återställningen. En äldre version känner inte till reflektionerna.
 
 Vid misstänkt åtkomstfel, stoppa åtkomsten till funktionen och utred innan återöppning. Radera inte tabellen, hjälpfunktionen eller schemat private som rutinåtgärd. Om data har skrivits krävs separat plan, ny backup, kontroll av beroenden och uttryckligt beslut innan en korrigerande migration eller återläsning. Beakta senare ändringar och kontoraderingar så att en återställning inte återinför raderade uppgifter.
+
+## Verifieringsstatus inför lansering (2026-12-18)
+
+Endast det som faktiskt har kontrollerats står som klart.
+
+**Produktionsmiljö (endast läsfrågor, inget ändrat)**
+- Målprojekt: Supabase `rfxbytkhwxvxrqswdakh` ("mittpsyke"), bekräftat via produktionens CSP-rubrik.
+- Senaste tillämpade migration: `20261209113049`. Tabellen `period_summary_reflections`, indexet, funktionen `private.can_use_summary_reflections` och schemat `private` finns inte än.
+- Rollerna `anon`, `authenticated`, `authenticator` och `service_role` finns; `service_role` har BYPASSRLS. `auth.users` har `is_anonymous` och `raw_user_meta_data`. `authenticator` har ingen egen `pgrst.db_schemas`-inställning.
+- Hälsosamtycke: appen använder `2026-04-29` / `health_data_processing`. Samtliga sparade samtycken i `auth.users` har samma version och typ, och `accepted` är boolean.
+- Organisationen har Pro-plan (dagliga backuper). **En färsk backup och verifierad återläsning har inte kunnat kontrolleras**: Supabase CLI kräver inloggning av ägaren och MCP-verktygen saknar backupåtkomst.
+
+**Tester (lokalt, Windows)**
+- `npm run check`: 0 fel. `npm run check:schema`: godkänd. `vite build`: godkänd.
+- `test:unit`: 3 517 godkända. Två fel finns även på main i Windows (schema-verification p.g.a. CRLF, sitemap-timeout som går igenom med längre timeout).
+- Chromium: Mina reflektioner (320–1 280 px, sökning över flera sidor, laddningsstatus, förskjutna sidor, redigera, radera, kontobyte, inga anrop till GA4/Rampify) godkänd. "sparar, visar, redigerar och raderar ett svar från en genererad återblick" når 90 s-gränsen lokalt även på PR:ens ursprungliga kod; CI avgör.
+- **Ej körda**: `npm run test:export-db` och `supabase/tests/summary_reflections.sql` (PostgreSQL saknas lokalt, och CI kör dem inte).
+
+**Status**: migration, merge och driftsättning är stoppade tills backup/återläsning är verifierad, PostgreSQL- och RLS-testerna har körts och CI är grön.
