@@ -52,3 +52,13 @@ export function installRampifyQueue(target: RampifyTarget): RampifyApi {
 export function queueRampifyConversion(target: RampifyTarget, label: RampifyConversionLabel) {
 	installRampifyQueue(target).trackConversion?.({ label });
 }
+
+/**
+ * Tömmer kön när samtycket återkallas. Har skriptet redan startat är kön
+ * ersatt av skriptets egen (inte en array) och lämnas orörd; då laddas sidan
+ * om i stället.
+ */
+export function clearRampifyQueue(target: RampifyTarget) {
+	const api = target.rampify;
+	if (api && Array.isArray(api.q)) api.q.length = 0;
+}

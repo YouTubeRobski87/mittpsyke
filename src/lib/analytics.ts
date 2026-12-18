@@ -2,6 +2,7 @@ import { browser, dev } from '$app/environment';
 import { env } from '$env/dynamic/public';
 import { hasAnalyticsConsent } from '$lib/consent';
 import {
+	clearRampifyQueue,
 	installRampifyQueue,
 	queueRampifyConversion,
 	type RampifyConversionLabel,
@@ -232,9 +233,23 @@ export function needsTrackerFreeNavigation(target: URL) {
 	if (!browser) return false;
 	return (
 		target.origin === window.location.origin &&
-		!shouldLoadPageTracker(target.pathname) &&
+		(!shouldLoadPageTracker(target.pathname) || !hasAnalyticsConsent()) &&
 		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
 	);
+}
+
+/** Sant när Rampify har laddats i det här dokumentet. */
+export function isTrackerLoaded() {
+	return browser && document.getElementById(RAMPIFY_SCRIPT_ID) !== null;
+}
+
+/**
+ * Sant när Rampify körs fast samtycket har återkallats. Skriptet kan inte
+ * stängas av, så layouten laddar om sidan utan det. Fram till dess stoppas
+ * skriptets egna händelser på samma sätt som på en känslig sida.
+ */
+export function isTrackerRunningWithoutConsent() {
+	return isTrackerLoaded() && !hasAnalyticsConsent();
 }
 
 /** Sant när Rampify körs och adressen redan är en känslig sida. */
@@ -259,13 +274,15 @@ export function installTrackerPrivacyBoundary() {
 	if (!browser) return () => {};
 
 	const onPopState = (event: PopStateEvent) => {
-		if (!isTrackerOnSensitivePage()) return;
+		if (!isTrackerOnSensitivePage() && !isTrackerRunningWithoutConsent()) return;
 		event.stopImmediatePropagation();
 		markFullNavigationPending();
 		window.location.reload();
 	};
 	const onHide = (event: Event) => {
-		if (isTrackerOnSensitivePage()) event.stopImmediatePropagation();
+		if (isTrackerOnSensitivePage() || isTrackerRunningWithoutConsent()) {
+			event.stopImmediatePropagation();
+		}
 	};
 
 	window.addEventListener('popstate', onPopState, true);
@@ -287,6 +304,9 @@ export function disableAnalytics() {
 	if (gtag) {
 		gtag('consent', 'update', { analytics_storage: 'denied' });
 	}
+
+	// Köade Rampify-anrop som skriptet ännu inte hunnit spela upp får aldrig skickas.
+	clearRampifyQueue(window as RampifyTarget);
 
 	// Rensa GA-cookies (_ga, _gid, _ga_XXXXX, _gat_*)
 	const hostname = window.location.hostname;
