@@ -46,6 +46,9 @@ Endast det som faktiskt har kontrollerats står som klart.
 - `npm run check`: 0 fel. `npm run check:schema`: godkänd. `vite build`: godkänd.
 - `test:unit`: 3 517 godkända. Två fel finns även på main i Windows (schema-verification p.g.a. CRLF, sitemap-timeout som går igenom med längre timeout).
 - Chromium: Mina reflektioner (320–1 280 px, sökning över flera sidor, laddningsstatus, förskjutna sidor, redigera, radera, kontobyte, inga anrop till GA4/Rampify) godkänd. "sparar, visar, redigerar och raderar ett svar från en genererad återblick" når 90 s-gränsen lokalt även på PR:ens ursprungliga kod; CI avgör.
-- **Ej körda**: `npm run test:export-db` och `supabase/tests/summary_reflections.sql` (PostgreSQL saknas lokalt, och CI kör dem inte).
+- PostgreSQL 17.12 (officiella EDB-binärer, SHA-256 kontrollerad) i en isolerad lokal instans på 127.0.0.1:
+  - `tests/integration/export`: 10 av 11 godkända direkt. Det elfte (återkallelse) stoppade på rad 151 av ett teckenkodningsfel i Windows-psql (`'ändrat'` som argument), inte av RLS. Kontrollerna på rad 146–150 gick igenom, och rad 151–155 kördes sedan som UTF-8-fil: uppdatering och radering som ägaren efter återkallelse påverkar 0 rader, `service_role` läser endast respektive ägares rad och saknar INSERT/UPDATE/DELETE/TRUNCATE.
+  - `supabase/tests/summary_reflections.sql` med `ON_ERROR_STOP`: godkänt (kors-läsning, -ändring och -radering nekas; transaktionen rullas tillbaka).
+  - Skriptet `npm run test:export-db` fungerar inte på Windows (Unix-socket i MSYS-sökväg); testerna kördes därför med samma steg via TCP.
 
-**Status**: migration, merge och driftsättning är stoppade tills backup/återläsning är verifierad, PostgreSQL- och RLS-testerna har körts och CI är grön.
+**Status**: migration, merge och driftsättning är stoppade tills backup och återläsning är verifierade och CI är grön.
