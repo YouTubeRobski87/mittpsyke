@@ -365,7 +365,7 @@
 					<td class="px-4 py-3">Rampify</td>
 					<td class="px-4 py-3">Kan ske utanför EU/EES enligt Rampifys integritetspolicy</td>
 					<td class="px-4 py-3">Samtycke</td>
-					<td class="px-4 py-3">Sessions-id raderas när fliken stängs; statistik sparas samlad</td>
+					<td class="px-4 py-3">Sessions- och konverterings-id raderas när fliken stängs; statistik sparas samlad</td>
 				</tr>
 			</tbody>
 		</table>
@@ -404,10 +404,13 @@
 	<p class="opacity-80 leading-relaxed mb-3">
 		MittPsyke använder analysverktyg för att förstå hur sajten används och förbättra upplevelsen.
 		Google Analytics och Rampify aktiveras <strong>endast om du godkänner</strong>
-		analys i cookie-bannern. Rampify används utan cookies men behandlar bland annat sid-URL,
-		referrer, skärmstorlek, webbläsarens språk, att ett konto skapades (utan e-post eller
-		annan uppgift om dig) och teknisk användningsdata, och lagrar ett
-		slumpmässigt sessions-id i webbläsarens sessionStorage som försvinner när fliken stängs.
+		analys i cookie-bannern. Rampify används utan cookies men behandlar bland annat sidans
+		adress och titel, referrer, skärmbredd, webbläsarens språk, namn, version och plattform,
+		hur länge sidan är synlig och när du först interagerar med den, länkar du klickar på till
+		andra webbplatser, att ett konto skapades (utan e-post eller annan uppgift om dig) och
+		teknisk användningsdata. Rampify lagrar ett slumpmässigt sessions-id, och när ett konto
+		skapas ett slumpmässigt konverterings-id, i webbläsarens sessionStorage. Båda försvinner
+		när fliken stängs. Om du återkallar samtycket laddas sidan om utan Rampify.
 		Du kan när som helst ändra ditt val i cookieinställningarna.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">

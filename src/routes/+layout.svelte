@@ -9,6 +9,7 @@
 		markFullNavigationPending,
 		needsTrackerFreeNavigation,
 		installTrackerPrivacyBoundary,
+		isTrackerLoaded,
 		shouldLoadPageTracker,
 		trackAuthCompletedFromPendingState,
 		trackInternalLinkClicked,
@@ -533,6 +534,13 @@
 		if (!analyticsEnabled) {
 			lastTrackedPagePath = '';
 			disableAnalytics();
+			// Rampify kan inte stängas av när det väl körs. Ett återkallat samtycke
+			// laddar därför om sidan, och det nya dokumentet laddar aldrig skriptet.
+			if (isTrackerLoaded()) {
+				markFullNavigationPending();
+				window.location.reload();
+				return;
+			}
 		} else {
 			initializeAnalytics();
 		}

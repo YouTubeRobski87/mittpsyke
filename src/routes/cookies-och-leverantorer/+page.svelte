@@ -65,7 +65,7 @@
 		<ul>
 			<li><strong>Syfte:</strong> statistik om trafik, trafikkällor och vilka sidor besök börjar på.</li>
 			<li><strong>När det aktiveras:</strong> först efter att du godkänt analys. Laddas aldrig på chatten, sökningen eller QR-sidan.</li>
-			<li><strong>Typ av data:</strong> sid-URL, referrer, skärmstorlek, webbläsarens språk, klick på länkar till andra webbplatser, en händelse när ett konto skapas (bara att det hände, utan e-post eller annan uppgift om dig) och teknisk användningsdata. Ett slumpmässigt sessions-id lagras i sessionStorage och försvinner när fliken stängs.</li>
+			<li><strong>Typ av data:</strong> sidans adress och titel, referrer, skärmbredd, webbläsarens språk, webbläsarens namn och version, plattform och om det är en mobil, om webbläsaren styrs automatiskt, hur länge sidan är synlig och när du först interagerar med den, adressen till länkar du klickar på till andra webbplatser, en händelse när ett konto skapas (bara att det hände, utan e-post eller annan uppgift om dig) och teknisk användningsdata, som IP-adressen som följer med varje anrop. Ett slumpmässigt sessions-id och, när ett konto skapas, ett slumpmässigt konverterings-id lagras i sessionStorage och försvinner när fliken stängs.</li>
 			<li><strong>Samtycke:</strong> krävs i MittPsyke även om Rampify inte sätter cookies.</li>
 		</ul>
 	</section>

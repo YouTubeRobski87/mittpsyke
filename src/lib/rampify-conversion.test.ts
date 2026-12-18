@@ -1,7 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { installRampifyQueue, queueRampifyConversion, type RampifyTarget } from './rampify-conversion';
+import {
+	clearRampifyQueue,
+	installRampifyQueue,
+	queueRampifyConversion,
+	type RampifyTarget
+} from './rampify-conversion';
 
 // Konverteringen till Rampify får bara bära etiketten. Den skickas bara med
 // analyssamtycke, aldrig från en känslig sida, och bara när servern har
@@ -79,5 +84,60 @@ describe('var konverteringen skickas', () => {
 			expect(read(file)).not.toContain('trackRampifyConversion');
 			expect(read(file)).not.toContain('rampify.trackConversion');
 		}
+	});
+});
+
+describe('återkallat samtycke', () => {
+	it('tömmer en kö som skriptet inte hunnit spela upp', () => {
+		const target: RampifyTarget = {};
+		queueRampifyConversion(target, 'signup');
+		clearRampifyQueue(target);
+		expect(target.rampify?.q).toEqual([]);
+	});
+
+	it('rör inte skriptets egen kö när det redan körs', () => {
+		const running = { push: vi.fn() };
+		const target = { rampify: { q: running } } as unknown as RampifyTarget;
+		clearRampifyQueue(target);
+		expect((target.rampify as unknown as { q: unknown }).q).toBe(running);
+	});
+
+	it('disableAnalytics tömmer kön och layouten laddar om sidan när skriptet körs', () => {
+		const analytics = read('src/lib/analytics.ts');
+		const layout = read('src/routes/+layout.svelte');
+		expect(analytics).toMatch(/export function disableAnalytics\(\) \{[\s\S]*?clearRampifyQueue\(window as RampifyTarget\);/);
+		expect(layout).toMatch(
+			/if \(!analyticsEnabled\) \{[\s\S]*?disableAnalytics\(\);[\s\S]*?if \(isTrackerLoaded\(\)\) \{\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);\s*return;/
+		);
+	});
+
+	it('navigering efter återkallat samtycke blir en hel sidladdning utan Rampify', () => {
+		const analytics = read('src/lib/analytics.ts');
+		expect(analytics).toMatch(
+			/export function needsTrackerFreeNavigation[\s\S]*?\(!shouldLoadPageTracker\(target\.pathname\) \|\| !hasAnalyticsConsent\(\)\)/
+		);
+	});
+});
+
+describe('en konvertering per skapat konto', () => {
+	function sourceFiles(dir: string): string[] {
+		return readdirSync(join(root, dir)).flatMap((name) => {
+			const path = `${dir}/${name}`;
+			if (statSync(join(root, path)).isDirectory()) return sourceFiles(path);
+			return /\.(ts|svelte)$/.test(name) && !/\.test\.ts$/.test(name) ? [path] : [];
+		});
+	}
+
+	it('bara registreringen sätter engångsmarkören, inte inloggning eller e-postverifiering', () => {
+		const setters = sourceFiles('src').filter((file) =>
+			/cookies\.set\(\s*SIGN_UP_COMPLETED_COOKIE/.test(read(file))
+		);
+		expect(setters).toEqual(['src/routes/register/+page.server.ts']);
+	});
+
+	it('layouten förbrukar markören vid första laddningen', () => {
+		expect(read('src/routes/+layout.server.ts')).toMatch(
+			/if \(signUpCompleted\) \{\s*cookies\.delete\(SIGN_UP_COMPLETED_COOKIE, \{ path: '\/' \}\);/
+		);
 	});
 });
