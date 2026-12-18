@@ -5,7 +5,11 @@ import { sequence } from '@sveltejs/kit/hooks'
 import { SIGN_UP_COMPLETED_COOKIE } from '$lib/sign-up-event'
 import { getSessionUser } from '$lib/server/admin-auth'
 import { getGuideBySlugs, getPillarBySlug } from '$lib/seo-kit/content'
-import { legacyBlogRedirects, mergedGuideRedirects } from '$lib/server/legacy-redirects'
+import {
+	getMisspelledUrlRedirect,
+	legacyBlogRedirects,
+	mergedGuideRedirects
+} from '$lib/server/legacy-redirects'
 import { normalizeStructuredDataSiteUrls } from '$lib/seo'
 import { warnAboutUnexpectedPublicEnv } from '$lib/server/public-env'
 import { requireHelpfulRemindersMigration } from '$lib/server/progress-helpful-reminders-readiness'
@@ -111,6 +115,12 @@ export const legacyPathRedirects: Handle = async ({ event, resolve }) => {
 	const mergedGuideTarget = mergedGuideRedirects[normalizedPathname]
 	if (mergedGuideTarget) {
 		throw redirect(301, mergedGuideTarget)
+	}
+
+	// Felstavade adresser som Google har sett och som annars ger 404.
+	const misspelledTarget = getMisspelledUrlRedirect(normalizedPathname)
+	if (misspelledTarget) {
+		throw redirect(301, misspelledTarget)
 	}
 
 	if (normalizedPathname === '/guider-seo' || normalizedPathname.startsWith('/guider-seo/')) {
