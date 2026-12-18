@@ -48,3 +48,81 @@ export const mergedGuideRedirects: Record<string, string> = {
 	'/guider/sovproblem/altande-pa-kvallen': '/guider/overtankande/sluta-overtanka-pa-kvallen',
 	'/guider/sovproblem/nattlig-oro': '/guider/angest/vaknar-med-angest'
 };
+
+/**
+ * Felstavade adresser som Google har sett (Search Console, via Rampify-specen
+ * ba1b7276) och som annars ger 404. Det är inga gamla sidor utan stavfel i
+ * externa länkar eller gissade URL:er, så de pekar direkt på den riktiga sidan.
+ * Nycklarna är avkodade så att matchningen inte beror på om länken skickar
+ * "ä" eller "%C3%A4" (eller gemener i kodningen). Målen är exakt som de serveras.
+ * Inga kedjor: inget mål får självt vara en nyckel här eller i kartorna ovan.
+ */
+export const misspelledUrlRedirects: Record<string, string> = {
+	'/chatt-anonymt': '/chatta-anonymt',
+	'/chatta-anonymt-borttaget': '/chatta-anonymt',
+	'/exponningar-ovningar-mot-angest': '/exponering-ovningar-mot-angest',
+	'/ovningar/tankefällor-kartlaggning': '/ovningar/tankefallor-kartlaggning',
+	'/guider/stress/hur-aterhamtar-man-man-mentalt': '/guider/stress/hur-aterhamtar-man-sig-mentalt',
+	'/guider/stress/grounding-övning-vid-stress': '/guider/stress/grounding-ovning-vid-stress',
+	'/guider/stress/grounding-ovning-vids-stress': '/guider/stress/grounding-ovning-vid-stress',
+	'/guider/stress/varfor-orkar-ingenting': '/guider/stress/varfor-orkar-jag-ingenting',
+	'/guider/sjalvkansla/jamfor-mig-varkna': '/guider/sjalvkansla/jamfor-mig-med-andra',
+	'/blogg/nar-en-van-mar-daligt-vad-can-du-saga': '/blogg/nar-en-van-mar-daligt-vad-kan-du-saga',
+	'/blogg/vadd-sager-man-i-sorg': '/blogg/vad-sager-man-i-sorg',
+	'/blogg/hogkanslighet': '/blogg/hogkanslig',
+	'/blogg/skriva-av-samtal-kanslor': '/blogg/skriva-av-sig-kanslor',
+	'/blogg/hjalp-mit-bostad-av-socialen': '/blogg/hjalp-med-bostad-av-socialen',
+	'/blogg/hjalp-med-bostad-of-socialen': '/blogg/hjalp-med-bostad-av-socialen',
+	'/blogg/hjalp-med-bostad-sv-socialen': '/blogg/hjalp-med-bostad-av-socialen',
+	'/blogg/hjalp-med-bostad-av-soc': '/blogg/hjalp-med-bostad-av-socialen',
+	'/blogg/amne/oro-och-stress/angest-nar-man-lagga-sig':
+		'/blogg/amne/oro-och-stress/angest-nar-man-ska-lagga-sig',
+	'/blogg/amne/oro-och-stress/angest-nar-man-slagga-sig':
+		'/blogg/amne/oro-och-stress/angest-nar-man-ska-lagga-sig',
+	'/blogg/amne/oro-och-stress/angest-nar-man-slags-sig':
+		'/blogg/amne/oro-och-stress/angest-nar-man-ska-lagga-sig',
+	'/blogg/amne/oro-och-stress/angest-nar-man-skallagga-sig':
+		'/blogg/amne/oro-och-stress/angest-nar-man-ska-lagga-sig',
+	'/blogg/amne/oro-och-stress/angest-nar-man-skalaggia-sig':
+		'/blogg/amne/oro-och-stress/angest-nar-man-ska-lagga-sig',
+	'/blogg/amne/oro-och-stress/vaknar-panik-pa-natten':
+		'/blogg/amne/oro-och-stress/vaknar-med-panik-pa-natten',
+	'/blogg/amne/oro-och-stress/vaknar-panik-natten':
+		'/blogg/amne/oro-och-stress/vaknar-med-panik-pa-natten',
+	'/blogg/amne/oro-och-stress/vaknar-du-med-panik-pa-natten':
+		'/blogg/amne/oro-och-stress/vaknar-med-panik-pa-natten',
+	'/blogg/amne/oro-och-stress/ar-du-hogkanslighet': '/blogg/amne/oro-och-stress/ar-du-hogkanslig',
+	'/blogg/amne/oro-och-stress/hjartklappning-pas-kvallen':
+		'/blogg/amne/oro-och-stress/hjartklappning-pa-kvallen',
+	'/blogg/amne/oro-och-stress/satta-granser-nar-daligt-samvete':
+		'/blogg/amne/oro-och-stress/satta-granser-utan-daligt-samvete',
+	'/blogg/amne/oro-oro-och-stress/aterhamtning-efter-manga-intryck':
+		'/blogg/amne/oro-och-stress/aterhamtning-efter-manga-intryck',
+	'/blogg/amne/oro-stress/varfor-blir-man-overstimulerad':
+		'/blogg/amne/oro-och-stress/varfor-blir-man-overstimulerad',
+	'/blogg/amne/sjalvkansla-sjalvbild/prestationsbaserad-sjalvkansla':
+		'/blogg/amne/sjalvkansla-och-sjalvbild/prestationsbaserad-sjalvkansla',
+	'/blogg/amne/sjalvkansla-och-sjalvbild/sjalvkritik-och-sjalvbild':
+		'/blogg/amne/sjalvkansla-och-sjalvbild/sjalvkritik-och-sjalvkansla',
+	'/blogg/amne/sjalvkansla-och-sjalvbild/sjalvkansla-och-sjalvkritik':
+		'/blogg/amne/sjalvkansla-och-sjalvbild/sjalvkritik-och-sjalvkansla',
+	'/blogg/amne/Psykvården/samsjuklighetsreformen-vad-innebar-den':
+		'/blogg/amne/Psykv%C3%A5rden/samsjuklighetsreformen-vad-innebar-den-for-dig',
+	// "Psykvťrden": felkodat å (%C5%A5) i en extern länk.
+	'/blogg/amne/Psykvťrden/samsjuklighetsreformen-vad-innebar-den-for-den':
+		'/blogg/amne/Psykv%C3%A5rden/samsjuklighetsreformen-vad-innebar-den-for-dig'
+};
+
+/** Avkodar en pathname utan att kasta på trasig kodning. */
+function decodePathname(pathname: string): string {
+	try {
+		return decodeURIComponent(pathname);
+	} catch {
+		return pathname;
+	}
+}
+
+/** Mål för en felstavad adress, oberoende av hur den är procentkodad. */
+export function getMisspelledUrlRedirect(pathname: string): string | null {
+	return misspelledUrlRedirects[decodePathname(pathname)] ?? null;
+}
