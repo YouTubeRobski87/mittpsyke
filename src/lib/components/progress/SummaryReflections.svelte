@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { supabase } from '$lib/supabase';
 	import { HEALTH_CONSENT_STORAGE_KEY, hasHealthConsentInMetadata, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
-	import { REFLECTION_LIMIT, REFLECTION_PAGE_SIZE, type SavedReflection, type SummaryIdentity } from '$lib/summary-reflection';
+	import { REFLECTION_FETCH_LIMIT, REFLECTION_LIMIT, REFLECTION_PAGE_SIZE, type SavedReflection, type SummaryIdentity } from '$lib/summary-reflection';
 
 	let { accountId, current, library = false }: {
 		accountId: string;
@@ -28,6 +28,7 @@
 	let more = $state(false);
 	let message = $state('');
 	let pending = $state<AbortController | null>(null);
+	let fetchingPages = $state(false);
 	let savedText = $state<HTMLParagraphElement>();
 	let input = $state<HTMLTextAreaElement>();
 	let search = $state<HTMLInputElement>();
@@ -36,6 +37,7 @@
 	function clear() {
 		pending?.abort();
 		pending = null;
+		fetchingPages = false;
 		items = [];
 		query = '';
 		visible = REFLECTION_PAGE_SIZE;
@@ -72,6 +74,7 @@
 		if (pending) return;
 		const controller = new AbortController();
 		pending = controller;
+		fetchingPages = method === 'GET';
 		message = '';
 		const content = draft.trim();
 		const body = method === 'POST' ? { ...current, content }
@@ -84,7 +87,9 @@
 				clear();
 				return;
 			}
-			const response = await fetch(method === 'GET' ? endpoint + '?offset=' + items.length : endpoint, {
+			// Biblioteket hämtar hela historiken i större sidor; Återblick visar tio i taget.
+			const page = library ? '&limit=' + REFLECTION_FETCH_LIMIT : '';
+			const response = await fetch(method === 'GET' ? endpoint + '?offset=' + items.length + page : endpoint, {
 				method, signal: controller.signal, cache: 'no-store',
 				headers: {
 					Authorization: 'Bearer ' + session.access_token,
@@ -103,7 +108,10 @@
 			const data = await response.json();
 			if (controller.signal.aborted) return;
 			if (method === 'GET') {
-				items = [...items, ...data.items];
+				// Sparas eller raderas något i en annan flik mellan två sidor förskjuts
+				// offset. Samma reflektion får då inte visas två gånger.
+				const known = new Set(items.map(item => item.summary_id));
+				items = [...items, ...(data.items as SavedReflection[]).filter(item => !known.has(item.summary_id))];
 				more = data.more;
 				open = true;
 			} else {
@@ -129,6 +137,7 @@
 		} finally {
 			if (pending === controller) {
 				pending = null;
+				fetchingPages = false;
 				// Alla sidor hämtas i samma ordning oberoende av sökordet.
 				if (library && method === 'GET' && more && !message) void send('GET');
 			}
@@ -227,7 +236,9 @@
 	{#if current && selected && !editing && !confirming}
 		<a href="/dashboard/reflektioner">Visa alla mina reflektioner</a>
 	{/if}
-	<p role="status">{pending ? 'Vänta lite…' : message}</p>
+	<p role="status">{pending
+		? (library && open && fetchingPages ? 'Hämtar fler reflektioner… ' + items.length + ' hämtade hittills. Sökningen gäller de hämtade.' : 'Vänta lite…')
+		: message}</p>
 </div>
 
 <style>

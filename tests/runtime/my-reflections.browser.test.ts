@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 import { createHealthConsentRecord, HEALTH_CONSENT_STORAGE_KEY } from '$lib/consent';
 import { createIsolatedKitServer } from './support/isolated-kit-server';
 
-it('söker lokalt över flera sidor, redigerar, raderar och tömmer vid kontobyte', async () => {
+it('söker lokalt över flera sidor, visar laddning, tål förskjutna sidor, redigerar, raderar och tömmer vid kontobyte', async () => {
 	const tempDir = await mkdtemp(join(tmpdir(), 'mp-reflections-'));
 	const user = { id: 'synthetic', user_metadata: { health_data_processing_consent: createHealthConsentRecord() } };
 	const { server, base } = await createIsolatedKitServer({
@@ -49,12 +49,14 @@ it('söker lokalt över flera sidor, redigerar, raderar och tömmer vid kontobyt
 		page.on('pageerror', e => errors.push(e.message));
 		const calls: string[] = [];
 		const leaks: string[] = [];
-		const items = Array.from({ length: 11 }, (_, i) => ({
+		const items = Array.from({ length: 120 }, (_, i) => ({
 			summary_id: String(i), content: i === 10 ? 'Önsketanke' : 'Testtext ' + i,
-			generated_at: new Date(Date.UTC(2026, 8, 15 - i)).toISOString(),
+			generated_at: new Date(Date.UTC(2026, 8, 15) - i * 3600000).toISOString(),
 			first_date: '2026-08-01', last_date: '2026-08-31'
 		}));
-		await page.route('**/*', route => {
+		let releaseSecondPage = () => {};
+		const secondPage = new Promise<void>(done => { releaseSecondPage = done; });
+		await page.route('**/*', async route => {
 			const request = route.request();
 			const url = new URL(request.url());
 			if (/rampify|googletagmanager|google-analytics/.test(url.hostname) ||
@@ -65,7 +67,13 @@ it('söker lokalt över flera sidor, redigerar, raderar och tömmer vid kontobyt
 				calls.push(request.method() + url.search);
 				if (request.method() === 'GET') {
 					const offset = Number(url.searchParams.get('offset'));
-					return route.fulfill({ json: { items: items.slice(offset, offset + 10), more: offset === 0 } });
+					const limit = Number(url.searchParams.get('limit'));
+					// Andra sidan väntar tills laddningsstatusen är kontrollerad.
+					if (offset > 0 && offset < 60) await secondPage;
+					// Sidorna efter den första börjar en rad tidigare, som när en ny
+					// reflektion sparats i en annan flik under hämtningen.
+					const from = offset === 0 ? 0 : offset - 1;
+					return route.fulfill({ json: { items: items.slice(from, offset + limit), more: offset + limit < items.length } });
 				}
 				const body = request.postDataJSON();
 				expect(body.summary_id).toBe('10');
@@ -80,7 +88,10 @@ it('söker lokalt över flera sidor, redigerar, raderar och tömmer vid kontobyt
 		}, { key: HEALTH_CONSENT_STORAGE_KEY, record: user.user_metadata.health_data_processing_consent });
 		await page.goto(base + '/dashboard/reflektioner', { timeout: 60000 });
 		const search = page.getByRole('searchbox', { name: 'Sök i mina reflektioner' });
-		await page.getByText('11 reflektioner', { exact: true }).waitFor({ timeout: 45000 });
+		await page.getByText('Hämtar fler reflektioner… 50 hämtade hittills. Sökningen gäller de hämtade.', { exact: true })
+			.waitFor({ timeout: 45000 });
+		releaseSecondPage();
+		await page.getByText('120 reflektioner', { exact: true }).waitFor({ timeout: 45000 });
 		expect(await page.locator('head meta[name=robots]').allTextContents()).toHaveLength(1);
 		expect(await page.locator('head meta[name=robots]').getAttribute('content')).toContain('noindex');
 		const entries = page.locator('.reflections .entry');
@@ -93,7 +104,8 @@ it('söker lokalt över flera sidor, redigerar, raderar och tömmer vid kontobyt
 		await page.getByText('1 reflektion', { exact: true }).waitFor();
 		expect(await entries.count()).toBe(1);
 		expect(await entries.first().innerText()).toContain('2026-08-01 – 2026-08-31');
-		expect(calls).toEqual(['GET?offset=0', 'GET?offset=10']);
+		// Den förskjutna sidan ger en dubblett som filtreras bort; 120 unika återstår.
+		expect(calls).toEqual(['GET?offset=0&limit=50', 'GET?offset=50&limit=50', 'GET?offset=100&limit=50']);
 		expect(leaks).toEqual([]);
 		expect(page.url()).toBe(base + '/dashboard/reflektioner');
 		await entries.first().press('Enter');
@@ -109,7 +121,7 @@ it('söker lokalt över flera sidor, redigerar, raderar och tömmer vid kontobyt
 		await entries.first().waitFor();
 		await page.evaluate('window.switchAccount()');
 		await entries.first().waitFor({ state: 'detached' });
-		expect(calls.slice(2)).toEqual(['PATCH', 'DELETE']);
+		expect(calls.slice(3)).toEqual(['PATCH', 'DELETE']);
 		expect(leaks).toEqual([]);
 		expect(errors).toEqual([]);
 	} finally {

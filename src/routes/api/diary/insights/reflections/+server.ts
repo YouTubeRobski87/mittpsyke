@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { hasHealthConsentInMetadata, hasSensitiveConsentHeader } from '$lib/consent';
 import { createTokenClient } from '$lib/server/supabase-admin';
-import { REFLECTION_LIMIT, REFLECTION_PAGE_SIZE } from '$lib/summary-reflection';
+import { REFLECTION_FETCH_LIMIT, REFLECTION_LIMIT, REFLECTION_PAGE_SIZE } from '$lib/summary-reflection';
 import type { RequestHandler } from './$types';
 
 const columns = 'summary_id, generated_at, first_date, last_date, content';
@@ -32,14 +32,17 @@ const handle: RequestHandler = async ({ request, url }) => {
 		const table = db.from('period_summary_reflections');
 		if (request.method === 'GET') {
 			const offset = Number(url.searchParams.get('offset') ?? 0);
+			const limit = Number(url.searchParams.get('limit') ?? REFLECTION_PAGE_SIZE);
 			if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483600) return respond(400);
+			if (!Number.isSafeInteger(limit) || limit < 1 || limit > REFLECTION_FETCH_LIMIT) return respond(400);
+			// En extra rad avgör om det finns fler sidor.
 			const result = await table.select(columns).eq('user_id', user.id)
 				.order('generated_at', { ascending: false }).order('summary_id', { ascending: false })
-				.range(offset, offset + REFLECTION_PAGE_SIZE);
+				.range(offset, offset + limit);
 			if (result.error || !result.data) return respond(503);
 			return respond(200, {
-				items: result.data.slice(0, REFLECTION_PAGE_SIZE),
-				more: result.data.length > REFLECTION_PAGE_SIZE
+				items: result.data.slice(0, limit),
+				more: result.data.length > limit
 			});
 		}
 

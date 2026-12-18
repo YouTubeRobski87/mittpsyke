@@ -286,7 +286,7 @@ describe('privacy-safe navigation and analytics', () => {
 			expect(analytics).toContain("window.addEventListener('pagehide', onHide, true)");
 			expect(analytics).toContain("document.addEventListener('visibilitychange', onHide, true)");
 			expect(analytics).toMatch(
-				/const onPopState = [\s\S]*?if \(!isTrackerOnSensitivePage\(\) && !isTrackerRunningWithoutConsent\(\)\) return;\s*event\.stopImmediatePropagation\(\);\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);/
+				/const onPopState = [\s\S]*?if \(!isTrackerOnSensitivePage\(\) && !isTrackerRunningWithoutConsent\(\) && !isAnalyticsOnReflectionPage\(\)\) return;\s*event\.stopImmediatePropagation\(\);\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);/
 			);
 			expect(layout).toContain('const removeTrackerPrivacyBoundary = installTrackerPrivacyBoundary();');
 		});

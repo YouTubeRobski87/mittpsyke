@@ -83,3 +83,23 @@ it.each(['PATCH', 'DELETE'] as const)('avgränsar %s till rätt konto och återb
 	expect(query.eq).toHaveBeenCalledWith('summary_id', identity.summary_id);
 	expect((await call(method, body)).status).toBe(404);
 });
+
+it('hämtar högst 50 per sida och avvisar andra sidstorlekar', async () => {
+	async function list(search: string) {
+		const url = new URL('https://example.test/api/diary/insights/reflections' + search);
+		const request = new Request(url, {
+			headers: { authorization: 'Bearer token', [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION }
+		});
+		return GET({ request, url } as Parameters<typeof GET>[0]);
+	}
+	query.range.mockResolvedValue({ data: [] });
+	expect((await list('?offset=0')).status).toBe(200);
+	expect(query.range).toHaveBeenLastCalledWith(0, 10);
+	expect((await list('?offset=100&limit=50')).status).toBe(200);
+	expect(query.range).toHaveBeenLastCalledWith(100, 150);
+	query.range.mockClear();
+	for (const limit of ['0', '51', '-1', '2.5', 'x']) {
+		expect((await list('?offset=0&limit=' + limit)).status).toBe(400);
+	}
+	expect(query.range).not.toHaveBeenCalled();
+});
