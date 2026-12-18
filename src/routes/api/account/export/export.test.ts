@@ -44,6 +44,7 @@ const TABLE_ROWS: Record<string, Record<string, unknown>[]> = {
 	creative_moments: [{ id: 'cm1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', activity_type: 'world_coloring', occurred_at: '2026-02-01T10:00:00.000Z' }],
 	companion_daily_answers: [{ user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', answer_date: '2026-02-01', question_id: 'q1' }],
 	daily_movement: [{ id: 'm1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', entry_date: '2026-02-01', step_count: 4200 }],
+	period_summary_reflections: [{ summary_id: 's1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', content: 'Min testtext' }],
 	weekly_reflections: [{ id: 'w1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', week_start: '2026-02-01', words: [] }],
 	user_memories: [{ id: 'u1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', content: 'Tema', created_at: '2026-02-01T00:00:00.000Z' }],
 	user_sms_preferences: [{ user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sms_opt_in: false, phone_number: null }],
@@ -270,6 +271,7 @@ describe('innehållet', () => {
 		mockSupabase();
 		const body = await (await call(request())).json();
 
+		expect(body.data.egna_reflektioner[0].content).toBe('Min testtext');
 		expect(body.export_version).toBe('4');
 		expect(body.fullstandig).toBe(true);
 		expect(body.saknade_delar).toEqual([]);
@@ -302,6 +304,7 @@ describe('innehållet', () => {
 				'rorelse',
 				'sms_installningar',
 				'sparade_teman',
+				'egna_reflektioner',
 				'veckoreflektioner'
 			].sort()
 		);

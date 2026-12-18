@@ -137,7 +137,15 @@ const handle: RequestHandler = async ({ request }) => {
 
 		// Svaret kontrolleras bara mot det som faktiskt skickades.
 		const parsed = parsePeriodSummary(text, approved);
-		if (parsed.status === 'ok') return respond(parsed.result);
+		if (parsed.status === 'ok') return respond({
+			...parsed.result,
+			identity: {
+				summary_id: crypto.randomUUID(),
+				generated_at: new Date().toISOString(),
+				first_date: parsed.result.basis.firstDate,
+				last_date: parsed.result.basis.lastDate
+			}
+		});
 		return parsed.status === 'withheld'
 			? respond({ reason: 'withheld' }, 422)
 			: respond({ reason: 'invalid-response' }, 422);

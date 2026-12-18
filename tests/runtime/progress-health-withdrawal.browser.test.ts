@@ -4,12 +4,71 @@ import { dirname, join, resolve } from 'node:path';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { HEALTH_CONSENT_STORAGE_KEY, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION, createHealthConsentRecord } from '$lib/consent';
 import { buildProgressAnalysis } from '$lib/server/progress-analysis';
 import { parseProgressPeriod } from '$lib/server/progress-rows';
+
+async function exerciseReflections(page: Page) {
+	const card = page.getByTestId('period-summary');
+	const button = (name: string) => card.getByRole('button', { name, exact: true });
+	const identity = {
+		summary_id: '10000000-0000-4000-8000-000000000001', generated_at: '2026-08-15T12:00:00Z',
+		first_date: '2026-08-01', last_date: '2026-08-05'
+	};
+	const basis = { entryCount: 5, availableCount: 5, firstDate: identity.first_date, lastDate: identity.last_date };
+	let saved: { content: string } | null = null;
+	const methods: string[] = [];
+	await page.route('**/api/diary/insights/period-summary', route => route.fulfill({
+		json: route.request().method() === 'GET' ? {
+			...basis, snapshotId: 'snapshot', entries: Array.from({ length: 5 }, (_, i) => ({
+				ref: i + 1, entryId: 'item-' + i, date: '2026-08-0' + (i + 1), mood: null, text: 'Syntetisk anteckning ' + i
+			}))
+		} : { identity, basis, paragraphs: [[{ text: 'Testtext' }]], question: 'Vad vill du minnas?' }
+	}));
+	await page.route('**/api/diary/insights/reflections**', route => {
+		const request = route.request();
+		const method = request.method();
+		methods.push(method);
+		if (method === 'GET') return route.fulfill({ json: { items: saved ? [saved] : [], more: false } });
+		const data = request.postDataJSON();
+		expect(data.summary_id).toBe(identity.summary_id);
+		expect(data).not.toHaveProperty('question');
+		if (method === 'POST') expect(data).toEqual({ ...identity, content: 'Syntetiskt svar' });
+		saved = method === 'DELETE' ? null : { ...identity, content: data.content };
+		return route.fulfill({ json: saved ?? {} });
+	});
+
+	const original = page.viewportSize()!;
+	await page.setViewportSize({ width: 320, height: 720 });
+	await card.getByTestId('period-summary-start').click();
+	await card.getByRole('checkbox', { name: /Jag har granskat urvalet/ }).check();
+	await button('Skriv texten').click();
+	const field = card.getByRole('textbox', { name: 'Min egen reflektion' });
+	await field.fill('Syntetiskt svar');
+	expect(await field.evaluate(e => e.getBoundingClientRect().right <= innerWidth)).toBe(true);
+	expect(methods).toEqual([]);
+	await button('Spara reflektion').click();
+	await card.getByText('Reflektionen är sparad.').waitFor();
+	await button('Dölj texten').click();
+	await page.setViewportSize(original);
+	await button('Mina sparade reflektioner').click();
+	await card.getByRole('button', { name: /Återblick.*2026/ }).click();
+	await card.getByText('Syntetiskt svar').waitFor();
+	await button('Redigera').click();
+	await field.fill('Ändrat svar');
+	await button('Spara reflektion').click();
+	await card.getByText('Ändrat svar').waitFor();
+	await button('Radera').click();
+	await button('Avbryt').click();
+	await button('Radera').click();
+	await button('Ja, radera').click();
+	await card.getByText('Du har inga sparade reflektioner.').waitFor();
+	expect(methods).toEqual(['POST', 'GET', 'PATCH', 'DELETE']);
+	await button('Dölj sparade reflektioner').click();
+}
 
 it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke', async () => {
 	let consent: ReturnType<typeof createHealthConsentRecord> | null = null;
@@ -168,6 +227,7 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await grant.click();
 		await expect.poll(() => consent?.accepted).toBe(true);
 		await card.waitFor();
+		await exerciseReflections(insights);
 
 		const evenings = insights.getByTestId('evening-patterns');
 		await evenings.waitFor({ state: 'attached' });

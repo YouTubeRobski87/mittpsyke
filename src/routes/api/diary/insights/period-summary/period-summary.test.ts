@@ -171,6 +171,12 @@ describe('sammanfattning', () => {
 		expect(result.paragraphs[1][1].sources[0].entryId).toBe('entry-4');
 		expect(result.question).toBe('Vad gör stunderna vid sjön för dig?');
 		expect(result.basis.entryCount).toBe(5);
+		expect(result.identity).toEqual({
+			summary_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+			generated_at: expect.any(String),
+			first_date: result.basis.firstDate,
+			last_date: result.basis.lastDate
+		});
 		const [request] = mocks.generate.mock.calls[0];
 		const sent = JSON.parse(request.messages[0].content);
 		expect(sent.map((entry: { text: string }) => entry.text)).toEqual(texts);

@@ -57,6 +57,7 @@ export const _EXPORT_TABLES: readonly ExportTable[] = [
 	{ key: 'foljeslagarsvar', table: 'companion_daily_answers', columns: 'answer_date, question_id, answer_id, created_at', orderBy: 'answer_date', tiebreak: 'answer_date' },
 	{ key: 'foljeslagarveckor', table: 'companion_presence_weeks', columns: 'week_start', orderBy: 'week_start', tiebreak: 'week_start' },
 	{ key: 'rorelse', table: 'daily_movement', columns: 'id, entry_date, step_count, cycled_today, cycled_km, created_at, updated_at', orderBy: 'entry_date', tiebreak: 'id' },
+	{ key: 'egna_reflektioner', table: 'period_summary_reflections', columns: 'summary_id, generated_at, first_date, last_date, content', orderBy: 'generated_at', tiebreak: 'summary_id' },
 	{ key: 'veckoreflektioner', table: 'weekly_reflections', columns: 'id, week_start, words, quoted_sentence, movement, open_question, status, created_at', orderBy: 'week_start', tiebreak: 'id' },
 	{ key: 'dagens_fragor', table: 'daily_questions', columns: 'id, date, question_text, regenerations, created_at', orderBy: 'date', tiebreak: 'id' },
 	{ key: 'sparade_teman', table: 'user_memories', columns: 'id, content, created_at', orderBy: 'created_at', tiebreak: 'id' },
@@ -96,7 +97,7 @@ export const _SERVICE_SECTIONS = [
  * funktion som inte är aktiverad, inte som saknad data. Alla andra saknade
  * tabeller gör exporten ofullständig.
  */
-export const _UNAVAILABLE_FEATURE_TABLES: ReadonlySet<string> = new Set(['creative_moments']);
+export const _UNAVAILABLE_FEATURE_TABLES: ReadonlySet<string> = new Set(['creative_moments', 'period_summary_reflections']);
 
 type PostgrestErrorLike = { code?: string | null; message?: string | null };
 
