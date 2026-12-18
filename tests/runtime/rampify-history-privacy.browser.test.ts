@@ -19,9 +19,10 @@ const FAKE_TRACKER = `(function(){
 
 it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async () => {
 	const fixture = [
-		"import { initializeAnalytics, trackPageView, installTrackerPrivacyBoundary } from '$lib/analytics';",
+		"import { initializeAnalytics, trackPageView, needsTrackerFreeNavigation, installTrackerPrivacyBoundary } from '$lib/analytics';",
 		"localStorage.setItem('cookie-consent', 'accepted');",
 		'installTrackerPrivacyBoundary();',
+		"window.needsNewDocument = () => needsTrackerFreeNavigation(new URL('/dashboard/reflektioner', location.href));",
 		'await initializeAnalytics();',
 		'trackPageView(new URL(location.href));',
 		"window.__goPublic = () => { history.pushState({}, '', '/guider/stress'); trackPageView(new URL(location.href)); };"
@@ -79,10 +80,20 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 		});
 		const page = await context.newPage();
 
+		for (const path of ['/dashboard/reflektioner', '/framsteg']) {
+			await page.goto('https://mittpsyke.se' + path);
+			await page.waitForFunction(() => '__goPublic' in window);
+			expect(await page.locator('#mittpsyke-rampify, #mittpsyke-gtag').count()).toBe(0);
+		}
+
 		// Besöket börjar på sökningen: där laddas Rampify inte alls.
 		await page.goto('https://mittpsyke.se/sok?q=hemlig-sokfras');
 		await page.waitForFunction(() => 'goPublic' in window || '__goPublic' in window);
 		expect(await page.evaluate(() => document.getElementById('mittpsyke-rampify'))).toBeNull();
+
+		// Även med enbart GA4 i det gamla dokumentet krävs en ny sida.
+		expect(await page.locator('#mittpsyke-gtag').count()).toBe(1);
+		expect(await page.evaluate('window.needsNewDocument()')).toBe(true);
 
 		// En publik sida inom appen laddar Rampify, som skickar sin sidvisning.
 		await page.evaluate(() => (window as unknown as { __goPublic: () => void }).__goPublic());

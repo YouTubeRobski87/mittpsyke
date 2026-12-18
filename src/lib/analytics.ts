@@ -179,7 +179,17 @@ function loadGtagScript(): Promise<void> {
  * därför aldrig där, och en sida där det redan körs lämnas med en hel
  * sidladdning när besökaren går till en känslig sida.
  */
+// Fritext och lokal sökning får inte dela dokument med någon av taggarna.
+function isReflectionPage(pathname: string) {
+	try {
+		return /^\/(framsteg|dashboard\/reflektioner)(\/|$)/i.test(decodeURIComponent(pathname));
+	} catch {
+		return true;
+	}
+}
+
 export function shouldLoadPageTracker(pathname: string) {
+	if (isReflectionPage(pathname)) return false;
 	return !/^\/(chat|sok|qr)(\/|$)/i.test(pathname);
 }
 
@@ -231,6 +241,8 @@ export function markFullNavigationPending() {
  */
 export function needsTrackerFreeNavigation(target: URL) {
 	if (!browser) return false;
+	if (target.origin === window.location.origin && isReflectionPage(target.pathname) &&
+		document.getElementById(GTAG_SCRIPT_ID)) return true;
 	return (
 		target.origin === window.location.origin &&
 		(!shouldLoadPageTracker(target.pathname) || !hasAnalyticsConsent()) &&
@@ -327,6 +339,7 @@ export function disableAnalytics() {
 }
 
 export async function initializeAnalytics() {
+	if (browser && isReflectionPage(window.location.pathname)) return false;
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || !GA_MEASUREMENT_ID) return false;
 	if (analyticsInitialized) return true;
 	if (analyticsInitPromise) return analyticsInitPromise;

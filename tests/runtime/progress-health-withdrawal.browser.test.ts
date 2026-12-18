@@ -52,6 +52,24 @@ async function exerciseReflections(page: Page) {
 	expect(methods).toEqual([]);
 	await button('Spara reflektion').click();
 	await card.getByText('Reflektionen är sparad.').waitFor();
+	const savedText = card.getByText('Syntetiskt svar', { exact: true });
+	await savedText.waitFor();
+	expect(await card.getByRole('link', { name: 'Visa alla mina reflektioner' }).getAttribute('href')).toBe('/dashboard/reflektioner');
+	expect(await savedText.evaluate(el => document.activeElement === el)).toBe(true);
+	expect(await field.count()).toBe(0);
+	await button('Redigera').click();
+	expect(await field.inputValue()).toBe('Syntetiskt svar');
+	await field.fill('Mobilredigering');
+	await button('Spara reflektion').click();
+	await card.getByText('Mobilredigering', { exact: true }).waitFor();
+	await button('Radera').click();
+	await button('Ja, radera').click();
+	await field.waitFor();
+	expect(await field.inputValue()).toBe('');
+	expect(await card.getByText('Mobilredigering', { exact: true }).count()).toBe(0);
+	await field.fill('Syntetiskt svar');
+	await button('Spara reflektion').click();
+	await savedText.waitFor();
 	await button('Dölj texten').click();
 	await page.setViewportSize(original);
 	await button('Mina sparade reflektioner').click();
@@ -66,11 +84,17 @@ async function exerciseReflections(page: Page) {
 	await button('Radera').click();
 	await button('Ja, radera').click();
 	await card.getByText('Du har inga sparade reflektioner.').waitFor();
-	expect(methods).toEqual(['POST', 'GET', 'PATCH', 'DELETE']);
+	expect(methods).toEqual(['POST', 'PATCH', 'DELETE', 'POST', 'GET', 'PATCH', 'DELETE']);
 	await button('Dölj sparade reflektioner').click();
 }
 
-it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke', async () => {
+it('sparar, visar, redigerar och raderar ett svar från en genererad återblick',
+	() => runProgressScenario('reflection'), 90000);
+
+it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke',
+	() => runProgressScenario('withdrawal'), 90000);
+
+async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 	let consent: ReturnType<typeof createHealthConsentRecord> | null = null;
 	const timelineReads: unknown[] = [];
 	let pending = false;
@@ -227,7 +251,11 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		await grant.click();
 		await expect.poll(() => consent?.accepted).toBe(true);
 		await card.waitFor();
-		await exerciseReflections(insights);
+		if (scenario === 'reflection') {
+			await exerciseReflections(insights);
+			expect(pageErrors).toEqual([]);
+			return;
+		}
 
 		const evenings = insights.getByTestId('evening-patterns');
 		await evenings.waitFor({ state: 'attached' });
@@ -494,4 +522,4 @@ it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt 
 		if (dirname(resolve(fixtureDir)) !== resolve(tmpdir())) throw new Error('Unexpected fixture directory');
 		await rm(fixtureDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
 	}
-}, 90000);
+}

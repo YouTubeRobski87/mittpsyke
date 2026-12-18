@@ -9,6 +9,8 @@ import { isMissingTableError } from '$lib/server/supabase-admin';
 import {
 	AI_CONSENT_EXPORT_COLUMNS,
 	FORUM_REPORT_EXPORT_COLUMNS,
+	REFLECTION_EXPORT_COLUMNS,
+	readOwnSummaryReflections,
 	readOwnAiConsents,
 	readOwnForumReports
 } from '$lib/server/account-export-service-reads';
@@ -21,11 +23,9 @@ import type { RequestHandler } from './$types';
 //
 // 1. Klienten skapas med ANON-nyckeln plus användarens egen access token, aldrig
 //    med service role. RLS gäller därmed som för användaren själv, och en
-//    felskriven fråga kan inte nå någon annans rader. Undantaget är två
-//    tabeller utan SELECT-policy för användaren (AI-samtycken och egna
-//    forumrapporter). De läses via de fasta, strikt avgränsade funktionerna i
-//    $lib/server/account-export-service-reads (tillfällig lösning tills
-//    användarspecifika RLS-policyer finns).
+//    felskriven fråga kan inte nå någon annans rader. Undantagen listas i _SERVICE_SECTIONS.
+//    Där används fasta frågor i $lib/server/account-export-service-reads
+//    med ägarkontroll även på varje returnerad rad.
 // 2. Varje fråga filtreras dessutom explicit på det verifierade user_id:t.
 //    Det är inte dubbelarbete: schemat är inte enhetligt RLS-skyddat (se
 //    community_posts, vars select-policy släpper in alla inloggade), så
@@ -57,7 +57,6 @@ export const _EXPORT_TABLES: readonly ExportTable[] = [
 	{ key: 'foljeslagarsvar', table: 'companion_daily_answers', columns: 'answer_date, question_id, answer_id, created_at', orderBy: 'answer_date', tiebreak: 'answer_date' },
 	{ key: 'foljeslagarveckor', table: 'companion_presence_weeks', columns: 'week_start', orderBy: 'week_start', tiebreak: 'week_start' },
 	{ key: 'rorelse', table: 'daily_movement', columns: 'id, entry_date, step_count, cycled_today, cycled_km, created_at, updated_at', orderBy: 'entry_date', tiebreak: 'id' },
-	{ key: 'egna_reflektioner', table: 'period_summary_reflections', columns: 'summary_id, generated_at, first_date, last_date, content', orderBy: 'generated_at', tiebreak: 'summary_id' },
 	{ key: 'veckoreflektioner', table: 'weekly_reflections', columns: 'id, week_start, words, quoted_sentence, movement, open_question, status, created_at', orderBy: 'week_start', tiebreak: 'id' },
 	{ key: 'dagens_fragor', table: 'daily_questions', columns: 'id, date, question_text, regenerations, created_at', orderBy: 'date', tiebreak: 'id' },
 	{ key: 'sparade_teman', table: 'user_memories', columns: 'id, content, created_at', orderBy: 'created_at', tiebreak: 'id' },
@@ -86,6 +85,7 @@ export const _EXPORT_TABLES: readonly ExportTable[] = [
  * fasta i modulen. Listan används av tester och schemakontrollen.
  */
 export const _SERVICE_SECTIONS = [
+	{ key: 'egna_reflektioner', table: 'period_summary_reflections', userColumn: 'user_id', columns: REFLECTION_EXPORT_COLUMNS.join(', ') },
 	{ key: 'ai_samtycken', table: 'user_ai_consents', userColumn: 'user_id', columns: AI_CONSENT_EXPORT_COLUMNS.join(', ') },
 	{ key: 'forumrapporter', table: 'forum_reports', userColumn: 'reporter_id', columns: FORUM_REPORT_EXPORT_COLUMNS.join(', ') }
 ] as const;
@@ -97,7 +97,7 @@ export const _SERVICE_SECTIONS = [
  * funktion som inte är aktiverad, inte som saknad data. Alla andra saknade
  * tabeller gör exporten ofullständig.
  */
-export const _UNAVAILABLE_FEATURE_TABLES: ReadonlySet<string> = new Set(['creative_moments', 'period_summary_reflections']);
+export const _UNAVAILABLE_FEATURE_TABLES: ReadonlySet<string> = new Set(['creative_moments']);
 
 type PostgrestErrorLike = { code?: string | null; message?: string | null };
 
@@ -302,6 +302,8 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	// Strikt avgränsad serverläsning. user.id kommer från auth.getUser() ovan,
 	// aldrig från klienten.
+	const reflections = await section('egna_reflektioner', 'period_summary_reflections', () => readOwnSummaryReflections(user.id));
+	if (reflections) data.egna_reflektioner = reflections;
 	const consents = await section('ai_samtycken', 'user_ai_consents', () => readOwnAiConsents(user.id));
 	if (consents) data.ai_samtycken = consents;
 	const reports = await section('forumrapporter', 'forum_reports', () => readOwnForumReports(user.id));

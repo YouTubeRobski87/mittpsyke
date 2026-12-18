@@ -1,19 +1,10 @@
 import { createServiceClient, isUuid } from '$lib/server/supabase-admin';
 import { readAllPages } from '$lib/server/export-pagination';
 
-// Tillfällig, strikt avgränsad serverläsning för dataexporten.
-//
-// Två tabeller saknar SELECT-policy för den inloggade användaren:
-// - user_ai_consents: authenticated saknar rättighet, så en läsning med
-//   användarens token ger behörighetsfel.
-// - forum_reports: rättighet finns men ingen policy, så en läsning med
-//   användarens token ger tomt svar utan fel. Exporten skulle då se
-//   fullständig ut fast den inte är det.
-//
-// Den långsiktiga lösningen är användarspecifika RLS-policyer (migration,
-// blockerad tills backup och återställning är verifierade). Fram till dess
-// läses de här, med service role, under följande regler:
-// - Bara de två fasta frågorna nedan. Inga tabellnamn, kolumner eller filter
+// Strikt avgränsad serverläsning enbart för kontoexporten. AI-samtycken och
+// forumrapporter saknar egen SELECT-policy. Egna reflektioner blir osynliga
+// för den vanliga klienten när hälsosamtycket återkallas.
+// - Bara de fasta frågorna nedan. Inga tabellnamn, kolumner eller filter
 //   kommer utifrån.
 // - userId ska komma från auth.getUser() i anroparen. Det kontrolleras som
 //   UUID och används som enda filter.
@@ -27,6 +18,8 @@ import { readAllPages } from '$lib/server/export-pagination';
 
 export const AI_CONSENT_EXPORT_COLUMNS = ['scope', 'status', 'policy_version', 'granted_at', 'revoked_at', 'updated_at'] as const;
 export const FORUM_REPORT_EXPORT_COLUMNS = ['id', 'reason', 'details', 'created_at'] as const;
+
+export const REFLECTION_EXPORT_COLUMNS = ['summary_id', 'generated_at', 'first_date', 'last_date', 'content'] as const;
 
 type Row = Record<string, unknown>;
 
@@ -72,6 +65,28 @@ export async function readOwnAiConsents(userId: string): Promise<Row[]> {
 		.order('scope', { ascending: true });
 	if (error) throw new ExportServiceReadError('läsfel', error.code);
 	return ownRowsOnly(data as unknown as Row[] | null, 'user_id', userId);
+}
+
+export async function readOwnSummaryReflections(userId: string): Promise<Row[]> {
+	assertUserId(userId);
+	const client = requireClient();
+	const rows = await readAllPages<Row>(async (from, to) => {
+		const page = await client
+			.from('period_summary_reflections')
+			.select('user_id, ' + REFLECTION_EXPORT_COLUMNS.join(', '), { count: 'exact' })
+			.eq('user_id', userId)
+			.order('generated_at', { ascending: true })
+			.order('summary_id', { ascending: true })
+			.range(from, to)
+			.returns<Row[]>();
+		if (page.error) throw new ExportServiceReadError('läsfel', page.error.code);
+		if (!Array.isArray(page.data)) throw new ExportServiceReadError('saknade rader', 'missing_rows');
+		return { data: ownRowsOnly(page.data, 'user_id', userId), count: page.count, error: null };
+	});
+	if (new Set(rows.map(row => row.summary_id)).size !== rows.length) {
+		throw new ExportServiceReadError('överlappande sidor', 'duplicate_rows');
+	}
+	return rows;
 }
 
 export async function readOwnForumReports(userId: string): Promise<Row[]> {

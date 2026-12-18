@@ -235,6 +235,12 @@ describe('privacy-safe navigation and analytics', () => {
 			}
 		});
 
+		it('håller återblick och egna reflektioner fria från sidspårning', () => {
+			for (const path of ['/framsteg', '/dashboard/reflektioner', '/dashboard/reflektioner/', '/dashboard/%72eflektioner']) {
+				expect(shouldLoadPageTracker(path)).toBe(false);
+			}
+		});
+
 		it('laddas fortfarande på publika innehållssidor', () => {
 			for (const path of ['/', '/guider', '/guider/angest', '/blogg', '/om-mittpsyke', '/chatta-anonymt']) {
 				expect(shouldLoadPageTracker(path)).toBe(true);

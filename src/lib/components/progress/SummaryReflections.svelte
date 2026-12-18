@@ -1,15 +1,25 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { supabase } from '$lib/supabase';
-	import { hasHealthConsentInMetadata, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
-	import { REFLECTION_LIMIT, type SavedReflection, type SummaryIdentity } from '$lib/summary-reflection';
+	import { HEALTH_CONSENT_STORAGE_KEY, hasHealthConsentInMetadata, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
+	import { REFLECTION_LIMIT, REFLECTION_PAGE_SIZE, type SavedReflection, type SummaryIdentity } from '$lib/summary-reflection';
 
-	let { accountId, current }: { accountId: string; current?: SummaryIdentity } = $props();
+	let { accountId, current, library = false }: {
+		accountId: string;
+		current?: SummaryIdentity;
+		library?: boolean;
+	} = $props();
 	const endpoint = '/api/diary/insights/reflections';
 	const dateTime = new Intl.DateTimeFormat('sv-SE', {
 		dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Europe/Stockholm'
 	});
 	let items = $state<SavedReflection[]>([]);
+	let query = $state('');
+	let visible = $state(REFLECTION_PAGE_SIZE);
+	const needle = $derived(query.trim().toLocaleLowerCase('sv-SE'));
+	const matches = $derived(needle
+		? items.filter(item => item.content.toLocaleLowerCase('sv-SE').includes(needle))
+		: items);
 	let selected = $state<SavedReflection | null>(null);
 	let draft = $state('');
 	let editing = $state(false);
@@ -18,13 +28,17 @@
 	let more = $state(false);
 	let message = $state('');
 	let pending = $state<AbortController | null>(null);
+	let savedText = $state<HTMLParagraphElement>();
 	let input = $state<HTMLTextAreaElement>();
+	let search = $state<HTMLInputElement>();
 	let toggle = $state<HTMLButtonElement>();
 
 	function clear() {
 		pending?.abort();
 		pending = null;
 		items = [];
+		query = '';
+		visible = REFLECTION_PAGE_SIZE;
 		selected = null;
 		draft = message = '';
 		editing = confirming = open = more = false;
@@ -35,11 +49,22 @@
 			if (event === 'SIGNED_OUT' || session?.user.id !== accountId ||
 				!hasHealthConsentInMetadata(session.user.user_metadata)) clear();
 		});
+		const onStorage = (event: StorageEvent) => {
+			if (event.key === null || (event.key === HEALTH_CONSENT_STORAGE_KEY && !event.newValue)) clear();
+		};
+		const restore = (event: PageTransitionEvent) => {
+			if (library && event.persisted) void send('GET');
+		};
+		window.addEventListener('storage', onStorage);
+		window.addEventListener('pageshow', restore);
 		window.addEventListener('pagehide', clear);
+		if (library) void send('GET');
 		return () => {
 			clear();
 			subscription.unsubscribe();
 			window.removeEventListener('pagehide', clear);
+			window.removeEventListener('storage', onStorage);
+			window.removeEventListener('pageshow', restore);
 		};
 	});
 
@@ -93,14 +118,28 @@
 				}
 				editing = confirming = false;
 				draft = '';
+				// Spara-knappen försvinner. Flytta fokus till svaret eller det tomma fältet.
+				await tick();
+				if (!controller.signal.aborted) (selected ? savedText : current ? input : library ? search : toggle)?.focus();
 			}
 		} catch {
 			if (!controller.signal.aborted) message = method === 'GET'
 				? 'Det gick inte att läsa reflektionerna. Försök igen.'
 				: 'Ändringen kunde inte bekräftas. Kontrollera dina sparade reflektioner.';
 		} finally {
-			if (pending === controller) pending = null;
+			if (pending === controller) {
+				pending = null;
+				// Alla sidor hämtas i samma ordning oberoende av sökordet.
+				if (library && method === 'GET' && more && !message) void send('GET');
+			}
 		}
+	}
+
+	async function returnToList() {
+		selected = null;
+		message = '';
+		await tick();
+		(library ? search : toggle)?.focus();
 	}
 
 	async function edit() {
@@ -114,18 +153,34 @@
 
 <div class="reflections">
 	{#if !current}
-		<button class="auth-button" bind:this={toggle} disabled={!!pending} aria-expanded={open}
-			onclick={() => open ? clear() : send('GET')}>
-			{open ? 'Dölj sparade reflektioner' : 'Mina sparade reflektioner'}
-		</button>
+		{#if library}
+			{#if !selected}
+				<label for="my-reflection-search">Sök i mina reflektioner</label>
+				<input id="my-reflection-search" type="search" bind:this={search} bind:value={query} autocomplete="off"
+					spellcheck="false" autocapitalize="off" oninput={() => visible = REFLECTION_PAGE_SIZE} />
+				{#if !pending && (!open || more)}
+					<button class="auth-button" onclick={() => send('GET')}>Hämta reflektioner</button>
+				{:else if open && !pending && items.length}
+					<p role="status">{matches.length ? (matches.length === 1 ? '1 reflektion' : matches.length + ' reflektioner') : 'Ingen reflektion matchar din sökning.'}</p>
+				{/if}
+			{/if}
+		{:else}
+			<button class="auth-button" bind:this={toggle} disabled={!!pending} aria-expanded={open}
+				onclick={() => open ? clear() : send('GET')}>
+				{open ? 'Dölj sparade reflektioner' : 'Mina sparade reflektioner'}
+			</button>
+		{/if}
 		{#if open && !selected}
-			{#each items as item (item.summary_id)}
-				<button class="auth-button entry" onclick={() => { selected = item; message = ''; }} disabled={!!pending}>
+			{#each (library ? matches.slice(0, visible) : items) as item (item.summary_id)}
+				<button class="auth-button entry" onclick={async () => { selected = item; message = ''; await tick(); savedText?.focus(); }} disabled={!!pending}>
 					Återblick {dateTime.format(new Date(item.generated_at))}
 					<span>{item.first_date} – {item.last_date}</span>
+					{#if library}<span class="excerpt">{item.content.slice(0, 100)}{item.content.length > 100 ? '…' : ''}</span>{/if}
 				</button>
 			{/each}
-			{#if more}
+			{#if library && matches.length > visible}
+				<button class="auth-button" onclick={() => visible += REFLECTION_PAGE_SIZE}>Visa fler</button>
+			{:else if !library && more}
 				<button class="auth-button" disabled={!!pending} onclick={() => send('GET')}>Visa fler</button>
 			{:else if !items.length}
 				<p>Du har inga sparade reflektioner.</p>
@@ -151,7 +206,7 @@
 				{/if}
 			</div>
 		{:else}
-			<p class="text">{selected.content}</p>
+			<p class="text" bind:this={savedText} tabindex="-1">{selected.content}</p>
 			{#if confirming}
 				<p>Vill du radera reflektionen? Det går inte att ångra.</p>
 				<div class="actions">
@@ -163,11 +218,14 @@
 					<button class="auth-button" onclick={edit}>Redigera</button>
 					<button class="auth-button" onclick={() => { confirming = true; message = ''; }}>Radera</button>
 					{#if !current}
-						<button class="auth-button" onclick={() => { selected = null; message = ''; toggle?.focus(); }}>Till listan</button>
+						<button class="auth-button" onclick={returnToList}>Till listan</button>
 					{/if}
 				</div>
 			{/if}
 		{/if}
+	{/if}
+	{#if current && selected && !editing && !confirming}
+		<a href="/dashboard/reflektioner">Visa alla mina reflektioner</a>
 	{/if}
 	<p role="status">{pending ? 'Vänta lite…' : message}</p>
 </div>
@@ -176,12 +234,21 @@
 	.reflections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; min-width: 0; }
 	h4, p { margin: 0; overflow-wrap: anywhere; }
 	p:empty { display: none; }
-	.text { white-space: pre-wrap; }
-	textarea {
+	.text {
+		white-space: pre-wrap;
+		padding: 0.85rem;
+		background: hsl(var(--surface-soft));
+		border-radius: var(--radius-input);
+		line-height: 1.6;
+		scroll-margin-block: 5rem;
+	}
+	a { text-decoration: underline; padding-block: 0.6rem; }
+	.excerpt { font-weight: 400; overflow-wrap: anywhere; }
+	textarea { resize: vertical; }
+	input, textarea {
 		box-sizing: border-box;
 		width: 100%;
 		min-width: 0;
-		resize: vertical;
 		padding: 0.8rem;
 		border: 1px solid var(--color-dashboard-border);
 		border-radius: 0.9rem;
@@ -192,6 +259,6 @@
 	}
 	.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 	button { min-height: 44px; max-width: 100%; white-space: normal; justify-self: start; }
-	.entry { display: grid; text-align: left; }
+	.entry { display: grid; grid-template-columns: minmax(0, 1fr); text-align: left; overflow-wrap: anywhere; }
 	.entry span { font-size: 0.9rem; }
 </style>

@@ -139,7 +139,23 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 		expect(others).toBe('0');
 	});
 
-	it('tabeller utan SELECT-policy går inte att läsa som användare, därför läses de med service role', () => {
+	it('efter återkallelse är normal läsning stängd men exporten hämtar endast ägarens svar', () => {
+		const table = 'public.period_summary_reflections';
+		psql(`update auth.users set raw_user_meta_data = jsonb_build_object('health_data_processing_consent', ${SYNTHETIC_HEALTH}) where id = '${USER_A}'`);
+		try {
+			expect(asUser(USER_A, `select content from ${table}`)).toBe('ANVANDARE_A');
+		} finally {
+			psql(`update auth.users set raw_user_meta_data = raw_user_meta_data - 'health_data_processing_consent' where id = '${USER_A}'`);
+		}
+		expect(asUser(USER_A, `select count(*) from ${table}`)).toBe('0');
+		expect(asUser(USER_A, `update ${table} set content = 'ändrat' returning content`)).toBe('');
+		expect(asUser(USER_A, `delete from ${table} returning content`)).toBe('');
+		expect(asServiceRole(`select content from ${table} where user_id = '${USER_A}'`)).toBe('ANVANDARE_A');
+		expect(asServiceRole(`select content from ${table} where user_id = '${USER_B}'`)).toBe('ANVANDARE_B');
+		expect(psql(`select has_table_privilege('service_role', '${table}', 'INSERT, UPDATE, DELETE, TRUNCATE')`)).toBe('f');
+	});
+
+	it('serverlästa delar är inte tillgängliga med användarens token utan samtycke', () => {
 		for (const spec of serviceTables) {
 			const userColumn = spec.userColumn ?? 'user_id';
 			// Som användaren blir det antingen noll rader utan fel (forum_reports:

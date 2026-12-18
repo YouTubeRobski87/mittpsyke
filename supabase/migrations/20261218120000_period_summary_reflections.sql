@@ -14,6 +14,9 @@ create index period_summary_reflections_history
 
 alter table public.period_summary_reflections enable row level security;
 revoke all on public.period_summary_reflections from public, anon, authenticated;
+-- Endast exporten behöver serveråtkomst. Ta bort eventuella breda standardbidrag.
+revoke all on public.period_summary_reflections from service_role;
+grant select on public.period_summary_reflections to service_role;
 grant select, insert, delete, update(content) on public.period_summary_reflections to authenticated;
 
 -- Läs aktuellt samtycke även om en gammal JWT fortfarande är giltig.

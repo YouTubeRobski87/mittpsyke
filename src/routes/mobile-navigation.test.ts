@@ -100,6 +100,7 @@ describe('mobilmenyn för inloggade', () => {
 			'Chatta med AI',
 			'Läs',
 			'Om MittPsyke',
+			'Mina reflektioner',
 			'Inställningar'
 		]);
 		expect(mobileMenu).toMatch(/mobileSignedInSecondaryNavItems as item, index\}\s*\{@render mobileMenuLink\(item, index === 0 \? 'mobile-menu-group-start'/);
@@ -193,6 +194,7 @@ describe('desktopnavigeringen', () => {
 		expect(labels(navList('signedInPortalNavItems'))).toEqual([
 			'Dagbok',
 			'Återblick',
+			'Mina reflektioner',
 			'Kvällstugan',
 			'Chatta med AI',
 			'Läs',
@@ -209,6 +211,7 @@ describe('inloggade undersidor', () => {
 		expect(tabs).toEqual([
 			{ label: 'Dagbok', href: '/dagbok/checkin' },
 			{ label: 'Återblick', href: '/framsteg' },
+			{ label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
 			{ label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
 			{ label: 'Inställningar', href: '/dashboard/installningar' }
 		]);
