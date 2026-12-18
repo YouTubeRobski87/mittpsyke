@@ -9,15 +9,16 @@
 <SEO canonical="https://mittpsyke.se/anonym-dagbok-online" />
 
 <SocialText
-	title="Anonym dagbok online | MittPsyke"
-	description={`Skriv av dig anonymt direkt i webbläsaren. ${dataflowCopy.anonymousDiary.short}`}
+	title="Anonym dagbok online – måendedagbok utan konto | MittPsyke"
+	description="En kravlös måendedagbok i webbläsaren. Skriv utan konto, utan streaks eller poäng. Utan konto stannar utkastet i din webbläsare."
 />
 
 <svelte:head>
-	<title>Anonym dagbok online utan konto | Skriv direkt | MittPsyke</title>
+	<!-- Titeln börjar fortfarande med "Anonym dagbok online", som sidan redan rankar för. -->
+	<title>Anonym dagbok online – måendedagbok utan konto | MittPsyke</title>
 	<meta
 		name="description"
-		content={`Skriv av dig anonymt direkt i webbläsaren. Inget konto behövs. ${dataflowCopy.anonymousDiary.storage}`}
+		content="En kravlös måendedagbok direkt i webbläsaren. Skriv av dig utan konto, utan streaks eller poäng. Utan konto stannar utkastet i din webbläsare."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
@@ -34,8 +35,10 @@
 
 <div class="page">
 	<div class="page-container">
+		<!-- Svarsstycket namnger kategorin och de tre skillnaderna rakt ut, så att
+		     sökmotorer och AI-assistenter kan citera det direkt. -->
 		<InBrief
-			lead={`Skriv anonymt i en kravlös digital dagbok. ${dataflowCopy.anonymousDiary.short}`}
+			lead={`MittPsykes anonyma dagbok är en kravlös digital dagbok för ditt mående: en måendedagbok du kan börja skriva i direkt, utan konto. Det finns inga streaks eller poäng att hålla uppe, och ingenting bryts om du är borta. Med konto kan du spara det du väljer och se återkommande teman i Återblick. ${dataflowCopy.anonymousDiary.short}`}
 		/>
 
 		<section class="section">
@@ -76,9 +79,16 @@
 		<section class="section faq">
 			<h2>Vanliga frågor</h2>
 			<h3>Måste jag ha konto?</h3>
-			<p>Nej. Du kan börja varsamt och skapa en egen plats först när du vill spara innehåll över tid.</p>
+			<p>Nej. Du kan börja skriva direkt och skapa ett konto först om du vill spara inlägg över tid.</p>
+			<h3>Finns det streaks eller poäng?</h3>
+			<p>Nej. Det finns inga streaks eller poäng. Du skriver när du vill, och ingenting bryts om du är borta en tid.</p>
 			<h3>Är detta anonymt?</h3>
-			<p>Du kan börja med låg tröskel och använda dagboken i din egen takt.</p>
+			<p>
+				Utan konto behöver du inte lämna några uppgifter om dig själv. {dataflowCopy.anonymousDiary.transfer}
+				{dataflowCopy.anonymousDiary.storage}
+			</p>
+			<h3>Vad sparas om jag skapar konto?</h3>
+			<p>Med konto väljer du själv vilka inlägg du sparar. De sparade inläggen kan du sedan se tillbaka på i Återblick.</p>
 			<h3>Var börjar jag om jag bara vill skriva av mig?</h3>
 			<p>Börja med några få rader. Det räcker långt som första steg.</p>
 		</section>
