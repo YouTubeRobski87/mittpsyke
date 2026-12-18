@@ -1,6 +1,12 @@
 import { browser, dev } from '$app/environment';
 import { env } from '$env/dynamic/public';
 import { hasAnalyticsConsent } from '$lib/consent';
+import {
+	installRampifyQueue,
+	queueRampifyConversion,
+	type RampifyConversionLabel,
+	type RampifyTarget
+} from '$lib/rampify-conversion';
 import type {
 	ExerciseEndParams,
 	ExerciseNextStepParams,
@@ -183,12 +189,29 @@ function loadRampifyScript() {
 
 	// Skriptet läser data-site-id via document.currentScript och skickar sedan
 	// en egen sidvisning direkt, och en ny vid varje sidbyte inom appen.
+	// Kön måste finnas före skriptet, så att en konvertering som köats tidigare
+	// skickas när skriptet startar.
+	installRampifyQueue(window as RampifyTarget);
+
 	const script = document.createElement('script');
 	script.id = RAMPIFY_SCRIPT_ID;
 	script.defer = true;
 	script.src = RAMPIFY_SCRIPT_SRC;
 	script.dataset.siteId = RAMPIFY_SITE_ID;
 	document.head.appendChild(script);
+}
+
+/**
+ * Registrerar en konvertering i Rampify. Samma gränser som för skriptet:
+ * bara med analyssamtycke och aldrig på en känslig sida. Anropet köas om
+ * skriptet inte hunnit laddas, och skriptet laddas av nästa trackPageView.
+ */
+export function trackRampifyConversion(label: RampifyConversionLabel) {
+	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || fullNavigationPending) return;
+	if (!shouldLoadPageTracker(window.location.pathname)) return;
+
+	queueRampifyConversion(window as RampifyTarget, label);
+	loadRampifyScript();
 }
 
 // Sätts när sidan byts med en hel sidladdning. Då ska inga event skickas från

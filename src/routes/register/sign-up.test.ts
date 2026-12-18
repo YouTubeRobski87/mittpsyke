@@ -170,8 +170,10 @@ describe('GA4 sign_up efter registrering', () => {
 		const eventHelper = readFileSync(new URL('../../lib/analytics.ts', import.meta.url), 'utf8');
 		expect(eventHelper).toContain("trackEvent('sign_up')");
 		expect(layout).toMatch(
-			/\$effect\(\(\)\s*=>\s*\{\s*if\s*\(!browser\s*\|\|\s*!data\?\.signUpCompleted\s*\|\|\s*signUpTracked\)\s*return;\s*signUpTracked\s*=\s*true;\s*trackSignUp\(\);\s*\}\);/
+			/\$effect\(\(\)\s*=>\s*\{\s*if\s*\(!browser\s*\|\|\s*!data\?\.signUpCompleted\s*\|\|\s*signUpTracked\)\s*return;\s*signUpTracked\s*=\s*true;\s*trackSignUp\(\);\s*(?:\/\/[^\n]*\n\s*)*trackRampifyConversion\('signup'\);\s*\}\);/
 		);
+		// Samma serverbekräftade markör ger Rampifys signup-konvertering, en gång.
+		expect(layout.match(/trackRampifyConversion\(/g)).toHaveLength(1);
 		expect(layout.match(/trackSignUp\(\)/g)).toHaveLength(1);
 	});
 });

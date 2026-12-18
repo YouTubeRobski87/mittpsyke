@@ -405,7 +405,8 @@
 		MittPsyke använder analysverktyg för att förstå hur sajten används och förbättra upplevelsen.
 		Google Analytics och Rampify aktiveras <strong>endast om du godkänner</strong>
 		analys i cookie-bannern. Rampify används utan cookies men behandlar bland annat sid-URL,
-		referrer, skärmstorlek, webbläsarens språk och teknisk användningsdata, och lagrar ett
+		referrer, skärmstorlek, webbläsarens språk, att ett konto skapades (utan e-post eller
+		annan uppgift om dig) och teknisk användningsdata, och lagrar ett
 		slumpmässigt sessions-id i webbläsarens sessionStorage som försvinner när fliken stängs.
 		Du kan när som helst ändra ditt val i cookieinställningarna.
 	</p>
