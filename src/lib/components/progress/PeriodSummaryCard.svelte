@@ -7,6 +7,8 @@
 	// igen. Resultatet lever bara i den här komponenten och sparas aldrig.
 	// Ändrat urval eller återkallat samtycke tömmer allt som visas.
 	import { onDestroy, onMount } from 'svelte';
+	import SummaryReflections from './SummaryReflections.svelte';
+	import type { SummaryIdentity } from '$lib/summary-reflection';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
 	import {
 		createHealthConsentRecord,
@@ -33,7 +35,9 @@
 
 	let step = $state<Step>('idle');
 	let preview = $state<PeriodSummaryPreview | null>(null);
-	let result = $state<PeriodSummaryResult | null>(null);
+	let { accountId }: { accountId?: string } = $props();
+	type GeneratedSummary = PeriodSummaryResult & { identity: SummaryIdentity };
+	let result = $state<GeneratedSummary | null>(null);
 	let confirmed = $state(false);
 	/** Anteckningar användaren valt bort i granskningen. Skickas aldrig. */
 	let omitted = $state<string[]>([]);
@@ -91,6 +95,7 @@
 			data: { subscription }
 		} = supabase.auth.onAuthStateChange((event, session) => {
 			if (event === 'SIGNED_OUT') reset();
+			else if (session && session.user.id !== accountId) reset();
 			else if (event === 'USER_UPDATED' && !hasHealthConsentInMetadata(session?.user.user_metadata)) {
 				clearForHealthConsent();
 			}
@@ -115,7 +120,7 @@
 		const {
 			data: { session }
 		} = await supabase.auth.getSession();
-		if (!session) return null;
+		if (!session || session.user.id !== accountId) return null;
 		return {
 			Authorization: `Bearer ${session.access_token}`,
 			[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
@@ -228,7 +233,7 @@
 				message = describeFailure(payload.reason);
 				return;
 			}
-			result = payload as PeriodSummaryResult;
+			result = payload as GeneratedSummary;
 			confirmed = false;
 			basisOpen = false;
 			step = 'result';
@@ -351,6 +356,10 @@
 				det är du som vet vad de betyder. Texten sparas inte.
 			</p>
 
+			{#if result.identity && accountId}
+				<SummaryReflections {accountId} current={result.identity} />
+			{/if}
+
 			<div class="period-summary-actions">
 				<button
 					type="button"
@@ -464,6 +473,10 @@
 			Gäller allt du har skrivit, oavsett vald period. Du får först se exakt vilka anteckningar som skulle
 			skickas, och inget skickas förrän du har godkänt dem.
 		</p>
+	{/if}
+
+	{#if step === 'idle' && !needsHealthConsent && accountId}
+		<SummaryReflections {accountId} />
 	{/if}
 
 	<p class="period-summary-message" role="status" aria-live="polite">{message}</p>

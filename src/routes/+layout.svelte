@@ -103,6 +103,7 @@
 		{ href: '/chat', label: 'Chatta med AI' },
 		MOBILE_READ_NAV_ITEM,
 		MOBILE_ABOUT_NAV_ITEM,
+		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
 		{ href: '/dashboard/installningar', label: 'Inställningar' }
 	];
 
@@ -115,6 +116,7 @@
 	const signedInPortalNavItems: NavItem[] = [
 		{ href: '/dagbok/checkin', label: 'Dagbok' },
 		{ href: '/framsteg', label: 'Återblick' },
+		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
 		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' },
 		{ href: '/chat', label: 'Chatta med AI' },
 		{ href: '/guider', label: 'Läs' },
@@ -954,6 +956,7 @@
 									<div class="profile-panel-links" aria-label="Snabbval">
 										<a href="/dagbok/checkin" class="profile-panel-link" onclick={closeProfilePanel}>Fortsätt i dagboken</a>
 										<a href="/chat" class="profile-panel-link" onclick={closeProfilePanel}>Chatta med AI</a>
+										<a href="/dashboard/reflektioner" class="profile-panel-link" onclick={closeProfilePanel}>Mina reflektioner</a>
 										<a href="/dashboard/installningar" class="profile-panel-link" onclick={closeProfilePanel}>Inställningar</a>
 										<button type="button" class="profile-panel-link" onclick={logout} disabled={logoutPending}>Logga ut</button>
 									</div>

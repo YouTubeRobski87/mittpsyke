@@ -1,5 +1,5 @@
 <script lang="ts">
-	type PortalTab = 'hem' | 'dagbok' | 'framsteg' | 'gemenskap' | 'installningar';
+	type PortalTab = 'hem' | 'reflektioner' | 'dagbok' | 'framsteg' | 'gemenskap' | 'installningar';
 
 	interface TabItem {
 		key: PortalTab;
@@ -12,6 +12,7 @@
 	const tabs: TabItem[] = [
 		{ key: 'dagbok', label: 'Dagbok', href: '/dagbok/checkin' },
 		{ key: 'framsteg', label: 'Återblick', href: '/framsteg' },
+		{ key: 'reflektioner', label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
 		{ key: 'hem', label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
 		{ key: 'installningar', label: 'Inställningar', href: '/dashboard/installningar' }
 	];
