@@ -13,6 +13,7 @@
 		trackAuthCompletedFromPendingState,
 		trackInternalLinkClicked,
 		trackLandingPageViewOnce,
+		trackRampifyConversion,
 		trackSignUp,
 		initializeAnalytics,
 		trackReturnVisitIfNeeded,
@@ -570,6 +571,9 @@
 
 		signUpTracked = true;
 		trackSignUp();
+		// Servern har bekräftat ett nytt konto (före e-postverifieringen, som
+		// öppnar en ny session). Bara etiketten skickas.
+		trackRampifyConversion('signup');
 	});
 
 	$effect(() => {
