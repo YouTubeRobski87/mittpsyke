@@ -44,6 +44,7 @@ const TABLE_ROWS: Record<string, Record<string, unknown>[]> = {
 	creative_moments: [{ id: 'cm1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', activity_type: 'world_coloring', occurred_at: '2026-02-01T10:00:00.000Z' }],
 	companion_daily_answers: [{ user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', answer_date: '2026-02-01', question_id: 'q1' }],
 	daily_movement: [{ id: 'm1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', entry_date: '2026-02-01', step_count: 4200 }],
+	period_summary_reflections: [{ summary_id: 's1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', content: 'Min testtext' }],
 	weekly_reflections: [{ id: 'w1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', week_start: '2026-02-01', words: [] }],
 	user_memories: [{ id: 'u1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', content: 'Tema', created_at: '2026-02-01T00:00:00.000Z' }],
 	user_sms_preferences: [{ user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', sms_opt_in: false, phone_number: null }],
@@ -270,6 +271,7 @@ describe('innehållet', () => {
 		mockSupabase();
 		const body = await (await call(request())).json();
 
+		expect(body.data.egna_reflektioner[0].content).toBe('Min testtext');
 		expect(body.export_version).toBe('4');
 		expect(body.fullstandig).toBe(true);
 		expect(body.saknade_delar).toEqual([]);
@@ -302,6 +304,7 @@ describe('innehållet', () => {
 				'rorelse',
 				'sms_installningar',
 				'sparade_teman',
+				'egna_reflektioner',
 				'veckoreflektioner'
 			].sort()
 		);
@@ -338,12 +341,12 @@ describe('ingen annan användares data', () => {
 		expect(raw).not.toContain('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 	});
 
-	it('läser med användarens token, och service role bara för tabeller utan SELECT-policy', async () => {
+	it('läser med användarens token, och service role enbart för de tre avgränsade exportdelarna', async () => {
 		mockSupabase();
 		await call(request());
 
 		const serviceTables = queries.filter((q) => q.key === 'service-key').map((q) => q.table).sort();
-		expect(serviceTables).toEqual(['forum_reports', 'user_ai_consents']);
+		expect(serviceTables).toEqual(['forum_reports', 'period_summary_reflections', 'user_ai_consents']);
 		for (const q of queries.filter((q) => q.key === 'service-key')) {
 			// Varje service-fråga ska vara filtrerad på det verifierade user-id:t
 			expect(q.filters.some(([, value]) => value === USER.id), q.table).toBe(true);
@@ -482,7 +485,7 @@ describe('tomma och trasiga lägen', () => {
 		const body = await (await call(request())).json();
 
 		expect(body.fullstandig).toBe(false);
-		expect(body.saknade_delar.map((row: { del: string }) => row.del).sort()).toEqual(['ai_samtycken', 'forumrapporter']);
+		expect(body.saknade_delar.map((row: { del: string }) => row.del).sort()).toEqual(['ai_samtycken', 'egna_reflektioner', 'forumrapporter']);
 	});
 
 	it('markerar fel i chattar och SMS-inställningar', async () => {
@@ -539,15 +542,76 @@ describe('nedladdningen', () => {
 	});
 });
 
-describe('den administrativa kodvägen (AI-samtycken och forumrapporter)', () => {
-	it('frågar bara de två tabellerna, med fasta kolumner och verifierat id som enda filter', async () => {
+describe('egna reflektioner efter återkallat hälsosamtycke', () => {
+	it('hämtar alla egna svar med verifierat id även när användarens RLS ger en tom lista', async () => {
+		const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+		const revoked = { ...USER, user_metadata: { health_data_processing_consent: null } };
+		mockSupabase({ user: revoked });
+		mocks.createClient.mockImplementation((_url: string, key: string) => ({
+			auth: { getUser: async () => ({ data: { user: revoked }, error: null }) },
+			from: (table: string) => createBuilder(table, {
+				emptyAll: table === 'period_summary_reflections' && key !== 'service-key',
+				maxRows: 1,
+				extraRows: { period_summary_reflections: [
+					{ user_id: USER.id, summary_id: 's2', content: 'Eget svar' },
+					{ user_id: other, summary_id: 's1', content: 'Annans svar' }
+				] }
+			}, key)
+		}));
+		const response = await call(new Request('https://example.test/api/account/export?user_id=' + other, {
+			headers: { Authorization: 'Bearer token-123', 'x-user-id': other }
+		}));
+		const body = await response.json();
+		expect(body.fullstandig).toBe(true);
+		expect(body.data.egna_reflektioner).toEqual([
+			{ summary_id: 's1', content: 'Min testtext' },
+			{ summary_id: 's2', content: 'Eget svar' }
+		]);
+		expect(JSON.stringify(body)).not.toContain('Annans svar');
+		const reads = queries.filter(q => q.table === 'period_summary_reflections');
+		expect(reads).toHaveLength(2);
+		for (const read of reads) {
+			expect(read.key).toBe('service-key');
+			expect(read.filters).toEqual([['user_id', USER.id]]);
+		}
+	});
+
+	it.each(['PGRST205', '42501', '57014'])('markerar läsfel %s som ofullständig export', async code => {
+		mockSupabase({ failOn: 'period_summary_reflections', failError: { code, message: 'Testfel' } });
+		const response = await call(request());
+		const body = await response.json();
+		expect(body.data.egna_reflektioner).toBeUndefined();
+		expect(body.fullstandig).toBe(false);
+		expect(body.saknade_delar).toContainEqual(expect.objectContaining({ del: 'egna_reflektioner' }));
+		expect(response.headers.get('x-export-complete')).toBe('false');
+		expect(response.headers.get('content-disposition')).toContain('-ofullstandig.json');
+	});
+
+	it('kastar bort även första sidan om antalet ändras under läsning', async () => {
+		let page = 0;
+		mockSupabase({
+			maxRows: 1,
+			extraRows: { period_summary_reflections: [{ user_id: USER.id, summary_id: 's2', content: 'Svar' }] },
+			beforePage(table, rows) {
+				if (table === 'period_summary_reflections' && ++page === 2) rows.pop();
+			}
+		});
+		const body = await (await call(request())).json();
+		expect(body.fullstandig).toBe(false);
+		expect(body.data.egna_reflektioner).toBeUndefined();
+		expect(body.saknade_delar).toEqual([{ del: 'egna_reflektioner', orsak: 'kunde_inte_hamtas' }]);
+	});
+});
+
+describe('den administrativa kodvägen', () => {
+	it('frågar bara de tre tabellerna, med fasta kolumner och verifierat id som enda filter', async () => {
 		mockSupabase();
 		await call(new Request('https://example.com/api/account/export?user_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&reporter_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', {
 			headers: { Authorization: 'Bearer token-123', 'x-user-id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
 		}));
 
 		const service = queries.filter((q) => q.key === 'service-key');
-		expect(service.map((q) => q.table).sort()).toEqual(['forum_reports', 'user_ai_consents']);
+		expect(service.map((q) => q.table).sort()).toEqual(['forum_reports', 'period_summary_reflections', 'user_ai_consents']);
 		for (const q of service) {
 			expect(q.filters).toHaveLength(1);
 			expect(q.filters[0][1]).toBe(USER.id);
@@ -570,8 +634,10 @@ describe('den administrativa kodvägen (AI-samtycken och forumrapporter)', () =>
 		mocks.createClient.mockImplementation((_url: string, key: string) => ({
 			auth: { getUser: async () => ({ data: { user: USER }, error: null }) },
 			from: (table: string) => {
-				const builder = createBuilder(table, {}, key);
-				if (key === 'service-key' && table === 'user_ai_consents') {
+				const builder = createBuilder(table, { extraRows: {
+					period_summary_reflections: [{ user_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', summary_id: 's3', content: 'Otillåtet svar' }]
+				} }, key);
+				if (key === 'service-key' && (table === 'user_ai_consents' || table === 'period_summary_reflections')) {
 					// Simulerar ett fel där filtret inte gäller: alla rader kommer tillbaka
 					(builder as Record<string, unknown>).eq = () => builder;
 				}
@@ -581,6 +647,9 @@ describe('den administrativa kodvägen (AI-samtycken och forumrapporter)', () =>
 		serviceKey.value = 'service-key';
 		const body = await (await call(request())).json();
 
+		expect(body.data.egna_reflektioner).toBeUndefined();
+		expect(body.saknade_delar).toContainEqual({ del: 'egna_reflektioner', orsak: 'kunde_inte_hamtas' });
+		expect(JSON.stringify(body)).not.toContain('Otillåtet svar');
 		expect(body.data.ai_samtycken).toBeUndefined();
 		expect(body.saknade_delar).toContainEqual({ del: 'ai_samtycken', orsak: 'kunde_inte_hamtas' });
 		expect(body.fullstandig).toBe(false);

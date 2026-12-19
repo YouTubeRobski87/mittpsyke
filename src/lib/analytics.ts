@@ -179,7 +179,17 @@ function loadGtagScript(): Promise<void> {
  * därför aldrig där, och en sida där det redan körs lämnas med en hel
  * sidladdning när besökaren går till en känslig sida.
  */
+// Fritext och lokal sökning får inte dela dokument med någon av taggarna.
+function isReflectionPage(pathname: string) {
+	try {
+		return /^\/(framsteg|dashboard\/reflektioner)(\/|$)/i.test(decodeURIComponent(pathname));
+	} catch {
+		return true;
+	}
+}
+
 export function shouldLoadPageTracker(pathname: string) {
+	if (isReflectionPage(pathname)) return false;
 	return !/^\/(chat|sok|qr)(\/|$)/i.test(pathname);
 }
 
@@ -231,6 +241,8 @@ export function markFullNavigationPending() {
  */
 export function needsTrackerFreeNavigation(target: URL) {
 	if (!browser) return false;
+	if (target.origin === window.location.origin && isReflectionPage(target.pathname) &&
+		document.getElementById(GTAG_SCRIPT_ID)) return true;
 	return (
 		target.origin === window.location.origin &&
 		(!shouldLoadPageTracker(target.pathname) || !hasAnalyticsConsent()) &&
@@ -270,17 +282,26 @@ export function isTrackerOnSensitivePage() {
  * händelsen helt och laddar om sidan som ett nytt dokument, där Rampify aldrig
  * laddas. Det stoppar även SvelteKits popstate, men sidan laddas ju om.
  */
+/**
+ * Sant när GA4 redan finns i dokumentet och adressen är en reflektionssida.
+ * Rampify laddas inte alltid (t.ex. blockerat), men gtag kan finnas ändå.
+ */
+export function isAnalyticsOnReflectionPage() {
+	if (!browser) return false;
+	return isReflectionPage(window.location.pathname) && document.getElementById(GTAG_SCRIPT_ID) !== null;
+}
+
 export function installTrackerPrivacyBoundary() {
 	if (!browser) return () => {};
 
 	const onPopState = (event: PopStateEvent) => {
-		if (!isTrackerOnSensitivePage() && !isTrackerRunningWithoutConsent()) return;
+		if (!isTrackerOnSensitivePage() && !isTrackerRunningWithoutConsent() && !isAnalyticsOnReflectionPage()) return;
 		event.stopImmediatePropagation();
 		markFullNavigationPending();
 		window.location.reload();
 	};
 	const onHide = (event: Event) => {
-		if (isTrackerOnSensitivePage() || isTrackerRunningWithoutConsent()) {
+		if (isTrackerOnSensitivePage() || isTrackerRunningWithoutConsent() || isAnalyticsOnReflectionPage()) {
 			event.stopImmediatePropagation();
 		}
 	};
@@ -327,6 +348,7 @@ export function disableAnalytics() {
 }
 
 export async function initializeAnalytics() {
+	if (browser && isReflectionPage(window.location.pathname)) return false;
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || !GA_MEASUREMENT_ID) return false;
 	if (analyticsInitialized) return true;
 	if (analyticsInitPromise) return analyticsInitPromise;

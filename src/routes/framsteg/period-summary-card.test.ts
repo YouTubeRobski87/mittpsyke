@@ -22,7 +22,7 @@ describe('kortet Det du har skrivit', () => {
 		expect(insightsPanel.indexOf('<PeriodSummaryCard')).toBeGreaterThan(-1);
 		expect(insightsPanel.indexOf('<PeriodSummaryCard')).toBeLessThan(insightsPanel.indexOf('<LighterDaysCard'));
 		expect(insightsPanel).toContain('{#if !isAnonymous && !emptyProgress}');
-		expect(insightsPanel).toContain('<PeriodSummaryCard />');
+		expect(insightsPanel).toContain('<PeriodSummaryCard accountId={data.helpfulReminderAccount?.id} />');
 		expect(card).not.toContain('period=');
 	});
 

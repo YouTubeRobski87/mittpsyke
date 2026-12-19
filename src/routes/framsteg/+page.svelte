@@ -14,6 +14,7 @@
 	import type { HelpfulReminderState } from '$lib/progress-helpful-reminders';
 	import PeriodObservations from '$lib/components/progress/PeriodObservations.svelte';
 	import type { ProgressWindow } from '$lib/progress-window';
+	import SummaryReflections from '$lib/components/progress/SummaryReflections.svelte';
 	import PeriodSummaryCard from '$lib/components/progress/PeriodSummaryCard.svelte';
 	import HelpfulReminders from '$lib/components/progress/HelpfulReminders.svelte';
 	import ProgressTabs, { type ProgressTab } from '$lib/components/progress/ProgressTabs.svelte';
@@ -1332,7 +1333,9 @@
 						{/if}
 						{#if hasSensitiveDataConsent}
 							<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
-								<PeriodSummaryCard />
+								{#key data.helpfulReminderAccount?.id}
+									<PeriodSummaryCard accountId={data.helpfulReminderAccount?.id} />
+								{/key}
 							</section>
 						{/if}
 					{/if}
@@ -1340,6 +1343,11 @@
 						<ProgressExamplePreview />
 						<AccountTeaser variant="progress" />
 					{:else if emptyProgress}
+						{#if hasSensitiveDataConsent && data.helpfulReminderAccount}
+							{#key data.helpfulReminderAccount.id}
+								<SummaryReflections accountId={data.helpfulReminderAccount.id} />
+							{/key}
+						{/if}
 						<section class="card empty-state" aria-labelledby="progress-empty-heading">
 							<h2 id="progress-empty-heading">Din första återblick</h2>
 							<p>

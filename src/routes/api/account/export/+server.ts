@@ -9,6 +9,8 @@ import { isMissingTableError } from '$lib/server/supabase-admin';
 import {
 	AI_CONSENT_EXPORT_COLUMNS,
 	FORUM_REPORT_EXPORT_COLUMNS,
+	REFLECTION_EXPORT_COLUMNS,
+	readOwnSummaryReflections,
 	readOwnAiConsents,
 	readOwnForumReports
 } from '$lib/server/account-export-service-reads';
@@ -21,11 +23,9 @@ import type { RequestHandler } from './$types';
 //
 // 1. Klienten skapas med ANON-nyckeln plus användarens egen access token, aldrig
 //    med service role. RLS gäller därmed som för användaren själv, och en
-//    felskriven fråga kan inte nå någon annans rader. Undantaget är två
-//    tabeller utan SELECT-policy för användaren (AI-samtycken och egna
-//    forumrapporter). De läses via de fasta, strikt avgränsade funktionerna i
-//    $lib/server/account-export-service-reads (tillfällig lösning tills
-//    användarspecifika RLS-policyer finns).
+//    felskriven fråga kan inte nå någon annans rader. Undantagen listas i _SERVICE_SECTIONS.
+//    Där används fasta frågor i $lib/server/account-export-service-reads
+//    med ägarkontroll även på varje returnerad rad.
 // 2. Varje fråga filtreras dessutom explicit på det verifierade user_id:t.
 //    Det är inte dubbelarbete: schemat är inte enhetligt RLS-skyddat (se
 //    community_posts, vars select-policy släpper in alla inloggade), så
@@ -85,6 +85,7 @@ export const _EXPORT_TABLES: readonly ExportTable[] = [
  * fasta i modulen. Listan används av tester och schemakontrollen.
  */
 export const _SERVICE_SECTIONS = [
+	{ key: 'egna_reflektioner', table: 'period_summary_reflections', userColumn: 'user_id', columns: REFLECTION_EXPORT_COLUMNS.join(', ') },
 	{ key: 'ai_samtycken', table: 'user_ai_consents', userColumn: 'user_id', columns: AI_CONSENT_EXPORT_COLUMNS.join(', ') },
 	{ key: 'forumrapporter', table: 'forum_reports', userColumn: 'reporter_id', columns: FORUM_REPORT_EXPORT_COLUMNS.join(', ') }
 ] as const;
@@ -301,6 +302,8 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	// Strikt avgränsad serverläsning. user.id kommer från auth.getUser() ovan,
 	// aldrig från klienten.
+	const reflections = await section('egna_reflektioner', 'period_summary_reflections', () => readOwnSummaryReflections(user.id));
+	if (reflections) data.egna_reflektioner = reflections;
 	const consents = await section('ai_samtycken', 'user_ai_consents', () => readOwnAiConsents(user.id));
 	if (consents) data.ai_samtycken = consents;
 	const reports = await section('forumrapporter', 'forum_reports', () => readOwnForumReports(user.id));

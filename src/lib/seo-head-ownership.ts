@@ -82,6 +82,7 @@ const titleOnlyHead = new Set([
 	'/checkin',
 	'/dagars-avtryck/checkin',
 	'/dashboard/installningar',
+	'/dashboard/reflektioner',
 	'/dashboard/kvallsstugan',
 	'/dev/sovlage',
 	'/dev/varldsstadier',

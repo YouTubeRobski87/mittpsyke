@@ -235,6 +235,12 @@ describe('privacy-safe navigation and analytics', () => {
 			}
 		});
 
+		it('håller återblick och egna reflektioner fria från sidspårning', () => {
+			for (const path of ['/framsteg', '/dashboard/reflektioner', '/dashboard/reflektioner/', '/dashboard/%72eflektioner']) {
+				expect(shouldLoadPageTracker(path)).toBe(false);
+			}
+		});
+
 		it('laddas fortfarande på publika innehållssidor', () => {
 			for (const path of ['/', '/guider', '/guider/angest', '/blogg', '/om-mittpsyke', '/chatta-anonymt']) {
 				expect(shouldLoadPageTracker(path)).toBe(true);
@@ -280,7 +286,7 @@ describe('privacy-safe navigation and analytics', () => {
 			expect(analytics).toContain("window.addEventListener('pagehide', onHide, true)");
 			expect(analytics).toContain("document.addEventListener('visibilitychange', onHide, true)");
 			expect(analytics).toMatch(
-				/const onPopState = [\s\S]*?if \(!isTrackerOnSensitivePage\(\) && !isTrackerRunningWithoutConsent\(\)\) return;\s*event\.stopImmediatePropagation\(\);\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);/
+				/const onPopState = [\s\S]*?if \(!isTrackerOnSensitivePage\(\) && !isTrackerRunningWithoutConsent\(\) && !isAnalyticsOnReflectionPage\(\)\) return;\s*event\.stopImmediatePropagation\(\);\s*markFullNavigationPending\(\);\s*window\.location\.reload\(\);/
 			);
 			expect(layout).toContain('const removeTrackerPrivacyBoundary = installTrackerPrivacyBoundary();');
 		});
