@@ -171,6 +171,16 @@ export class MemoryAIQuotaStore implements AIQuotaStore {
 		}
 		return null;
 	}
+
+	/** Lämnar tillbaka ett anrop som räknats här men nekats av databasen. */
+	release(keys: AIQuotaKey[], now: number): void {
+		for (const { key } of keys) {
+			const counter = this.counters.get(key);
+			if (!counter || counter.expiresAt <= now) continue;
+			if (counter.count <= 1) this.counters.delete(key);
+			else counter.count -= 1;
+		}
+	}
 }
 
 export class AIQuotaStoreError extends Error {
@@ -210,7 +220,10 @@ export class AIQuotaGuard {
 
 	constructor(
 		private primary: () => AIQuotaStore | null,
-		private fallback: AIQuotaStore = new MemoryAIQuotaStore(),
+		// Räknar alltid den här instansens anrop, även när databasen svarar. Då
+		// nollställs inte skyddet om databasen försvinner, och anrop som gjordes
+		// under ett avbrott (och saknas i databasen) räknas fortfarande efteråt.
+		private local: MemoryAIQuotaStore = new MemoryAIQuotaStore(),
 		private limits: () => AIQuotaLimits = () => readAIQuotaLimits()
 	) {}
 
@@ -227,23 +240,31 @@ export class AIQuotaGuard {
 	}
 
 	private async consumeKeys(keys: AIQuotaKey[], now: number): Promise<string | null> {
+		// Den lokala räknaren ser bara den här instansen och kan därför aldrig
+		// neka mer än databasen, utom för anrop som databasen missade.
+		const blockedLocally = await this.local.consume(keys, now);
+		if (blockedLocally) return blockedLocally;
+
 		const store = now >= this.storeUnavailableUntil ? this.primary() : null;
-		if (store) {
-			try {
-				return await store.consume(keys, now);
-			} catch (error) {
-				const missingFunction = error instanceof AIQuotaStoreError && error.missingFunction;
-				if (missingFunction) this.storeUnavailableUntil = now + STORE_RETRY_AFTER_MS;
-				if (now - this.lastStoreWarning > 60_000) {
-					this.lastStoreWarning = now;
-					console.warn('[ai-quota] durable store unavailable, using in-memory limits', {
-						reason: error instanceof Error ? error.message : 'unknown',
-						missingFunction
-					});
-				}
+		if (!store) return null;
+		try {
+			const blocked = await store.consume(keys, now);
+			// Nekade anrop ska inte räknas, varken i databasen eller lokalt
+			if (blocked) this.local.release(keys, now);
+			return blocked;
+		} catch (error) {
+			const missingFunction = error instanceof AIQuotaStoreError && error.missingFunction;
+			if (missingFunction) this.storeUnavailableUntil = now + STORE_RETRY_AFTER_MS;
+			if (now - this.lastStoreWarning > 60_000) {
+				this.lastStoreWarning = now;
+				console.warn('[ai-quota] durable store unavailable, using in-memory limits', {
+					reason: error instanceof Error ? error.message : 'unknown',
+					missingFunction
+				});
 			}
+			// Den lokala räknaren har redan räknat anropet
+			return null;
 		}
-		return this.fallback.consume(keys, now);
 	}
 }
 

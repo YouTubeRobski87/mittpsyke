@@ -76,8 +76,41 @@ describe('AIQuotaGuard', () => {
 		const guard = guardWith(failing);
 		for (let n = 0; n < 3; n++) expect((await guard.consume(guest('203.0.113.1'), NOON)).allowed).toBe(true);
 		expect(await guard.consume(guest('203.0.113.1'), NOON)).toMatchObject({ allowed: false, scope: 'minute' });
-		expect(failing.consume).toHaveBeenCalledTimes(4);
+		// Fjärde anropet stoppas lokalt utan att databasen frågas
+		expect(failing.consume).toHaveBeenCalledTimes(3);
 		warn.mockRestore();
+	});
+
+	it('behåller förbrukade anrop när databasen försvinner och kommer tillbaka', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const database = new MemoryAIQuotaStore();
+		let healthy = true;
+		const flaky: AIQuotaStore = {
+			consume: (keys, now) => (healthy ? database.consume(keys, now) : Promise.reject(new Error('nätverksfel')))
+		};
+		const guard = guardWith(flaky);
+		const id = user('konto-1');
+		// Frisk databas: tre anrop i olika minuter
+		for (let n = 0; n < 3; n++) expect((await guard.consume(id, NOON + n * 60_000)).allowed).toBe(true);
+		// Avbrott: bara två anrop kvar av dygnets fem, inte fem nya
+		healthy = false;
+		for (let n = 3; n < 5; n++) expect((await guard.consume(id, NOON + n * 60_000)).allowed).toBe(true);
+		expect(await guard.consume(id, NOON + 5 * 60_000)).toMatchObject({ allowed: false, scope: 'day' });
+		// Tillbaka: databasen saknar avbrottets anrop, men dygnet är ändå slut
+		healthy = true;
+		expect(await guard.consume(id, NOON + 6 * 60_000)).toMatchObject({ allowed: false, scope: 'day' });
+		warn.mockRestore();
+	});
+
+	it('räknar inte lokalt det som databasen nekar', async () => {
+		const database = new MemoryAIQuotaStore();
+		const guard = guardWith(database);
+		const id = user('konto-2');
+		// Minutgränsen nås i databasen; nekade försök får inte äta på dygnet lokalt
+		for (let n = 0; n < 3; n++) expect((await guard.consume(id, NOON)).allowed).toBe(true);
+		for (let n = 0; n < 10; n++) expect((await guard.consume(id, NOON)).allowed).toBe(false);
+		expect((await guard.consume(id, NOON + 60_000)).allowed).toBe(true);
+		expect((await guard.consume(id, NOON + 60_000)).allowed).toBe(true);
 	});
 
 	it('pausar databasanropen en stund när funktionen saknas (migrationen ej körd)', async () => {
