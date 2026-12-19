@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '../app.css';
+	// Brödtextens vanligaste vikt förladdas. Filen hashas av Vite och cachas länge.
+	import bodyFontRegular from '$lib/assets/fonts/recursive/RecursiveT-Regular.woff2';
 	import { browser } from '$app/environment';
 	import { setContext } from 'svelte';
 	import { DIARY_LEAVE_CONTEXT, type DiaryLeaveContext } from '$lib/diary-leave-context';
@@ -741,6 +743,7 @@
 </script>
 
 <svelte:head>
+	<link rel="preload" href={bodyFontRegular} as="font" type="font/woff2" crossorigin="anonymous" />
     <meta name="seobility" content="071531d0f6c0c987d277990fe526c5d4" />
 	{#if !shouldLoadPageTracker(page.url.pathname)}
 		<!-- Nästa sida som laddas från en känslig sida får bara ursprunget som

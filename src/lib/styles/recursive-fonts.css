@@ -1,0 +1,344 @@
+/* Genererad av scripts/subset-recursive-fonts.py. Ändra inte för hand.
+   Recursive, SIL Open Font License 1.1. Latinsk delmängd, se skriptet. */
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-ExtraLight.woff2') format('woff2');
+	font-weight: 200;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-ExtraLightItalic.woff2') format('woff2');
+	font-weight: 200;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-Light.woff2') format('woff2');
+	font-weight: 300;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-LightItalic.woff2') format('woff2');
+	font-weight: 300;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-Book.woff2') format('woff2');
+	font-weight: 350;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-BookItalic.woff2') format('woff2');
+	font-weight: 350;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-RegularItalic.woff2') format('woff2');
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-Medium.woff2') format('woff2');
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-MediumItalic.woff2') format('woff2');
+	font-weight: 500;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-SemiBold.woff2') format('woff2');
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-SemiBoldItalic.woff2') format('woff2');
+	font-weight: 600;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-Bold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-BoldItalic.woff2') format('woff2');
+	font-weight: 700;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-ExtraBold.woff2') format('woff2');
+	font-weight: 800;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-ExtraBoldItalic.woff2') format('woff2');
+	font-weight: 800;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-Black.woff2') format('woff2');
+	font-weight: 900;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-BlackItalic.woff2') format('woff2');
+	font-weight: 900;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-ExtraBlack.woff2') format('woff2');
+	font-weight: 950;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive T';
+	src: url('../assets/fonts/recursive/RecursiveT-ExtraBlackItalic.woff2') format('woff2');
+	font-weight: 950;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-Light.woff2') format('woff2');
+	font-weight: 300;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-LightItalic.woff2') format('woff2');
+	font-weight: 300;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-RegularItalic.woff2') format('woff2');
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-Medium.woff2') format('woff2');
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-MediumItalic.woff2') format('woff2');
+	font-weight: 500;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-SemiBold.woff2') format('woff2');
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-SemiBoldItalic.woff2') format('woff2');
+	font-weight: 600;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-Bold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-BoldItalic.woff2') format('woff2');
+	font-weight: 700;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-ExtraBold.woff2') format('woff2');
+	font-weight: 800;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-ExtraBoldItalic.woff2') format('woff2');
+	font-weight: 800;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-Heavy.woff2') format('woff2');
+	font-weight: 850;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-HeavyItalic.woff2') format('woff2');
+	font-weight: 850;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-Black.woff2') format('woff2');
+	font-weight: 900;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-BlackItalic.woff2') format('woff2');
+	font-weight: 900;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-ExtraBlack.woff2') format('woff2');
+	font-weight: 950;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Recursive H';
+	src: url('../assets/fonts/recursive/RecursiveH-ExtraBlackItalic.woff2') format('woff2');
+	font-weight: 950;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0100-017F, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+2500-25FF, U+2600-27BF, U+FEFF, U+FFFD;
+}
