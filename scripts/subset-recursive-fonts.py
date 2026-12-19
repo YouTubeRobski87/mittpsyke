@@ -62,6 +62,16 @@ def source_name(prefix: str, style: str, italic: bool) -> str:
 	return f'{prefix}-{"Regular" if style == "Regular" else style}Italic.woff2'
 
 
+def font_display(prefix, weight, italic):
+	# Brödtexten (Recursive T, 400, rak) använder optional, som tidigare i
+	# static/assets/recursive/fonts.css. Den förladdas i +layout.svelte och
+	# används om den hinner fram före första målningen. Annars behålls
+	# reservtypsnittet på den sidvisningen, så att texten inte bryts om (CLS).
+	if prefix.endswith('T') and weight == 400 and not italic:
+		return 'optional'
+	return 'swap'
+
+
 def main() -> None:
 	if len(sys.argv) != 2:
 		sys.exit(__doc__)
@@ -94,7 +104,7 @@ def main() -> None:
 					f"\tsrc: url('../assets/fonts/recursive/{name}') format('woff2');",
 					f'\tfont-weight: {weight};',
 					f"\tfont-style: {'italic' if italic else 'normal'};",
-					'\tfont-display: swap;',
+					f'\tfont-display: {font_display(prefix, weight, italic)};',
 					f'\tunicode-range: {UNICODE_RANGE};',
 					'}',
 					'',

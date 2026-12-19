@@ -35,8 +35,19 @@ describe('Recursive-typsnitten', () => {
 			const file = join(ROOT, 'src/lib/styles', url);
 			expect(existsSync(file), url).toBe(true);
 			expect(statSync(file).size, url).toBeLessThan(MAX_FILE_BYTES);
-			expect(face).toContain('font-display: swap');
+			const bodyRegular =
+				face.includes("'Recursive T'") &&
+				face.includes('font-weight: 400;') &&
+				face.includes('font-style: normal;');
+			// Brödtexten behåller optional (ingen omflödning/CLS), övriga swap
+			expect(face).toContain(bodyRegular ? 'font-display: optional' : 'font-display: swap');
 		}
+	});
+
+	it('har exakt en variant med optional: brödtextens Recursive T 400 rak', () => {
+		const optional = faces.filter((face) => face.includes('font-display: optional'));
+		expect(optional).toHaveLength(1);
+		expect(optional[0]).toContain('RecursiveT-Regular.woff2');
 	});
 
 	it('täcker svenska och typografiska tecken', () => {
