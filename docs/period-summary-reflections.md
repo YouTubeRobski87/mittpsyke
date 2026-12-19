@@ -51,4 +51,15 @@ Endast det som faktiskt har kontrollerats står som klart.
   - `supabase/tests/summary_reflections.sql` med `ON_ERROR_STOP`: godkänt (kors-läsning, -ändring och -radering nekas; transaktionen rullas tillbaka).
   - Skriptet `npm run test:export-db` fungerar inte på Windows (Unix-socket i MSYS-sökväg); testerna kördes därför med samma steg via TCP.
 
-**Status**: migration, merge och driftsättning är stoppade tills backup och återläsning är verifierade och CI är grön.
+**Status 2026-12-18**: stoppad i väntan på backup och grön CI (se nedan).
+
+## Lansering (2026-12-19)
+
+- Backup och återläsning: bekräftade av ägaren 2026-12-19 före migrationen (tidpunkt och backup-id finns inte dokumenterade här).
+- CI `check-and-build` grön på `2f1f4301`. Inga externa granskningar fanns på PR #237.
+- Produktionsdatabasen var oförändrad strax före migrationen (senaste `20261209113049`, inga befintliga objekt).
+- Migrationen tillämpades ensam via Supabase. Den registrerades med versionen `20261219212801` (körtid); namnet sattes till `20261218120000_period_summary_reflections` enligt projektets konvention.
+- Efter migrationen: RLS på, policy `own_summary_reflections` (authenticated), `anon` utan tabellrätt, `authenticated` SELECT/INSERT/DELETE samt UPDATE endast på `content`, `service_role` endast SELECT, funktionen ej körbar för `anon`. Supabases säkerhetsgranskning gav inga nya varningar.
+- PR #237 mergad som `55e757b3` (låst till verifierad head). Render-driftsättningen startades manuellt av ägaren; ny version live 2026-12-19 kl. 23:07: `/dashboard/reflektioner` ger 303 till inloggning, API:t ger 403 utan giltig token och `Cache-Control: private, no-store`.
+- Funktionstest i produktionsdatabasen med två syntetiska konton i en transaktion som rullades tillbaka, 8 av 8 godkända: ägaren ser och ändrar egen rad; annat konto kan inte läsa, ändra eller radera; utan hälsosamtycke ser ägaren inget; exporten (`service_role`) läser ägarens rad efter återkallelse; kontoradering raderar reflektionen. Efteråt fanns 0 syntetiska konton och 0 syntetiska rader.
+- Ej gjort: klicktest i webbläsaren med ett inloggat testkonto i produktion (kräver att ägaren skapar kontot).
