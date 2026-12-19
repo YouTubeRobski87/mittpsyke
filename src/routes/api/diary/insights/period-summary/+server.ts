@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
 import { MIN_PERIOD_SUMMARY_ENTRIES } from '$lib/progress-period-summary';
 import { generateAIText } from '$lib/server/ai/text-generation';
+import { consumeAIQuota } from '$lib/server/ai-quota';
 import { hasDiaryAiConsent } from '$lib/server/diary-ai-consent';
 import {
 	buildPeriodSummaryRequest,
@@ -122,6 +123,11 @@ const handle: RequestHandler = async ({ request }) => {
 	if (request.signal.aborted) return respond({}, 408);
 	const limit = takeRateLimit(user.id, Date.now());
 	if (limit !== 'ok') return respond({ reason: limit }, 429);
+	// Delat kostnadsskydd per konto och för hela tjänsten, över instanser.
+	const quota = await consumeAIQuota({ kind: 'user', id: user.id });
+	if (!quota.allowed) {
+		return respond({ reason: quota.scope === 'minute' ? 'rate-limit' : 'daily-limit' }, 429);
+	}
 
 	try {
 		const { text } = await generateAIText(buildPeriodSummaryRequest(approved.entries));

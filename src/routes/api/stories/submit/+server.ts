@@ -11,6 +11,7 @@ import {
 	isValidStoryLoadToken
 } from '$lib/server/anonymous-stories';
 import type { RequestHandler } from './$types';
+import { resolveClientAddress } from '$lib/server/client-address';
 
 const MIN_CONTENT_LENGTH = 50;
 const MAX_CONTENT_LENGTH = 2000;
@@ -31,16 +32,6 @@ function normalizeOptionalValue(value: FormDataEntryValue | null) {
 	return trimmed.length > 0 ? trimmed : null;
 }
 
-function getClientIp(event: Parameters<RequestHandler>[0]) {
-	const forwardedFor = event.request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-	if (forwardedFor) return forwardedFor;
-
-	try {
-		return event.getClientAddress();
-	} catch {
-		return 'unknown';
-	}
-}
 
 function parseModerationResponse(value: string | null | undefined): ModerationResult {
 	if (!value) return { action: 'flag', reason: 'AI-svaret var tomt.' };
@@ -157,7 +148,7 @@ export const POST: RequestHandler = async (event) => {
 		return json({ message: 'Berättelsen kunde inte tas emot just nu.' }, { status: 500 });
 	}
 
-	const ipHash = hashStoryIp(getClientIp(event));
+	const ipHash = hashStoryIp(resolveClientAddress(event));
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 	const { count, error: rateLimitError } = await supabase
 		.from('anonymous_stories')

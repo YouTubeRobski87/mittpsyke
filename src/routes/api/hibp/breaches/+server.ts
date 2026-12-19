@@ -1,5 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { json, type RequestHandler } from '@sveltejs/kit';
+import { resolveClientAddress } from '$lib/server/client-address';
 
 type HibpBreachResponse = {
 	Name?: unknown;
@@ -68,7 +69,8 @@ function noStoreResponse(body: Record<string, unknown>, init?: ResponseInit) {
 	});
 }
 
-export const POST: RequestHandler = async ({ request, getClientAddress }) => {
+export const POST: RequestHandler = async (event) => {
+	const { request } = event;
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -81,7 +83,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		return noStoreResponse({ message: 'Skicka en giltig e-postadress.' }, { status: 400 });
 	}
 
-	const clientId = getClientAddress();
+	const clientId = resolveClientAddress(event);
 	if (isRateLimited(clientId)) {
 		return noStoreResponse(
 			{ message: 'För många försök just nu. Vänta en liten stund och prova igen.' },
