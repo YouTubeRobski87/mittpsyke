@@ -50,6 +50,7 @@ it('söker lokalt över flera sidor, visar laddning, tål förskjutna sidor, red
 		const calls: string[] = [];
 		const leaks: string[] = [];
 		const items = Array.from({ length: 120 }, (_, i) => ({
+			ai_summary: i === 99 ? 'Vinterpromenad' : null, ai_question: i === 99 ? 'Skogsstig?' : null,
 			summary_id: String(i), content: i === 10 ? 'Önsketanke' : 'Testtext ' + i,
 			generated_at: new Date(Date.UTC(2026, 8, 15) - i * 3600000).toISOString(),
 			first_date: '2026-08-01', last_date: '2026-08-31'
@@ -61,7 +62,7 @@ it('söker lokalt över flera sidor, visar laddning, tål förskjutna sidor, red
 			const url = new URL(request.url());
 			if (/rampify|googletagmanager|google-analytics/.test(url.hostname) ||
 				(url.pathname.startsWith('/api/diary/') && url.pathname !== '/api/diary/insights/reflections') ||
-				/ÖNSKET|Önsketanke/.test(decodeURI(request.url()) + request.postData())) leaks.push(url.pathname);
+				/ÖNSKET|Önsketanke|skogsstig|vinterpromenad/i.test(decodeURI(request.url()) + request.postData())) leaks.push(url.pathname);
 			if (url.origin !== base) return route.abort();
 			if (url.pathname === '/api/diary/insights/reflections') {
 				calls.push(request.method() + url.search);
@@ -100,16 +101,25 @@ it('söker lokalt över flera sidor, visar laddning, tål förskjutna sidor, red
 			await page.setViewportSize({ width, height: 800 });
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 		}
+		for (const term of ['skogsstig', 'vinterpromenad']) {
+			await search.fill(term);
+			await page.getByText('1 reflektion', { exact: true }).waitFor();
+			expect(await entries.first().innerText()).toContain('Testtext 99');
+		}
+		await entries.first().press('Enter');
+		await page.getByText('Skogsstig?').waitFor();
+		await page.getByRole('button', { name: 'Tillbaka till alla reflektioner' }).click();
 		await search.fill('ÖNSKET');
 		await page.getByText('1 reflektion', { exact: true }).waitFor();
 		expect(await entries.count()).toBe(1);
-		expect(await entries.first().innerText()).toContain('2026-08-01 – 2026-08-31');
+		expect(await entries.first().innerText()).toMatch(/1.*31 augusti 2026/);
 		// Den förskjutna sidan ger en dubblett som filtreras bort; 120 unika återstår.
 		expect(calls).toEqual(['GET?offset=0&limit=50', 'GET?offset=50&limit=50', 'GET?offset=100&limit=50']);
 		expect(leaks).toEqual([]);
 		expect(page.url()).toBe(base + '/dashboard/reflektioner');
 		await entries.first().press('Enter');
 		const button = (name: string) => page.getByRole('button', { name, exact: true });
+		await page.getByText(/finns inte sparade/).waitFor();
 		await button('Redigera').click();
 		await page.getByRole('textbox', { name: 'Min egen reflektion' }).fill('Nytt svar');
 		await button('Spara reflektion').click();

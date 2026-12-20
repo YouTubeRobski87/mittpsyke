@@ -12,6 +12,9 @@ import { buildProgressAnalysis } from '$lib/server/progress-analysis';
 import { parseProgressPeriod } from '$lib/server/progress-rows';
 
 async function exerciseReflections(page: Page) {
+	// Inställningsfliken öppnades sist. Testa interaktion i den aktiva fliken.
+	await page.bringToFront();
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	const card = page.getByTestId('period-summary');
 	const button = (name: string) => card.getByRole('button', { name, exact: true });
 	const identity = {
@@ -19,14 +22,15 @@ async function exerciseReflections(page: Page) {
 		first_date: '2026-08-01', last_date: '2026-08-05'
 	};
 	const basis = { entryCount: 5, availableCount: 5, firstDate: identity.first_date, lastDate: identity.last_date };
-	let saved: { content: string } | null = null;
+	const context = { ai_summary: 'Testtext', ai_question: 'Vad vill du minnas?' };
+	let saved: { content: string; ai_summary: string | null; ai_question: string | null } | null = null;
 	const methods: string[] = [];
 	await page.route('**/api/diary/insights/period-summary', route => route.fulfill({
 		json: route.request().method() === 'GET' ? {
 			...basis, snapshotId: 'snapshot', entries: Array.from({ length: 5 }, (_, i) => ({
 				ref: i + 1, entryId: 'item-' + i, date: '2026-08-0' + (i + 1), mood: null, text: 'Syntetisk anteckning ' + i
 			}))
-		} : { identity, basis, paragraphs: [[{ text: 'Testtext' }]], question: 'Vad vill du minnas?' }
+		} : { identity, basis, context, paragraphs: [[{ text: 'Testtext' }]], question: 'Vad vill du minnas?' }
 	}));
 	await page.route('**/api/diary/insights/reflections**', route => {
 		const request = route.request();
@@ -36,8 +40,12 @@ async function exerciseReflections(page: Page) {
 		const data = request.postDataJSON();
 		expect(data.summary_id).toBe(identity.summary_id);
 		expect(data).not.toHaveProperty('question');
-		if (method === 'POST') expect(data).toEqual({ ...identity, content: 'Syntetiskt svar' });
-		saved = method === 'DELETE' ? null : { ...identity, content: data.content };
+		const optedIn = methods.filter(m => m === 'POST').length === 2;
+		if (method === 'POST') expect(data).toEqual({ ...identity, content: 'Syntetiskt svar',
+			...(optedIn ? { context: { save: true, ...context } } : {}) });
+		if (data.remove_context) expect(data).toEqual({ summary_id: identity.summary_id, remove_context: true });
+		saved = method === 'DELETE' ? null : { ...identity, content: data.content ?? saved?.content,
+			...(data.remove_context || !optedIn ? { ai_summary: null, ai_question: null } : context) };
 		return route.fulfill({ json: saved ?? {} });
 	});
 
@@ -49,6 +57,8 @@ async function exerciseReflections(page: Page) {
 	const field = card.getByRole('textbox', { name: 'Min egen reflektion' });
 	await field.fill('Syntetiskt svar');
 	expect(await field.evaluate(e => e.getBoundingClientRect().right <= innerWidth)).toBe(true);
+	const choice = card.getByRole('checkbox', { name: /Spara även/ });
+	expect(await choice.isChecked()).toBe(false);
 	expect(methods).toEqual([]);
 	await button('Spara reflektion').click();
 	await card.getByText('Reflektionen är sparad.').waitFor();
@@ -68,6 +78,8 @@ async function exerciseReflections(page: Page) {
 	expect(await field.inputValue()).toBe('');
 	expect(await card.getByText('Mobilredigering', { exact: true }).count()).toBe(0);
 	await field.fill('Syntetiskt svar');
+	expect(await choice.isChecked()).toBe(false);
+	await choice.check();
 	await button('Spara reflektion').click();
 	await savedText.waitFor();
 	await button('Dölj texten').click();
@@ -75,16 +87,27 @@ async function exerciseReflections(page: Page) {
 	await button('Mina sparade reflektioner').click();
 	await card.getByRole('button', { name: /Återblick.*2026/ }).click();
 	await card.getByText('Syntetiskt svar').waitFor();
+	await card.getByText(context.ai_question).waitFor();
+	const summary = card.locator('details').filter({ hasText: 'AI:s återblick' });
+	expect(await summary.locator('p').isVisible()).toBe(false);
+	await summary.locator('summary').press('Enter');
+	await summary.getByText(context.ai_summary).waitFor();
+	await summary.locator('summary').press('Enter');
 	await button('Redigera').click();
 	await field.fill('Ändrat svar');
 	await button('Spara reflektion').click();
 	await card.getByText('Ändrat svar').waitFor();
+	await button('Radera AI-sammanhang').click();
+	await button('Ja, radera sammanhanget').click();
+	await card.getByText(/finns inte sparade/).waitFor();
+	expect(await card.getByText(context.ai_question).count()).toBe(0);
+	expect(await card.getByText('Ändrat svar').isVisible()).toBe(true);
 	await button('Radera').click();
 	await button('Avbryt').click();
 	await button('Radera').click();
 	await button('Ja, radera').click();
 	await card.getByText('Du har inga sparade reflektioner.').waitFor();
-	expect(methods).toEqual(['POST', 'PATCH', 'DELETE', 'POST', 'GET', 'PATCH', 'DELETE']);
+	expect(methods).toEqual(['POST', 'PATCH', 'DELETE', 'POST', 'GET', 'PATCH', 'PATCH', 'DELETE']);
 	await button('Dölj sparade reflektioner').click();
 }
 

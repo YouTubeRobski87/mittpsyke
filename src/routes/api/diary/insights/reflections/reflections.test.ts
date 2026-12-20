@@ -66,6 +66,30 @@ it('avvisar ägarbyte, AI-innehåll, tom text och för långa svar', async () =>
 	expect(query.update).not.toHaveBeenCalled();
 });
 
+it('sparar endast avgränsat sammanhang efter ett aktivt val', async () => {
+	const fields = { ai_summary: 'En återblick', ai_question: 'En fråga?' };
+	for (const context of [fields, { ...fields, save: false }, { ...fields, save: true, entries: [] }]) {
+		expect((await call('POST', { ...answer, context })).status).toBe(400);
+	}
+	expect(query.insert).not.toHaveBeenCalled();
+	query.single.mockResolvedValueOnce({ data: { ...answer, ...fields } });
+	expect((await call('POST', { ...answer, context: { save: true, ...fields } })).status).toBe(201);
+	expect(query.insert).toHaveBeenCalledWith({ ...answer, ...fields, user_id: user.id });
+});
+
+it('skiljer redigering från radering av eget sammanhang', async () => {
+	const id = { summary_id: identity.summary_id };
+	query.maybeSingle.mockResolvedValue({ data: answer });
+	expect((await call('PATCH', { ...id, content: 'Svar', remove_context: true })).status).toBe(400);
+	expect((await call('PATCH', { ...id, content: 'Svar' })).status).toBe(200);
+	expect(query.update).toHaveBeenLastCalledWith({ content: 'Svar' });
+	query.eq.mockClear();
+	expect((await call('PATCH', { ...id, remove_context: true })).status).toBe(200);
+	expect(query.update).toHaveBeenLastCalledWith({ ai_summary: null, ai_question: null });
+	expect(query.eq).toHaveBeenCalledWith('user_id', user.id);
+	expect(query.eq).toHaveBeenCalledWith('summary_id', identity.summary_id);
+});
+
 it('läser bara egna svar och returnerar inga databasfel till klienten', async () => {
 	query.range.mockResolvedValueOnce({ data: [answer] }).mockRejectedValueOnce(new Error(answer.content));
 	expect(await (await call('GET')).json()).toEqual({ items: [answer], more: false });

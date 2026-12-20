@@ -7,6 +7,7 @@ import {
 	buildPeriodSummaryRequest,
 	omitPeriodSummaryEntries,
 	parsePeriodSummary,
+	reflectionContext,
 	periodSummarySnapshotId,
 	selectPeriodSummaryEntries
 } from '$lib/server/progress-period-summary';
@@ -21,7 +22,7 @@ import type { RequestHandler } from './$types';
 // skickas och en ögonblicksbild. Ingen AI-tjänst anropas.
 // POST skickar urvalet till AI efter ett uttryckligt val, och bara när både
 // hälsodatasamtycket och dagboks-AI-samtycket finns. Båda kontrolleras igen
-// precis före och direkt efter anropet. Sammanfattningen sparas inte.
+// precis före och direkt efter anropet. Genereringen sparar ingen sammanfattning.
 
 const RATE_LIMIT_MS = 60_000;
 const DAILY_LIMIT = 5;
@@ -139,6 +140,7 @@ const handle: RequestHandler = async ({ request }) => {
 		const parsed = parsePeriodSummary(text, approved);
 		if (parsed.status === 'ok') return respond({
 			...parsed.result,
+			context: reflectionContext(parsed.result, approved.entries),
 			identity: {
 				summary_id: crypto.randomUUID(),
 				generated_at: new Date().toISOString(),

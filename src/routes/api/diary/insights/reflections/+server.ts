@@ -5,13 +5,19 @@ import { createTokenClient } from '$lib/server/supabase-admin';
 import { REFLECTION_FETCH_LIMIT, REFLECTION_LIMIT, REFLECTION_PAGE_SIZE } from '$lib/summary-reflection';
 import type { RequestHandler } from './$types';
 
-const columns = 'summary_id, generated_at, first_date, last_date, content';
+const columns = 'summary_id, generated_at, first_date, last_date, content, ai_summary, ai_question';
 const identity = z.object({ summary_id: z.string().uuid() }).strict();
 const edit = identity.extend({ content: z.string().max(REFLECTION_LIMIT).trim().min(1) });
+const removeContext = identity.extend({ remove_context: z.literal(true) });
 const create = edit.extend({
 	generated_at: z.string().datetime(),
 	first_date: z.string().date(),
-	last_date: z.string().date()
+	last_date: z.string().date(),
+	context: z.object({
+		save: z.literal(true),
+		ai_summary: z.string().trim().min(1).max(3200),
+		ai_question: z.string().trim().min(1).max(240).nullable()
+	}).strict().optional()
 }).refine((value) => value.first_date <= value.last_date);
 
 function respond(status: number, body: object = {}) {
@@ -50,7 +56,11 @@ const handle: RequestHandler = async ({ request, url }) => {
 		if (request.method === 'POST') {
 			const input = create.safeParse(body);
 			if (!input.success) return respond(400);
-			const result = await table.insert({ ...input.data, user_id: user.id }).select(columns).single();
+			const { context, ...answer } = input.data;
+			const row = context
+				? { ...answer, ai_summary: context.ai_summary, ai_question: context.ai_question }
+				: answer;
+			const result = await table.insert({ ...row, user_id: user.id }).select(columns).single();
 			if (result.error?.code === '23505') return respond(409);
 			return result.error || !result.data ? respond(503) : respond(201, result.data);
 		}
@@ -58,8 +68,11 @@ const handle: RequestHandler = async ({ request, url }) => {
 		const id = identity.shape.summary_id.safeParse(body?.summary_id);
 		if (!id.success) return respond(400);
 		const remove = request.method === 'DELETE';
-		if (remove ? !identity.safeParse(body).success : !edit.safeParse(body).success) return respond(400);
-		const mutation = remove ? table.delete() : table.update({ content: body.content.trim() });
+		const forget = !remove && removeContext.safeParse(body).success;
+		if (remove ? !identity.safeParse(body).success : !forget && !edit.safeParse(body).success) return respond(400);
+		const mutation = remove ? table.delete() : table.update(
+			forget ? { ai_summary: null, ai_question: null } : { content: body.content.trim() }
+		);
 		const result = await mutation.eq('user_id', user.id).eq('summary_id', id.data)
 			.select(remove ? 'summary_id' : columns).maybeSingle();
 		if (result.error) return respond(503);
