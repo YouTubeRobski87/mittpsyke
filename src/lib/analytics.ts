@@ -320,9 +320,9 @@ export function isAnalyticsOnReflectionPage() {
 export function installTrackerPrivacyBoundary() {
 	if (!browser) return () => {};
 
-	const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(sessionChannel) : null;
-	if (channel) channel.onmessage = () => stopSessionTracking();
 	if (document.documentElement.hasAttribute('data-private-session')) blockSessionAnalytics();
+	const channel = !sessionBlocked && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(sessionChannel) : null;
+	if (channel) channel.onmessage = () => stopSessionTracking();
 	const onRestore = (event: PageTransitionEvent) => {
 		// En fryst flik kan ha missat en sessionsändring.
 		if (event.persisted) stopSessionTracking();
@@ -335,6 +335,9 @@ export function installTrackerPrivacyBoundary() {
 		window.location.reload();
 	};
 	const onHide = (event: Event) => {
+		// Meddelanden till frysta dokument kan kasta ut dem ur bakåt-cachen.
+		// Vid återkomst stoppar onRestore mätningen oberoende av kanalen.
+		if (event.type === 'pagehide') channel?.close();
 		if (isTrackerOnSensitivePage() || isTrackerRunningWithoutConsent() || isAnalyticsOnReflectionPage()) {
 			event.stopImmediatePropagation();
 		}
