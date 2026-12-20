@@ -1,12 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { sveltekit } from '@sveltejs/kit/vite';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import tailwindcss from '@tailwindcss/vite';
+import { createIsolatedKitServer, warmRoutes } from './support/isolated-kit-server';
 import { chromium, type Page } from 'playwright-core';
-import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { HEALTH_CONSENT_STORAGE_KEY, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION, createHealthConsentRecord } from '$lib/consent';
 import { buildProgressAnalysis } from '$lib/server/progress-analysis';
 import { parseProgressPeriod } from '$lib/server/progress-rows';
@@ -117,7 +114,26 @@ it('sparar, visar, redigerar och raderar ett svar från en genererad återblick'
 it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke',
 	() => runProgressScenario('withdrawal'), 90000);
 
-async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
+// Håll kall Vite-kompilering utanför scenariots tidsgräns. Varje test får
+// fortfarande en egen server, nytt samtyckestillstånd och en ny webbläsare.
+type Scenario = 'reflection' | 'withdrawal';
+let runProgressScenario: (scenario: Scenario) => Promise<void>;
+let cleanup: (() => Promise<void>) | undefined;
+
+beforeEach(async () => {
+	const fixture = await prepareProgressFixture();
+	cleanup = fixture.close;
+	await warmRoutes(fixture.base, ['/framsteg?tab=insights']);
+	runProgressScenario = fixture.run;
+}, 120_000);
+
+afterEach(async () => {
+	const close = cleanup;
+	cleanup = undefined;
+	await close?.();
+}, 30_000);
+
+async function prepareProgressFixture() {
 	let consent: ReturnType<typeof createHealthConsentRecord> | null = null;
 	const timelineReads: unknown[] = [];
 	let pending = false;
@@ -144,16 +160,10 @@ async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 	});
 
 	const fixtureDir = await mkdtemp(join(tmpdir(), 'mittpsyke-progress-consent-'));
-	const server = await createServer({
-		configFile: false,
-		cacheDir: join(fixtureDir, 'vite'),
-		envDir: fixtureDir,
-		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0 },
-		optimizeDeps: { entries: ['src/routes/+layout.svelte', 'src/routes/framsteg/+page.svelte'] },
-		plugins: [tailwindcss(), await sveltekit({
-			outDir: join(fixtureDir, 'kit'), preprocess: vitePreprocess()
-		}), {
+	const { server, base } = await createIsolatedKitServer({
+		tempDir: fixtureDir,
+		optimizeEntries: ['src/routes/+layout.svelte', 'src/routes/framsteg/+page.svelte'],
+		plugins: [{
 			name: 'progress-health-consent-fixture',
 			enforce: 'pre',
 			load(id) {
@@ -238,11 +248,7 @@ async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 		}]
 	});
 	let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
-	try {
-		await server.listen();
-		const address = server.httpServer?.address();
-		if (!address || typeof address === 'string') throw new Error('Missing fixture address');
-		const base = `http://127.0.0.1:${address.port}`;
+	async function run(scenario: Scenario) {
 		browser = await chromium.launch({
 			executablePath: process.env.CHROME_BIN ?? (process.platform === 'win32'
 				? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome')
@@ -538,11 +544,13 @@ async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 		await insights.evaluate('window.changeAccount(null)');
 		await card.waitFor({ state: 'detached' });
 		expect(await confirmed.count()).toBe(0);
-	} finally {
+	}
+	async function close() {
 		releaseRead();
 		await browser?.close();
 		await server.close();
 		if (dirname(resolve(fixtureDir)) !== resolve(tmpdir())) throw new Error('Unexpected fixture directory');
 		await rm(fixtureDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
 	}
+	return { base, run, close };
 }
