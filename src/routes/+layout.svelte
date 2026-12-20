@@ -17,6 +17,7 @@
 		trackLandingPageViewOnce,
 		trackRampifyConversion,
 		trackSignUp,
+		blockSessionAnalytics,
 		initializeAnalytics,
 		trackReturnVisitIfNeeded,
 		trackPageView,
@@ -260,6 +261,7 @@
 	}
 
 	async function syncUser(sessionUser: User | null) {
+		if (sessionUser) blockSessionAnalytics();
 		// Chatthistorik som ligger kvar lokalt från ett annat konto, eller från en
 		// session som har tagit slut, tas bort. Den inloggades egen historik
 		// behålls. Körs vid start, inloggning, utloggning och kontobyte, och i

@@ -1,6 +1,6 @@
 // Delad av klienten och serverns CSP. Även om samtycke finns ska leverantörernas
 // skript inte kunna läsa formulär, en privat adress eller en personlig sida.
-const privatePath = /^\/(?:api|admin|anonyma-berattelser\/dela|dataintrang|nar-familjen-ar-i-kris|auth|login|register|registrera|aterstall-losenord|avregistrera|analys|chat|checkin|dagars-avtryck|dagbok|dashboard|editor|feedback|framsteg|inlagg|insikter|installningar|kontakt|min-portal|notiser|portal|qr|share|skriv|sok|spegelvattnet)(?:\/|$)/i;
+const privatePath = /^\/(?:api|admin|hem|ai|b|e|anonyma-berattelser\/dela|dataintrang|nar-familjen-ar-i-kris|auth|login|register|registrera|aterstall-losenord|avregistrera|analys|chat|checkin|dagars-avtryck|dagbok|dashboard|editor|feedback|framsteg|inlagg|insikter|installningar|kontakt|min-portal|notiser|portal|qr|share|skriv|sok|spegelvattnet)(?:\/|$)/i;
 
 export function shouldLoadPageTracker(pathname: string) {
 	try {

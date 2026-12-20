@@ -173,8 +173,36 @@ function loadGtagScript(): Promise<void> {
 	return gtagScriptPromise;
 }
 
+let sessionBlocked = false;
+const sessionChannel = 'mittpsyke:stop-analytics';
+
+// En annan flik kan redan ha startat båda skripten när en session skapas.
+// Stoppa även leverantörernas egna anrop medan dokumentet byts ut.
+function stopSessionTracking() {
+	sessionBlocked = true;
+	if (!isTrackerLoaded() && !document.getElementById(GTAG_SCRIPT_ID)) return;
+	const navigating = fullNavigationPending;
+	markFullNavigationPending();
+	const policy = document.createElement('meta');
+	policy.httpEquiv = 'Content-Security-Policy';
+	policy.content = "connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https://*.supabase.co; script-src 'self' 'unsafe-inline'";
+	document.head.append(policy);
+	if (!navigating) window.location.reload();
+}
+
+export function blockSessionAnalytics() {
+	if (!browser || sessionBlocked) return;
+	if (typeof BroadcastChannel !== 'undefined') {
+		const channel = new BroadcastChannel(sessionChannel);
+		channel.postMessage('stop');
+		channel.close();
+	}
+	stopSessionTracking();
+}
+
 function privateDocument() {
 	if (!browser) return true;
+	if (sessionBlocked || document.documentElement.hasAttribute('data-private-session')) return true;
 	if (isPrivateLocation(new URL(window.location.href)) || /(?:^|;\s*)sb-[^=]+=/.test(document.cookie)) return true;
 	// Rampify läser dokumentets ursprungliga referrer även vid senare sidbyten.
 	if (document.referrer) {
@@ -292,6 +320,14 @@ export function isAnalyticsOnReflectionPage() {
 export function installTrackerPrivacyBoundary() {
 	if (!browser) return () => {};
 
+	const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(sessionChannel) : null;
+	if (channel) channel.onmessage = () => stopSessionTracking();
+	if (document.documentElement.hasAttribute('data-private-session')) blockSessionAnalytics();
+	const onRestore = (event: PageTransitionEvent) => {
+		// En fryst flik kan ha missat en sessionsändring.
+		if (event.persisted) stopSessionTracking();
+	};
+	window.addEventListener('pageshow', onRestore, true);
 	const onPopState = (event: PopStateEvent) => {
 		if (!isTrackerOnSensitivePage() && !isTrackerRunningWithoutConsent() && !isAnalyticsOnReflectionPage()) return;
 		event.stopImmediatePropagation();
@@ -309,6 +345,8 @@ export function installTrackerPrivacyBoundary() {
 	document.addEventListener('visibilitychange', onHide, true);
 
 	return () => {
+		channel?.close();
+		window.removeEventListener('pageshow', onRestore, true);
 		window.removeEventListener('popstate', onPopState, true);
 		window.removeEventListener('pagehide', onHide, true);
 		document.removeEventListener('visibilitychange', onHide, true);

@@ -1,7 +1,7 @@
 import { isPrivateLocation } from '$lib/analytics-boundary'
 import { createServerClient } from '@supabase/ssr'
 import { env as publicEnv } from '$env/dynamic/public'
-import { redirect, type Handle } from '@sveltejs/kit'
+import { isRedirect, redirect, type Handle } from '@sveltejs/kit'
 import { sequence } from '@sveltejs/kit/hooks'
 import { SIGN_UP_COMPLETED_COOKIE } from '$lib/sign-up-event'
 import { getSessionUser } from '$lib/server/admin-auth'
@@ -156,12 +156,30 @@ const privateRoute = /^\/(?:api|admin|auth|analys|avregistrera|chat|checkin|dagb
 export const securityHeaders: Handle = async ({ event, resolve }) => {
 	const route = event.route.id ?? event.url.pathname
 	// Läs före resolve eftersom sessionen kan förnyas eller rensas under anropet.
-	const protectedDocument = isPrivateLocation(event.url) || privateRoute.test(route) ||
-		event.request.headers.has('authorization') ||
+	const sessionRequest = event.request.headers.has('authorization') ||
 		event.cookies.getAll().some(({ name }) =>
 			name.startsWith('sb-') || name === SIGN_UP_COMPLETED_COOKIE
 		)
-	const response = await resolve(event)
+	const protectedDocument = sessionRequest || isPrivateLocation(event.url) || privateRoute.test(route)
+	let response: Response
+	try {
+		response = await resolve(event, {
+			// Även HttpOnly-sessioner måste stoppa klienten före första skriptförsöket.
+			transformPageChunk: ({ html }) => sessionRequest || event.locals.privateLayout
+				? html.replace(/<html(?=[\s>])/i, '<html data-private-session')
+				: html
+		})
+	} catch (error) {
+		// Äldre adresser kan omdirigeras innan SvelteKit skapar ett svar.
+		// Behåll ramverkets egen hantering av siddata och formulär.
+		if (!protectedDocument || event.isDataRequest || event.request.method !== 'GET' || !isRedirect(error)) throw error
+		response = new Response(null, { status: error.status, headers: { location: error.location } })
+	}
+
+	// En tidigare anonym HTML-sida får inte återanvändas med en sessionscookie.
+	if (response.headers.get('content-type')?.includes('text/html')) {
+		response.headers.append('Vary', 'Cookie, Authorization')
+	}
 
 	if (route === '/' || protectedDocument || event.locals.privateLayout || response.headers.has('set-cookie')) {
 		response.headers.set('cache-control', 'private, no-store')
@@ -267,8 +285,8 @@ const supabaseAuth: Handle = async ({ event, resolve }) => {
 
 // Kör säkerhetsheaders först, sedan Supabase auth
 export const handle = sequence(
+	securityHeaders,
 	legacyPathRedirects,
 	seoHeadCleanup,
-	securityHeaders,
 	supabaseAuth
 )
