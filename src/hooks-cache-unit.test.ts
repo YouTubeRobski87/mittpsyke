@@ -42,6 +42,22 @@ function buildEvent(opts: {
 	} as never;
 }
 
+describe('Analysgräns för dokument', () => {
+	it.each(['/login', '/register', '/registrera', '/aterstall-losenord', '/auth/callback',
+		'/guider?code=test', '/%6cogin', '/dashboard/installningar', '/dataintrang',
+		'/anonyma-berattelser/dela', '/nar-familjen-ar-i-kris', '/guider'])('%s skyddas', async pathname => {
+		const response = await securityHeaders({
+			event: buildEvent({ pathname, cookies: pathname === '/guider' ? [{ name: 'sb-session', value: 'test' }] : [] }),
+			resolve: async () => publicCacheResponse()
+		});
+		const csp = response.headers.get('content-security-policy');
+		expect(csp).toContain("script-src 'self'");
+		expect(csp).not.toMatch(/google|rampify|doubleclick/);
+		expect(response.headers.get('referrer-policy')).toBe('strict-origin');
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+	});
+});
+
 function publicCacheResponse(): Response {
 	return new Response(null, {
 		status: 200,

@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import { setContext } from 'svelte';
 	import { DIARY_LEAVE_CONTEXT, type DiaryLeaveContext } from '$lib/diary-leave-context';
+	import { isPrivateLocation } from '$lib/analytics-boundary';
 	import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
 	import {
 		ANALYTICS_ENABLED,
@@ -458,7 +459,7 @@
 			return;
 		}
 
-		if (destination.origin !== window.location.origin) return;
+		if (destination.origin !== window.location.origin || isPrivateLocation(destination)) return;
 
 		trackInternalLinkClicked({
 			destination: destination.pathname
@@ -514,14 +515,13 @@
 		} catch {
 			return;
 		}
-		if (!needsTrackerFreeNavigation(destination)) return;
-
-		event.preventDefault();
 		const params = new URLSearchParams();
 		for (const [name, value] of new FormData(form, event.submitter)) {
 			if (typeof value === 'string') params.append(name, value);
 		}
 		destination.search = params.toString();
+		if (!needsTrackerFreeNavigation(destination)) return;
+		event.preventDefault();
 		markFullNavigationPending();
 		window.location.assign(destination.href);
 	}

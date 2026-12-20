@@ -124,7 +124,7 @@ const call = (page: Page, name: '__signup' | '__pageView' | '__withdraw') =>
 describe('Rampifys signup-konvertering', () => {
 	it('skickar ingenting och köar ingenting utan analyssamtycke', async () => {
 		for (const consent of [null, 'declined'] as const) {
-			const { context, page, collected, trackerRequests } = await open('/dashboard/kvallsstugan', consent);
+			const { context, page, collected, trackerRequests } = await open('/guider', consent);
 			await call(page, '__signup');
 			await page.waitForTimeout(300);
 
@@ -137,14 +137,14 @@ describe('Rampifys signup-konvertering', () => {
 	}, 30000);
 
 	it('skickar en konvertering med bara etiketten när samtycke finns', async () => {
-		const { context, page, collected } = await open('/dashboard/kvallsstugan', 'accepted');
+		const { context, page, collected } = await open('/guider', 'accepted');
 		await call(page, '__signup');
 
 		await expect.poll(() => collected.filter(body => body.kind === 'conversion').length).toBe(1);
 		const conversion = collected.find(body => body.kind === 'conversion');
 		expect(conversion).toEqual({
 			kind: 'conversion',
-			url: 'https://mittpsyke.se/dashboard/kvallsstugan',
+			url: 'https://mittpsyke.se/guider',
 			event_type: 'form_submit',
 			label: 'signup',
 			cid: 'c1'
@@ -158,7 +158,7 @@ describe('Rampifys signup-konvertering', () => {
 	}, 30000);
 
 	it('laddar aldrig Rampify och skickar ingenting från en känslig sida', async () => {
-		for (const path of ['/chat/angest', '/sok?q=hemlig-sokfras', '/qr?src=affisch']) {
+		for (const path of ['/dashboard/kvallsstugan', '/login', '/register', '/aterstall-losenord', '/chat/angest', '/sok?q=hemlig-sokfras', '/qr?src=affisch']) {
 			const { context, page, collected, trackerRequests } = await open(path, 'accepted');
 			await call(page, '__signup');
 			await call(page, '__pageView');
@@ -172,7 +172,7 @@ describe('Rampifys signup-konvertering', () => {
 	}, 30000);
 
 	it('en köad konvertering skickas aldrig om samtycket återkallas innan skriptet laddats', async () => {
-		const { context, page, collected, releaseTracker } = await open('/dashboard/kvallsstugan', 'accepted', true);
+		const { context, page, collected, releaseTracker } = await open('/guider', 'accepted', true);
 		await call(page, '__signup');
 		expect(await page.evaluate(() => (window as unknown as { rampify: { q: unknown[] } }).rampify.q.length)).toBe(1);
 
@@ -186,7 +186,7 @@ describe('Rampifys signup-konvertering', () => {
 	}, 30000);
 
 	it('ett skript som redan körs får inte skicka engagemang efter återkallat samtycke', async () => {
-		const { context, page, collected } = await open('/dashboard/kvallsstugan', 'accepted');
+		const { context, page, collected } = await open('/guider', 'accepted');
 		await call(page, '__pageView');
 		await expect.poll(() => collected.some(body => body.kind === 'pageview')).toBe(true);
 
