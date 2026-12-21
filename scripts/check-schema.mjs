@@ -14,14 +14,15 @@
 //   node scripts/check-schema.mjs --live
 //       Jämför mot PostgREST med PUBLIC_SUPABASE_URL och PUBLIC_SUPABASE_ANON_KEY.
 //       Båda värdena är publika (de finns i varje webbläsare som öppnar sajten).
-//       Ingen service role-nyckel används eller behövs.
+//       Ingen service role-nyckel används eller behövs. Saknas värdena avslutas
+//       kontrollen med fel, så att den aldrig hoppas över i tysthet.
 //
-// Behörighet är inte samma sak som en saknad tabell. PostgREST:s OpenAPI visar
-// bara tabeller som anon-rollen har rättigheter till. En tabell som inte syns
-// där provas därför med en tom fråga (limit=0): PGRST205/404 betyder att
-// tabellen saknas, 42501/401/403 att den finns men att anon inte får läsa den.
-// Bara det första räknas som fel. Allt annat oväntat räknas också som fel,
-// så att kontrollen aldrig blir grön av misstag.
+// Live-läget använder inte OpenAPI, som Supabase bara lämnar ut till hemliga
+// nycklar. Varje tabell och kolumn provas med en tom fråga (limit=0):
+// PGRST205/404 betyder att tabellen saknas och 42703 att kolumnen saknas.
+// 200 och 42501 (ingen läsrätt) betyder att den finns, eftersom Postgres löser
+// namn före behörighet. Allt annat oväntat räknas som fel, så att kontrollen
+// aldrig blir grön av misstag.
 //
 // Avsiktliga avvikelser står i listorna nedan med motivering. En rad som inte
 // längre behövs (tabellen eller kolumnen finns nu) räknas som fel, så att
@@ -300,7 +301,7 @@ export function evaluateSchema({ codeTables, selectedColumns, schema, absentStat
 }
 
 /**
- * Avgör varför en tabell inte syns i PostgREST:s OpenAPI.
+ * Tolkar svaret på en tom fråga mot en tabell.
  *
  * @param {number} status HTTP-status för en tom fråga mot tabellen
  * @param {string | undefined} code PostgREST- eller Postgres-felkod i svaret
@@ -308,50 +309,101 @@ export function evaluateSchema({ codeTables, selectedColumns, schema, absentStat
  */
 export function classifyProbe(status, code) {
 	if (code === 'PGRST205' || code === '42P01') return 'missing';
-	if (code === '42501' || status === 401 || status === 403) return 'no_access';
+	// Bara Postgres egen kod för saknad läsrätt räknas. En ogiltig nyckel ger
+	// också 401, och då får tabellen inte räknas som befintlig.
+	if (code === '42501') return 'no_access';
 	if (status >= 200 && status < 300) return 'visible';
-	if (status === 404) return 'missing';
 	return 'unknown';
 }
 
 /**
- * Läser schemat via PostgREST med den publika anon-nyckeln.
+ * Läser ut kolumnnamnet ur Postgres fel 42703 ("column diary.x does not exist").
+ *
+ * @param {string | undefined} message
+ * @returns {string | undefined}
+ */
+export function missingColumnFromMessage(message) {
+	const match = /column\s+(?:"?[a-z0-9_]+"?\.)?"?([a-z0-9_]+)"?\s+does not exist/i.exec(message ?? '');
+	return match?.[1];
+}
+
+/**
+ * Läser schemat via PostgREST med den publika nyckeln, utan OpenAPI.
+ *
+ * Supabase lämnar inte längre ut OpenAPI-schemat till publika nycklar (HTTP 401).
+ * Varje tabell provas därför med en tom fråga (limit=0, inga rader hämtas).
+ * Postgres löser kolumnnamn innan behörigheten kontrolleras. En kolumn som
+ * saknas ger därför 42703 även när anon inte får läsa tabellen, och en kolumn
+ * som finns ger 200 eller 42501. Det räcker för att kontrollera både tabeller
+ * och kolumner utan att ge anon några rättigheter.
+ *
+ * Svar som inte går att tolka gör tabellen "unknown", vilket räknas som fel.
  *
  * @param {Map<string, Set<string>>} codeTables
+ * @param {Map<string, Map<string, Set<string>>>} [selectedColumns]
  * @param {typeof fetch} [fetchImpl]
  */
-export async function loadLiveSchema(codeTables, fetchImpl = fetch) {
+export async function loadLiveSchema(codeTables, selectedColumns = new Map(), fetchImpl = fetch) {
 	const url = process.env.PUBLIC_SUPABASE_URL;
 	const key = process.env.PUBLIC_SUPABASE_ANON_KEY;
-	if (!url || !key) throw new Error('PUBLIC_SUPABASE_URL och PUBLIC_SUPABASE_ANON_KEY krävs för --live');
+	if (!url || !key) {
+		throw new Error(
+			'PUBLIC_SUPABASE_URL och PUBLIC_SUPABASE_ANON_KEY krävs för --live. I GitHub sätts de som repovariabler (Settings → Secrets and variables → Actions → Variables).'
+		);
+	}
 	const base = `${url.replace(/\/$/, '')}/rest/v1`;
 	const headers = { apikey: key, Authorization: `Bearer ${key}` };
 
-	const response = await fetchImpl(`${base}/`, { headers: { ...headers, Accept: 'application/openapi+json' } });
-	if (!response.ok) throw new Error(`Kunde inte hämta schemat (HTTP ${response.status})`);
-	const spec = await response.json();
+	/** @param {string} table @param {string} select */
+	const probe = async (table, select) => {
+		try {
+			const response = await fetchImpl(
+				`${base}/${encodeURIComponent(table)}?select=${encodeURIComponent(select)}&limit=0`,
+				{ headers }
+			);
+			const body = /** @type {{ code?: string, message?: string }} */ (
+				await response.json().catch(() => ({}))
+			);
+			return { status: response.status, code: body.code, message: body.message };
+		} catch {
+			return { status: 0, code: undefined, message: undefined };
+		}
+	};
+
 	/** @type {Map<string, Set<string>>} */
 	const schema = new Map();
-	for (const [name, def] of Object.entries(spec.definitions ?? {})) {
-		schema.set(name, new Set(Object.keys(/** @type {{ properties?: object }} */ (def).properties ?? {})));
-	}
-
 	/** @type {Map<string, AbsentStatus>} */
 	const absentStatus = new Map();
-	for (const table of codeTables.keys()) {
-		if (schema.has(table)) continue;
-		let status = 0;
-		let code;
-		try {
-			const probe = await fetchImpl(`${base}/${encodeURIComponent(table)}?select=*&limit=0`, { headers });
-			status = probe.status;
-			code = /** @type {{ code?: string }} */ (await probe.json().catch(() => ({}))).code;
-		} catch {
-			status = 0;
+
+	for (const table of [...codeTables.keys()].sort()) {
+		const first = await probe(table, '*');
+		const tableStatus = classifyProbe(first.status, first.code);
+		if (tableStatus === 'missing' || tableStatus === 'unknown') {
+			absentStatus.set(table, tableStatus);
+			continue;
 		}
-		const result = classifyProbe(status, code);
-		// Synlig vid provning men inte i OpenAPI: finns, men kolumnerna är okända.
-		absentStatus.set(table, result === 'visible' ? 'no_access' : result);
+
+		// Tabellen finns. Kontrollera kolumnerna som koden väljer.
+		let remaining = [...(selectedColumns.get(table)?.keys() ?? [])].sort();
+		/** @type {Set<string>} */
+		const present = new Set();
+		let unknown = false;
+		while (remaining.length > 0) {
+			const result = await probe(table, remaining.join(','));
+			const status = classifyProbe(result.status, result.code);
+			if (status === 'visible' || status === 'no_access') {
+				for (const column of remaining) present.add(column);
+				break;
+			}
+			const column = result.code === '42703' ? missingColumnFromMessage(result.message) : undefined;
+			if (!column || !remaining.includes(column)) {
+				unknown = true;
+				break;
+			}
+			remaining = remaining.filter((c) => c !== column);
+		}
+		if (unknown) absentStatus.set(table, 'unknown');
+		else schema.set(table, present);
 	}
 	return { schema, absentStatus };
 }
@@ -386,8 +438,8 @@ async function main() {
 	if (args.includes('--live') || args.includes('--snapshot')) {
 		const selectedColumns = collectSelectedColumns();
 		if (args.includes('--live')) {
-			const { schema, absentStatus } = await loadLiveSchema(codeTables);
-			console.log(`Tabeller i koden: ${codeTables.size}. Synliga i PostgREST: ${schema.size}.`);
+			const { schema, absentStatus } = await loadLiveSchema(codeTables, selectedColumns);
+			console.log(`Tabeller i koden: ${codeTables.size}. Kontrollerade i databasen: ${schema.size}.`);
 			result = evaluateSchema({ codeTables, selectedColumns, schema, absentStatus });
 		} else {
 			const schema = loadSnapshot(args[args.indexOf('--snapshot') + 1]);
