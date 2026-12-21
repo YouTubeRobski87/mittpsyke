@@ -8,9 +8,9 @@ it('queues only allowed QR sources and drops URL-encoded campaign markers', asyn
 		"import { initializeAnalytics, trackPageView, trackQrLandingView, trackQrCtaPrimaryClick, trackQrCtaSecondaryClick } from '$lib/analytics';",
 		"localStorage.setItem('cookie-consent', 'accepted');",
 		"const url = new URL(location.href);",
-		"const src = url.searchParams.get('src');",
+		"const src = new URLSearchParams(window.name || url.search).get('src');",
 		"await initializeAnalytics();",
-		"trackPageView(url);",
+		"if (url.pathname === '/qr') trackPageView(url);",
 		"trackQrLandingView(src);",
 		"trackQrCtaPrimaryClick(src);",
 		"trackQrCtaSecondaryClick(src);"
@@ -45,7 +45,7 @@ it('queues only allowed QR sources and drops URL-encoded campaign markers', asyn
 		const intercepted: string[] = [];
 		await context.route('**/*', route => {
 			const url = new URL(route.request().url());
-			if (url.origin === 'https://mittpsyke.se' && url.pathname === '/qr') {
+			if (url.origin === 'https://mittpsyke.se' && ['/qr', '/guider'].includes(url.pathname)) {
 				return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="module" src="/fixture.js"></script>' });
 			}
 			if (url.origin === 'https://mittpsyke.se' && url.pathname === '/fixture.js') {
@@ -67,6 +67,11 @@ it('queues only allowed QR sources and drops URL-encoded campaign markers', asyn
 				const layer = (window as unknown as { dataLayer?: IArguments[] }).dataLayer ?? [];
 				return layer.map(item => Array.from(item));
 			});
+			expect(await events()).toEqual([]);
+			expect(await page.locator('#mittpsyke-gtag, #mittpsyke-rampify').count()).toBe(0);
+			// Kontrollera även saneringen när hjälpfunktionerna körs på en tillåten sida.
+			await page.evaluate(value => window.name = value, query);
+			await page.goto('https://mittpsyke.se/guider');
 			await expect.poll(async () => (await events()).filter(row => String(row[1]).startsWith('qr_')).length).toBe(3);
 			const queue = await events();
 			const contextIndex = queue.findIndex(row => row[0] === 'set');

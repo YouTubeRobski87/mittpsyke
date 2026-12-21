@@ -24,7 +24,7 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 		'installTrackerPrivacyBoundary();',
 		"window.needsNewDocument = () => needsTrackerFreeNavigation(new URL('/dashboard/reflektioner', location.href));",
 		'await initializeAnalytics();',
-		'trackPageView(new URL(location.href));',
+		"if (location.pathname !== '/guider') trackPageView(new URL(location.href));",
 		"window.__goPublic = () => { history.pushState({}, '', '/guider/stress'); trackPageView(new URL(location.href)); };"
 	].join('\n');
 	const modules: Record<string, string> = {
@@ -56,6 +56,7 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 		const context = await browser.newContext();
 		const collected: string[] = [];
 		let documentLoads = 0;
+		let session = false;
 		await context.route('**/*', route => {
 			const request = route.request();
 			const url = new URL(request.url());
@@ -64,7 +65,7 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 			}
 			if (url.origin === 'https://mittpsyke.se') {
 				documentLoads++;
-				return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>t</title><script type="module" src="/fixture.js"></script>' });
+				return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html' + (session ? ' data-private-session' : '') + '><title>t</title><script type="module" src="/fixture.js"></script>' });
 			}
 			if (url.hostname === 'www.rampify.dev' && url.pathname === '/tracker.js') {
 				return route.fulfill({ contentType: 'application/javascript', body: FAKE_TRACKER });
@@ -80,7 +81,9 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 		});
 		const page = await context.newPage();
 
-		for (const path of ['/dashboard/reflektioner', '/framsteg']) {
+		for (const path of ['/dashboard/reflektioner', '/framsteg', '/login', '/register', '/registrera',
+			'/aterstall-losenord?code=test', '/auth/callback', '/dashboard/installningar',
+			'/dagbok', '/guider?email=test', '/#access_token=test', '/chat', '/sok?q=test']) {
 			await page.goto('https://mittpsyke.se' + path);
 			await page.waitForFunction(() => '__goPublic' in window);
 			expect(await page.locator('#mittpsyke-rampify, #mittpsyke-gtag').count()).toBe(0);
@@ -91,10 +94,15 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 		await page.waitForFunction(() => 'goPublic' in window || '__goPublic' in window);
 		expect(await page.evaluate(() => document.getElementById('mittpsyke-rampify'))).toBeNull();
 
-		// Även med enbart GA4 i det gamla dokumentet krävs en ny sida.
+		expect(await page.locator('#mittpsyke-gtag').count()).toBe(0);
+		// Enbart GA4 har startat på den publika sidan.
+		await page.goto('https://mittpsyke.se/guider');
+		await page.waitForFunction(() => '__goPublic' in window);
 		expect(await page.locator('#mittpsyke-gtag').count()).toBe(1);
+		expect(await page.locator('#mittpsyke-rampify').count()).toBe(0);
 		expect(await page.evaluate('window.needsNewDocument()')).toBe(true);
-
+		await page.goto('https://mittpsyke.se/sok?q=hemlig-sokfras');
+		await page.waitForFunction(() => '__goPublic' in window);
 		// En publik sida inom appen laddar Rampify, som skickar sin sidvisning.
 		await page.evaluate(() => (window as unknown as { __goPublic: () => void }).__goPublic());
 		await expect.poll(() => collected.some(body => body.includes('/guider/stress'))).toBe(true);
@@ -111,6 +119,22 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 		expect(await page.evaluate(() => document.getElementById('mittpsyke-rampify'))).toBeNull();
 		expect(collected.join('\n')).not.toContain('hemlig-sokfras');
 		expect(collected.join('\n')).not.toContain('/sok');
+
+		// Även en redan öppen publik flik måste sluta mäta när servern
+		// identifierar en session i ett annat dokument.
+		await page.goto('https://mittpsyke.se/guider/stress');
+		await page.waitForFunction(() => '__goPublic' in window);
+		const scripts = '#mittpsyke-gtag, #mittpsyke-rampify';
+		expect(await page.locator(scripts).count()).toBe(2);
+		await context.addCookies([{ name: 'sb-test', value: 'test', url: page.url(), httpOnly: true }]);
+		session = true;
+		const signedIn = await context.newPage();
+		await signedIn.goto(page.url());
+		await signedIn.waitForFunction(() => '__goPublic' in window);
+		expect(await signedIn.evaluate(() => document.cookie)).not.toContain('sb-test');
+		expect(await signedIn.locator(scripts).count()).toBe(0);
+		await page.waitForFunction(() => document.documentElement.hasAttribute('data-private-session') && '__goPublic' in window);
+		expect(await page.locator(scripts).count()).toBe(0);
 	} finally {
 		await browser.close();
 	}

@@ -114,7 +114,7 @@ describe('återkallat samtycke', () => {
 	it('navigering efter återkallat samtycke blir en hel sidladdning utan Rampify', () => {
 		const analytics = read('src/lib/analytics.ts');
 		expect(analytics).toMatch(
-			/export function needsTrackerFreeNavigation[\s\S]*?\(!shouldLoadPageTracker\(target\.pathname\) \|\| !hasAnalyticsConsent\(\)\)/
+			/export function needsTrackerFreeNavigation[\s\S]*?\(isPrivateLocation\(target\) \|\| !hasAnalyticsConsent\(\)\)/
 		);
 	});
 });

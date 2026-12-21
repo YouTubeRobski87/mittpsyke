@@ -1,5 +1,7 @@
 import { browser, dev } from '$app/environment';
 import { env } from '$env/dynamic/public';
+import { CAMPAIGN_VALUES, isPrivateLocation, shouldLoadPageTracker } from '$lib/analytics-boundary';
+export { shouldLoadPageTracker } from '$lib/analytics-boundary';
 import { hasAnalyticsConsent } from '$lib/consent';
 import {
 	clearRampifyQueue,
@@ -122,7 +124,7 @@ let consentDefaultSet = false;
 let currentPageLocation: string | null = null;
 
 function ensureGtag() {
-	if (!browser || !ANALYTICS_ENABLED) return null;
+	if (!browser || !ANALYTICS_ENABLED || privateDocument()) return null;
 
 	const windowWithGtag = window as any;
 	windowWithGtag.dataLayer = windowWithGtag.dataLayer || [];
@@ -171,31 +173,51 @@ function loadGtagScript(): Promise<void> {
 	return gtagScriptPromise;
 }
 
-/**
- * Rampify får aldrig se de känsliga sidorna: chatten (/chat, /chat/<ämne>),
- * sökningen (/sok?q=<söktext>) och QR-landningen (/qr?src=…). Skriptet skickar
- * själv hela sidadressen med query vid laddning och vid varje pushState och
- * popstate, och har ingen inställning för att undanta sökvägar. Det laddas
- * därför aldrig där, och en sida där det redan körs lämnas med en hel
- * sidladdning när besökaren går till en känslig sida.
- */
-// Fritext och lokal sökning får inte dela dokument med någon av taggarna.
-function isReflectionPage(pathname: string) {
-	try {
-		return /^\/(framsteg|dashboard\/reflektioner)(\/|$)/i.test(decodeURIComponent(pathname));
-	} catch {
-		return true;
-	}
+let sessionBlocked = false;
+const sessionChannel = 'mittpsyke:stop-analytics';
+
+// En annan flik kan redan ha startat båda skripten när en session skapas.
+// Stoppa även leverantörernas egna anrop medan dokumentet byts ut.
+function stopSessionTracking() {
+	sessionBlocked = true;
+	if (!isTrackerLoaded() && !document.getElementById(GTAG_SCRIPT_ID)) return;
+	const navigating = fullNavigationPending;
+	markFullNavigationPending();
+	const policy = document.createElement('meta');
+	policy.httpEquiv = 'Content-Security-Policy';
+	policy.content = "connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https://*.supabase.co; script-src 'self' 'unsafe-inline'";
+	document.head.append(policy);
+	if (!navigating) window.location.reload();
 }
 
-export function shouldLoadPageTracker(pathname: string) {
-	if (isReflectionPage(pathname)) return false;
-	return !/^\/(chat|sok|qr)(\/|$)/i.test(pathname);
+export function blockSessionAnalytics() {
+	if (!browser || sessionBlocked) return;
+	if (typeof BroadcastChannel !== 'undefined') {
+		const channel = new BroadcastChannel(sessionChannel);
+		channel.postMessage('stop');
+		channel.close();
+	}
+	stopSessionTracking();
+}
+
+function privateDocument() {
+	if (!browser) return true;
+	if (sessionBlocked || document.documentElement.hasAttribute('data-private-session')) return true;
+	if (isPrivateLocation(new URL(window.location.href)) || /(?:^|;\s*)sb-[^=]+=/.test(document.cookie)) return true;
+	// Rampify läser dokumentets ursprungliga referrer även vid senare sidbyten.
+	if (document.referrer) {
+		try {
+			const ref = new URL(document.referrer);
+			if (isPrivateLocation(ref)) return true;
+		} catch { return true; }
+	}
+	return false;
 }
 
 function loadRampifyScript() {
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent()) return;
 	if (!shouldLoadPageTracker(window.location.pathname)) return;
+	if (privateDocument()) return;
 	if (document.getElementById(RAMPIFY_SCRIPT_ID)) return;
 
 	// Skriptet läser data-site-id via document.currentScript och skickar sedan
@@ -221,6 +243,7 @@ export function trackRampifyConversion(label: RampifyConversionLabel) {
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || fullNavigationPending) return;
 	if (!shouldLoadPageTracker(window.location.pathname)) return;
 
+	if (privateDocument()) return;
 	queueRampifyConversion(window as RampifyTarget, label);
 	loadRampifyScript();
 }
@@ -241,11 +264,14 @@ export function markFullNavigationPending() {
  */
 export function needsTrackerFreeNavigation(target: URL) {
 	if (!browser) return false;
-	if (target.origin === window.location.origin && isReflectionPage(target.pathname) &&
-		document.getElementById(GTAG_SCRIPT_ID)) return true;
+	if (target.origin !== window.location.origin) return false;
+	if (!hasAnalyticsConsent() && !isTrackerLoaded() && !document.getElementById(GTAG_SCRIPT_ID)) return false;
+	// Byt dokument i båda riktningarna så att rätt CSP gäller.
+	if (isPrivateLocation(target) !== isPrivateLocation(new URL(window.location.href))) return true;
+	if (isPrivateLocation(target) && document.getElementById(GTAG_SCRIPT_ID)) return true;
 	return (
 		target.origin === window.location.origin &&
-		(!shouldLoadPageTracker(target.pathname) || !hasAnalyticsConsent()) &&
+		(isPrivateLocation(target) || !hasAnalyticsConsent()) &&
 		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
 	);
 }
@@ -268,7 +294,7 @@ export function isTrackerRunningWithoutConsent() {
 export function isTrackerOnSensitivePage() {
 	if (!browser) return false;
 	return (
-		!shouldLoadPageTracker(window.location.pathname) &&
+		privateDocument() &&
 		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
 	);
 }
@@ -283,17 +309,25 @@ export function isTrackerOnSensitivePage() {
  * laddas. Det stoppar även SvelteKits popstate, men sidan laddas ju om.
  */
 /**
- * Sant när GA4 redan finns i dokumentet och adressen är en reflektionssida.
+ * Sant när GA4 redan finns i dokumentet och adressen är skyddad.
  * Rampify laddas inte alltid (t.ex. blockerat), men gtag kan finnas ändå.
  */
 export function isAnalyticsOnReflectionPage() {
 	if (!browser) return false;
-	return isReflectionPage(window.location.pathname) && document.getElementById(GTAG_SCRIPT_ID) !== null;
+	return privateDocument() && document.getElementById(GTAG_SCRIPT_ID) !== null;
 }
 
 export function installTrackerPrivacyBoundary() {
 	if (!browser) return () => {};
 
+	if (document.documentElement.hasAttribute('data-private-session')) blockSessionAnalytics();
+	const channel = !sessionBlocked && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(sessionChannel) : null;
+	if (channel) channel.onmessage = () => stopSessionTracking();
+	const onRestore = (event: PageTransitionEvent) => {
+		// En fryst flik kan ha missat en sessionsändring.
+		if (event.persisted) stopSessionTracking();
+	};
+	window.addEventListener('pageshow', onRestore, true);
 	const onPopState = (event: PopStateEvent) => {
 		if (!isTrackerOnSensitivePage() && !isTrackerRunningWithoutConsent() && !isAnalyticsOnReflectionPage()) return;
 		event.stopImmediatePropagation();
@@ -301,6 +335,9 @@ export function installTrackerPrivacyBoundary() {
 		window.location.reload();
 	};
 	const onHide = (event: Event) => {
+		// Meddelanden till frysta dokument kan kasta ut dem ur bakåt-cachen.
+		// Vid återkomst stoppar onRestore mätningen oberoende av kanalen.
+		if (event.type === 'pagehide') channel?.close();
 		if (isTrackerOnSensitivePage() || isTrackerRunningWithoutConsent() || isAnalyticsOnReflectionPage()) {
 			event.stopImmediatePropagation();
 		}
@@ -311,6 +348,8 @@ export function installTrackerPrivacyBoundary() {
 	document.addEventListener('visibilitychange', onHide, true);
 
 	return () => {
+		channel?.close();
+		window.removeEventListener('pageshow', onRestore, true);
 		window.removeEventListener('popstate', onPopState, true);
 		window.removeEventListener('pagehide', onHide, true);
 		document.removeEventListener('visibilitychange', onHide, true);
@@ -348,7 +387,7 @@ export function disableAnalytics() {
 }
 
 export async function initializeAnalytics() {
-	if (browser && isReflectionPage(window.location.pathname)) return false;
+	if (fullNavigationPending || privateDocument()) return false;
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || !GA_MEASUREMENT_ID) return false;
 	if (analyticsInitialized) return true;
 	if (analyticsInitPromise) return analyticsInitPromise;
@@ -360,7 +399,7 @@ export async function initializeAnalytics() {
 
 	analyticsInitPromise = loadGtagScript()
 		.then(() => {
-			if (!hasAnalyticsConsent()) return false;
+			if (!hasAnalyticsConsent() || fullNavigationPending || privateDocument()) return false;
 			gtag('consent', 'update', {
 				analytics_storage: 'granted'
 			});
@@ -380,8 +419,8 @@ export async function initializeAnalytics() {
 }
 
 export function trackPageView(url: URL) {
+	if (privateDocument() || isPrivateLocation(url)) return;
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || fullNavigationPending) return;
-
 	void sendPageView(url);
 	// Ett besök som började på en känslig sida laddar Rampify först på den
 	// första publika sidan. Därefter skickar skriptet sidvisningarna själv.
@@ -441,15 +480,6 @@ const CAMPAIGN_FIELD_BY_PARAM = {
 	utm_id: 'campaign_id'
 } as const;
 // Värdena definieras här. Lägg bara till godkända, icke-personliga kampanjkoder.
-const CAMPAIGN_VALUES = {
-	utm_source: ['qr', 'tiktok', 'instagram', 'facebook', 'google', 'newsletter'],
-	utm_medium: ['qr', 'paid', 'social', 'email', 'print'],
-	utm_campaign: ['host'],
-	utm_term: [],
-	utm_content: ['video_a'],
-	utm_id: []
-} satisfies Record<keyof typeof CAMPAIGN_FIELD_BY_PARAM, readonly string[]>;
-
 const QR_SOURCES = ['qr', 'flyer', 'poster', 'kort', 'affisch', 'visitkort', 'event'] as const;
 
 export function getAnalyticsQrParams(src?: string | null): { src?: string } {
@@ -936,7 +966,7 @@ function getLandingSessionId() {
 }
 
 export async function saveLandingPageEvent(payload: LandingPageEventPayload) {
-	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent()) {
+	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || privateDocument()) {
 		return { ok: false, skipped: true as const };
 	}
 

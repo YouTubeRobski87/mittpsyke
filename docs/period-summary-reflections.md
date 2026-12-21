@@ -78,3 +78,15 @@ Endast det som faktiskt har kontrollerats står som klart.
   - Under hela testet gick inga anrop till Google, Rampify eller OpenAI från webbläsaren, och inget GA4- eller Rampify-skript laddades på Återblick eller Mina reflektioner.
   - Städning: de fem inläggen och reflektionen raderades via gränssnittet. Databasen har därefter 0 syntetiska dagboksrader och 0 reflektioner.
   - Inte kontrollerat: GA4-blockeringen med accepterad analys i just det här testet (täcks av webbläsartesterna i CI).
+
+## Kontroll efter PR #243 (2026-12-20)
+
+Den separata ändringen för analysgränser berör inte reflektionernas API, databas eller gränssnitt. I Chromium med godkänt analyssamtycke observerades inga anrop till GA4 eller Rampify på Återblick eller Mina reflektioner med ett syntetiskt konto. Samma resultat i den lokala kandidaten och i produktion för dessa två sidor.
+
+I den lokala kandidaten gav 56 skyddade testfall inga anrop till leverantörerna. På två publika kontrollsidor laddades båda skripten. Testet använde riktiga skript och fångade upp mätanrop innan de lämnade webbläsaren. Matrisen omfattar även omdirigeringar och URL-varianter. Upprepa efter godkänd lansering.
+
+### Inför nästa schemaändring
+
+- Testa föregående app med utökat schema. Nya fält måste kunna saknas för äldre rader.
+- Kontrollera före trafikväxling att rätt miljö har de kolumner och rättigheter som appen kräver. Låt även en manuellt startad leverans stanna om kontrollen misslyckas.
+- Bekräfta aktiv commit och testa med syntetiskt konto. Kontrollera särskilt att exporten rapporterar ofullständigt resultat vid läsfel.
