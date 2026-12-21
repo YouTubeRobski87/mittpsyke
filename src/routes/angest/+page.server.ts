@@ -23,7 +23,7 @@ const FALLBACK_PAGE: LandingPageRecord = {
 	conversions: 0,
 	views: 0,
 	description:
-		'Få stöd för ångest och oro i lugn takt. Prata anonymt, skriv av dig och hitta enkla nästa steg.'
+		'Få stöd för ångest och oro i lugn takt. Chatta med AI utan konto, skriv av dig och hitta enkla nästa steg.'
 };
 
 const FALLBACK_CONTENT: LandingPageContentRecord = {
@@ -33,11 +33,11 @@ const FALLBACK_CONTENT: LandingPageContentRecord = {
 	landing_page_id: '',
 	html_content: `
 		<p>Ångest kan kännas överväldigande, tröttande och svårt att förklara för andra. Här kan du stanna upp, sortera tankarna och möta det som känns svårt i din egen takt.</p>
-		<p>MittPsyke är en första lugn ingång. Du kan börja anonymt, skriva fritt i dagboken eller läsa guider som hjälper dig att förstå vad som händer i kroppen och tankarna.</p>
+		<p>MittPsyke är en första lugn ingång. Du kan börja utan konto, skriva fritt i dagboken eller läsa guider som hjälper dig att förstå vad som händer i kroppen och tankarna.</p>
 	`,
-	seo_title: 'Hjälp vid ångest – prata anonymt',
+	seo_title: 'Hjälp vid ångest – chatta med AI utan konto',
 	seo_meta:
-		'Få stöd för ångest och oro. Prata anonymt, skriv av dig och hitta enkla steg som kan ge lite mer lugn.',
+		'Få stöd för ångest och oro. Chatta med AI utan konto, skriv av dig och hitta enkla steg som kan ge lite mer lugn. Ersätter inte vård.',
 	h1_heading: 'Hjälp vid ångest i din egen takt',
 	cta_text: 'Starta ett lugnt samtal',
 	keywords: 'ångest, oro, ångesthjälp, stöd online'
@@ -88,7 +88,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		}
 	}
 
-	const seoTitle = content.seo_title ?? FALLBACK_CONTENT.seo_title ?? 'Hjälp vid ångest – prata anonymt';
+	const seoTitle = content.seo_title ?? FALLBACK_CONTENT.seo_title ?? 'Hjälp vid ångest – chatta med AI utan konto';
 	const seoDescription =
 		content.seo_meta ??
 		page.description ??

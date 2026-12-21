@@ -10,9 +10,9 @@
 	{@html `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',
-		name: 'Hjälp vid ensamhet – prata anonymt',
+		name: 'Hjälp vid ensamhet – chatta med AI utan konto',
 		url: 'https://mittpsyke.se/ensamhet',
-		description: 'Få stöd för ensamhet och isolering. Prata anonymt med AI-baserat samtalsstöd dygnet runt.',
+		description: 'Få stöd vid ensamhet och isolering. Chatta med AI-baserat samtalsstöd utan konto. Inte vård eller akut hjälp – vid akut fara ring 112.',
 		about: { '@type': 'Thing', name: 'Ensamhet' },
 		dateModified: '2026-03-14',
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
@@ -23,7 +23,7 @@
 	<div class="page-container">
 		<!-- Hero Section -->
 		<header class="hero">
-			<h1>Hjälp vid ensamhet – prata anonymt</h1>
+			<h1>Hjälp vid ensamhet – chatta med AI utan konto</h1>
 			<p>
 				Ensamhet kan kännas som att vara en ö – omgiven av andra men helt isolerad. Det kan slå till plötsligt eller växa långsamt,
 				och det väger tungt. Du är inte svag för att känna det. Ensamhet är något många bär på, men ofta i tystnad.
@@ -45,7 +45,7 @@
 				<p>
 					Här kan du ha ett samtal precis som du behöver. Du behöver inte förklara varför du är ensam eller försvara dina känslor.
 					Du kan prata om saknad, om längtan, eller bara om hur det känns att inte höra hemma. Samtalsstödet är designat för att
-					möta dig genuint, och du kan vara helt anonym medan du sätter ord på det som är svårt.
+					möta dig genuint, och du kan chatta utan konto medan du sätter ord på det som är svårt.
 					Om ensamheten också rymmer oro för någon annan finns en guide om
 					<a href="/blogg/nar-en-van-mar-daligt-vad-kan-du-saga">vad du kan säga när en vän mår dåligt</a>.
 					Och om ensamheten uppstår mitt i familjen, när någon är sjuk och du blir den som hamnar

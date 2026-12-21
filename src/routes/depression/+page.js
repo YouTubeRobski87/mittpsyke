@@ -1,7 +1,7 @@
 export const load = () => {
   return {
-    title: 'Hjälp vid depression – prata anonymt',
+    title: 'Hjälp vid depression – chatta med AI utan konto',
     description:
-      'Få stöd för depression och tomhet. Prata anonymt med AI-baserat samtalsstöd dygnet runt. Lugn, ärlig och tillgänglig hjälp.'
+      'Information och egen reflektion vid depression och tomhet. Chatta med AI utan konto. Inte behandling, diagnos eller professionellt samtalsstöd – vid akut fara ring 112.'
   };
 };
