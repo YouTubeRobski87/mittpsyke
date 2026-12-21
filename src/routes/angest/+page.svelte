@@ -28,9 +28,9 @@
 
 	const faqItems = [
 		{
-			question: 'Kan jag använda MittPsyke anonymt?',
+			question: 'Kan jag använda MittPsyke utan konto?',
 			answer:
-				'Ja. Du kan börja utan konto och känna efter i lugn takt. Om du vill spara mer över tid kan du skapa en egen plats senare.'
+				'Ja. Du kan chatta som gäst utan konto. Gästchattens text sparas inte i MittPsyke, men meddelandet behandlas på vår server och skickas till OpenAI när AI svarar. Vill du spara mer över tid kan du skapa en egen plats senare. Läs mer i integritetspolicyn.'
 		},
 		{
 			question: 'Är det här vård?',
@@ -118,7 +118,7 @@
 			<h1>{data.content.h1_heading}</h1>
 			<p class="lead">
 				Ångest kan kännas stort, snabbt och ensamt. Här får du en lugnare ingång där du kan
-				prata anonymt, skriva av dig och hitta små steg som hjälper kroppen och tankarna att
+				chatta med AI utan konto, skriva av dig och hitta små steg som hjälper kroppen och tankarna att
 				sakta ned.
 			</p>
 			<div class="cta-row">
@@ -143,7 +143,7 @@
 		<aside class="hero-panel" aria-label="Vad du kan göra här">
 			<h2>En lugn första riktning</h2>
 			<ul>
-				<li>Prata anonymt när tankarna snurrar</li>
+				<li>Chatta med AI utan konto när tankarna snurrar</li>
 				<li>Fånga upp mönster i dagbok och humör</li>
 				<li>Fördjupa dig i guider och övningar</li>
 			</ul>

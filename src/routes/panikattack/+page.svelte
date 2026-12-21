@@ -10,9 +10,9 @@
 	{@html `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',
-		name: 'Hjälp vid panikattacker – prata anonymt',
+		name: 'Hjälp vid panikattacker – chatta med AI utan konto',
 		url: 'https://mittpsyke.se/panikattack',
-		description: 'Få stöd för panikattacker och plötslig rädsla. Prata anonymt med AI-baserat samtalsstöd dygnet runt.',
+		description: 'Få stöd vid panikattacker och plötslig rädsla. Chatta med AI-baserat samtalsstöd utan konto. Inte vård eller akut hjälp – vid akut fara ring 112.',
 		about: { '@type': 'Thing', name: 'Panikattack' },
 		dateModified: '2026-03-14',
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
@@ -23,7 +23,7 @@
 	<div class="page-container">
 		<!-- Hero Section -->
 		<header class="hero">
-			<h1>Hjälp vid panikattacker – prata anonymt</h1>
+			<h1>Hjälp vid panikattacker – chatta med AI utan konto</h1>
 			<p>
 				En panikattack slår till utan varning – kronpulsering, andetäppa, dödskänsla, en överflödande känsla av att förlora kontrollen.
 				Det kan kännas livsfarligt även om det inte är det. Det du upplever är mycket verkligt, och du är inte galen eller svag.
