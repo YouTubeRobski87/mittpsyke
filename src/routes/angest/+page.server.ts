@@ -33,7 +33,7 @@ const FALLBACK_CONTENT: LandingPageContentRecord = {
 	landing_page_id: '',
 	html_content: `
 		<p>Ångest kan kännas överväldigande, tröttande och svårt att förklara för andra. Här kan du stanna upp, sortera tankarna och möta det som känns svårt i din egen takt.</p>
-		<p>MittPsyke är en första lugn ingång. Du kan börja utan konto, skriva fritt i dagboken eller läsa guider som hjälper dig att förstå vad som händer i kroppen och tankarna.</p>
+		<p>MittPsyke är en första lugn ingång. Du kan börja utan konto, skriva fritt i dagboken eller läsa guider som kan hjälpa dig att förstå vad som händer i kroppen och tankarna.</p>
 	`,
 	seo_title: 'Hjälp vid ångest – chatta med AI utan konto',
 	seo_meta:

@@ -118,7 +118,7 @@
 			<h1>{data.content.h1_heading}</h1>
 			<p class="lead">
 				Ångest kan kännas stort, snabbt och ensamt. Här får du en lugnare ingång där du kan
-				chatta med AI utan konto, skriva av dig och hitta små steg som hjälper kroppen och tankarna att
+				chatta med AI utan konto, skriva av dig och hitta små steg som kan hjälpa kroppen och tankarna att
 				sakta ned.
 			</p>
 			<div class="cta-row">
