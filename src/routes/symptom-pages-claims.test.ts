@@ -76,4 +76,39 @@ describe('symtomsidornas anonymitets- och tillgänglighetspåståenden', () => {
 		expect(text).toMatch(/skickas till OpenAI/);
 		expect(text).toMatch(/utan konto/);
 	});
+	// Medicinska garantier: sidorna får inte försäkra att något är ofarligt eller
+	// lova effekt. Hedgade formuleringar ("kan", "brukar") är ok.
+	const MEDICAL_GUARANTEES: RegExp[] = [
+		/du är inte i fara/i,
+		/kan guida dig genom/i,
+		/även om det inte är det/i,
+		/panikattacker går över/i,
+		/\b15-30 minuter/i,
+		/(kan|ska) (börja )?lösas upp/i,
+		/\bgaranterar\b/i,
+		/\bbotar\b/i,
+		/det kan bli bättre/i,
+		/kan göra en stor skillnad/i,
+		/ger konkret lugn/i
+	];
+	for (const slug of SLUGS) {
+		it(`/${slug} ger inga medicinska garantier`, () => {
+			const text = source(slug);
+			for (const re of MEDICAL_GUARANTEES) expect(re.test(text), `/${slug}: ${re}`).toBe(false);
+		});
+	}
+
+	it('/panikattack förklarar att symtom kan likna andra tillstånd och att AI inte kan avgöra orsaken', () => {
+		const text = source('panikattack');
+		expect(text).toMatch(/likna andra medicinska tillstånd/);
+		expect(text).toMatch(/kan inte avgöra orsaken/);
+		expect(text).toMatch(/<strong>1177<\/strong> för vårdråd/);
+		expect(text).toMatch(/<strong>112<\/strong>/);
+		expect(text).toMatch(/ersätter inte vård/);
+	});
+
+	it('/panikattack behåller sin ledande sökfras och URL', () => {
+		expect(source('panikattack')).toContain('canonical="https://mittpsyke.se/panikattack"');
+		expect(source('panikattack')).toContain('Hjälp vid panikattacker – chatta med AI utan konto');
+	});
 });
