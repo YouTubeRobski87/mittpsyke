@@ -31,6 +31,8 @@ describe('sitemap.xml', () => {
 			expect(replaceRedirectedSitemapPath(source)).toBe(target);
 			expect(paths).not.toContain(new URL(source, urls[0]).pathname);
 		}
+		// Indexerbara kontaktsidor ska finnas i sitemap.
+		expect(paths).toEqual(expect.arrayContaining(['/kontakt', '/kontakt-och-villkor']));
 		expect(paths).not.toContain('/blogg/ta-forsta-hjalpsamma-steget-i-lugn-takt');
 		expect(paths.some((path) => /^\/(login|register|dashboard|portal|api|sok)(\/|$)/.test(path))).toBe(false);
 	});

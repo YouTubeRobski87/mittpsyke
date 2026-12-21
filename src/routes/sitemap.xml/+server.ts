@@ -194,6 +194,18 @@ export const GET: RequestHandler = () => {
 			priority: '0.3'
 		},
 		{
+			path: '/kontakt-och-villkor',
+			lastmod: getContentLastmod('src/routes/kontakt-och-villkor/+page.svelte', LEGAL_LASTMOD),
+			changefreq: 'yearly',
+			priority: '0.3'
+		},
+		{
+			path: '/kontakt',
+			lastmod: getContentLastmod('src/routes/kontakt/+page.svelte', LEGAL_LASTMOD),
+			changefreq: 'yearly',
+			priority: '0.3'
+		},
+		{
 			path: '/redaktionell-metod',
 			lastmod: getContentLastmod('src/routes/redaktionell-metod/+page.svelte', LEGAL_LASTMOD),
 			changefreq: 'yearly',
