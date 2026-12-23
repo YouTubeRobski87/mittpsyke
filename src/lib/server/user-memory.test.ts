@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { formatMemoriesForPrompt, refreshUserMemories, type MemoryHistoryMessage } from './user-memory';
+import { formatMemoriesForPrompt, loadUserMemories, refreshUserMemories, type MemoryHistoryMessage } from './user-memory';
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), insert: vi.fn() }));
 vi.mock('$lib/server/ai/text-generation', () => ({ generateAIText: mocks.generate }));
@@ -65,3 +65,14 @@ it.each(['stopped', 'revoked', 'network', 'unknown', 'during', 'revokedDuring'])
 		expect(query.insert).not.toHaveBeenCalled();
 	}
 );
+
+it('drops a theme read immediately before another request erased the memory', async () => {
+	const query = {
+		select: () => query, eq: () => query, order: () => query,
+		limit: async () => ({ data: [{ id: 'old', content: 'Syntetiskt gammalt tema', created_at: '' }] })
+	};
+	const client = { from: () => query, rpc: async () => ({ data: true }) };
+	const rows = await loadUserMemories(client as unknown as Parameters<typeof loadUserMemories>[0], 'owner');
+	expect(rows).toEqual([]);
+	expect(formatMemoriesForPrompt(rows)).toBe('');
+});

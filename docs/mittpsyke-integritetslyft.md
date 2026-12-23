@@ -30,3 +30,14 @@ Inloggad chatt kan dra nytta av upp till tio korta teman. Efter ungefär var tre
 Lokal PostgreSQL med syntetiska konton verifierade isolering, tomt minne, upprepning, återställning vid fel och kontoradering. Två samtidiga anslutningar testades i båda ordningarna med noll kvarvarande teman. Chromium med simulerad dataklient testade tangentbord, fokus, tillgänglighetsträd, nätverksfel och nytt försök vid 320, 390 och 1280 px. Typkontroll utan fel eller varningar. Kontrollera skärmläsare manuellt före lansering. Slutligt CI-resultat hör till respektive commit.
 
 Granska #252 först. Hantera #240 och #253 var för sig med ny verifiering mot aktuell main. Testa därefter minnesmigrationen och appen tillsammans i isolerad miljö. Produktionssteg kräver separat godkännande, verifierad backup och kontroll av återställningsmöjlighet. Verifiera databasen före appens trafikväxling. Behåll raderingsvalet vid återgång till äldre appversion. Återställ aldrig raderade teman som rutinåtgärd.
+
+## Uppföljning
+
+- #252 verifierad med ordinarie säkerhetsassertions på Windows och Linux.
+- #240 uppdaterad mot main. Syntetisk verifiering inkluderar kontoradering via appen och direkt i databasen. Eventuell städning hanteras separat.
+- #253 begränsar även underhållsrättigheter i PostgreSQL 17 och administrativ standardbehörighet för tabeller skapade av migrationsrollen. Läs- och skrivrättigheter, RLS och RPC ligger kvar. Inkludera effektiva rättigheter och skaparroll i kontrollen före migration.
+- #255 uppdaterar Android och Capacitor core. Övriga kritiska uppdateringar granskas i #174, #193 och #218.
+- #256 förbereder schemakontrollen för Render. Följ docs/render-schemakontroll.md. Isolerad återläsning verifierad med syntetisk databas. Verifiera aktuell backup för målmiljön inför en produktionsändring.
+- #254 läser minnet efter övrig kontext och samtyckeskontrollen, nära modellstart. En separat kontroll av minnesstatus hindrar att redan lästa teman följer med om raderingen hann slutföras. Anrop som redan skickats kan fortfarande slutföras, men får inte återskapa minnet.
+
+Granska #252 och beroendeuppdateringarna först. Testa beroendeuppdateringarna mot aktuell main inför varje merge. Därefter #240 och #253 var för sig. Verifiera #256 i isolerad Render-miljö. #254 går sist efter miljöverifiering och manuell tillgänglighetskontroll.
