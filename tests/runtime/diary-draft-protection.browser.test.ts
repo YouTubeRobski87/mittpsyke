@@ -165,6 +165,22 @@ function reply(index: number, status: number, body: object) {
 beforeAll(async () => {
 	expect(existsSync(chromePath), 'Set CHROME_BIN to a local Chrome installation').toBe(true);
 	profile = await mkdtemp(join(tmpdir(), 'mittpsyke-diary-browser-'));
+	// Vänta på en användbar flik innan Vite börjar kompilera. Portfilen räcker inte.
+	chrome = spawn(chromePath, [
+		'--headless=new', '--no-sandbox', '--disable-background-networking', '--no-first-run',
+		'--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'
+	], { windowsHide: true, stdio: 'ignore' });
+	let pageSocket: string | undefined;
+	await until(async () => {
+		if (chrome?.exitCode != null || chrome?.signalCode) throw new Error('Chrome stängdes före teststart');
+		const port = (await readFile(join(profile!, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0];
+		if (!port) return false;
+		const response = await fetch('http://127.0.0.1:' + port.trim() + '/json/list').catch(() => null);
+		if (!response?.ok) return false;
+		const targets = await response.json() as { type: string; webSocketDebuggerUrl: string }[];
+		pageSocket = targets.find(target => target.type === 'page')?.webSocketDebuggerUrl;
+		return !!pageSocket;
+	}, 'Chrome CDP');
 	// Egen cache, egna genererade SvelteKit-filer och ingen HMR: andra
 	// testservrar kan inte utlösa en omladdning mitt i skrivandet, och den här
 	// servern skriver inte i repots .svelte-kit. Testets egna reload är kvar.
@@ -204,18 +220,7 @@ beforeAll(async () => {
 			}
 		}]
 	}));
-	chrome = spawn(chromePath, [
-		'--headless=new', '--no-sandbox', '--disable-background-networking', '--no-first-run',
-		'--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'
-	], { windowsHide: true, stdio: 'ignore' });
-	let port = '';
-	await until(async () => {
-		port = (await readFile(join(profile!, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0];
-		return port;
-	}, 'Chrome CDP');
-	const targets = await fetch('http://127.0.0.1:' + port + '/json/list').then((response) => response.json()) as
-		{ type: string; webSocketDebuggerUrl: string }[];
-	socket = new WebSocket(targets.find((target) => target.type === 'page')!.webSocketDebuggerUrl);
+	socket = new WebSocket(pageSocket!);
 	await new Promise<void>((resolve, reject) => {
 		socket!.addEventListener('open', () => resolve(), { once: true });
 		socket!.addEventListener('error', reject, { once: true });
