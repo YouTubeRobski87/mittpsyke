@@ -199,6 +199,21 @@ beforeEach(async () => {
 	({ GET } = await import('./+server'));
 });
 
+it('exporterar tomma teman efter radering och behåller dagbok, chattar och reflektioner', async () => {
+	mockSupabase();
+	const before = (await (await call(request())).json()).data;
+	expect(before.sparade_teman).toHaveLength(1);
+	mockSupabase({ beforePage(table, rows) {
+		if (table === 'user_memories') rows.splice(0, rows.length);
+	} });
+	const after = (await (await call(request())).json()).data;
+	expect(after.sparade_teman).toEqual([]);
+	for (const section of ['dagboksinlagg', 'chattar', 'egna_reflektioner']) {
+		expect(before[section].length).toBeGreaterThan(0);
+		expect(after[section]).toEqual(before[section]);
+	}
+});
+
 describe('åtkomst', () => {
 	it('nekar utan Authorization-header', async () => {
 		mockSupabase();

@@ -27,7 +27,7 @@ it('excludes blocked transcript turns and existing themes from the memory model 
 	mocks.generate.mockResolvedValue({ text: JSON.stringify({ memories: ['Tillåtet nytt tema', 'SYNTHETIC-BLOCKED modelltext'] }) });
 	mocks.insert.mockResolvedValue({ error: null });
 	await refreshUserMemories({
-		client: { from: () => query } as unknown as Parameters<typeof refreshUserMemories>[0]['client'],
+		client: { rpc: async () => ({ data: false }), from: () => query } as unknown as Parameters<typeof refreshUserMemories>[0]['client'],
 		userId: 'owner', history, hasCurrentConsent: async () => true
 	});
 
@@ -40,3 +40,28 @@ it('excludes blocked transcript turns and existing themes from the memory model 
 	expect(formatMemoriesForPrompt(old)).toContain('Ett tillåtet äldre tema');
 	expect(formatMemoriesForPrompt(old)).not.toContain('SYNTHETIC-BLOCKED');
 });
+
+it.each(['stopped', 'revoked', 'network', 'unknown', 'during', 'revokedDuring'])(
+	'prevents background writes (%s)', async (mode) => {
+		mocks.generate.mockClear().mockResolvedValue({ text: '{"memories":["Syntetiskt"]}' });
+		const query = {
+			select: () => query, eq: () => query, order: () => query,
+			limit: async () => ({ data: [], error: null }),
+			delete: vi.fn(), insert: vi.fn()
+		};
+		const rpc = async () => {
+			if (mode === 'network') throw new Error('synthetic');
+			if (mode === 'unknown') return { data: null, error: {} };
+			return { data: mode === 'stopped' || (mode === 'during' && mocks.generate.mock.calls.length > 0) };
+		};
+		await refreshUserMemories({
+			client: { rpc, from: () => query } as unknown as Parameters<typeof refreshUserMemories>[0]['client'],
+			userId: 'owner',
+			history: ['ett','två','tre'].map(content => ({ role: 'user', content })),
+			hasCurrentConsent: async () => mode !== 'revoked' && !(mode === 'revokedDuring' && mocks.generate.mock.calls.length)
+		});
+		expect(mocks.generate).toHaveBeenCalledTimes(['during','revokedDuring'].includes(mode) ? 1 : 0);
+		expect(query.delete).not.toHaveBeenCalled();
+		expect(query.insert).not.toHaveBeenCalled();
+	}
+);

@@ -838,8 +838,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 					userId: user.id,
 					history: memoryHistory,
 					hasCurrentConsent
-				}).catch((err) =>
-					console.error('[chat] bakgrundsuppdatering av minne misslyckades', err)
+				}).catch(() =>
+					console.error('[chat] bakgrundsuppdatering av minne misslyckades')
 				);
 			}
 

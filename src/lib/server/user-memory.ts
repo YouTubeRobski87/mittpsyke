@@ -71,6 +71,15 @@ export function shouldRefreshUserMemories(userTurns: number): boolean {
 	return userTurns >= MIN_USER_TURNS_FOR_MEMORY && userTurns % MEMORY_REFRESH_INTERVAL === 0;
 }
 
+async function memoryAllowed(client: SupabaseClient): Promise<boolean> {
+	try {
+		const { data, error } = await client.rpc('chat_memory_stopped');
+		return !error && data === false;
+	} catch {
+		return false;
+	}
+}
+
 /** Läser användarens minnespunkter. Kastar aldrig – returnerar [] vid fel. */
 export async function loadUserMemories(
 	client: SupabaseClient,
@@ -84,14 +93,12 @@ export async function loadUserMemories(
 			.order('created_at', { ascending: false })
 			.limit(MAX_USER_MEMORIES);
 
-		if (error) {
-			console.error('[memory] kunde inte läsa minnen', error);
+		if (error || !data?.length || !(await memoryAllowed(client))) {
 			return [];
 		}
 
 		return ((data ?? []) as UserMemory[]).filter((memory) => !isBlockedChatContent(memory.content));
-	} catch (err) {
-		console.error('[memory] oväntat fel vid läsning av minnen', err);
+	} catch {
 		return [];
 	}
 }
@@ -184,7 +191,7 @@ export async function refreshUserMemories(params: {
 		.map((message) => `${message.role === 'user' ? 'Användare' : 'Stöd'}: ${message.content}`)
 		.join('\n');
 
-	if (!(await params.hasCurrentConsent())) return;
+	if (!(await params.hasCurrentConsent()) || !(await memoryAllowed(client))) return;
 
 	let raw: string;
 	try {
@@ -208,18 +215,15 @@ export async function refreshUserMemories(params: {
 	}
 
 	const memories = parseMemoryList(raw);
-	if (memories.length === 0 || !(await params.hasCurrentConsent())) return;
+	if (memories.length === 0 || !(await params.hasCurrentConsent()) || !(await memoryAllowed(client))) return;
 
 	// Ersätt hela uppsättningen – vi lagrar aldrig fler än MAX_USER_MEMORIES korta teman.
 	const { error: deleteError } = await client.from(MEMORY_TABLE).delete().eq('user_id', userId);
 	if (deleteError) {
-		console.error('[memory] kunde inte rensa gamla minnen', deleteError);
 		return;
 	}
 
 	const rows = memories.map((content) => ({ user_id: userId, content }));
 	const { error: insertError } = await client.from(MEMORY_TABLE).insert(rows);
-	if (insertError) {
-		console.error('[memory] kunde inte spara nya minnen', insertError);
-	}
+	if (insertError) console.error('[memory] kunde inte spara nya minnen');
 }
