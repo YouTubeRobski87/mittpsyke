@@ -49,6 +49,8 @@ it('requires confirmation, handles lost responses and supports keyboard navigati
 			}
 			const calls = () => page.evaluate('window.calls');
 			await page.getByRole('button', { name: 'Radera AI-minnet' }).waitFor();
+			expect(await page.getByText('Ett AI-anrop som redan skickats kan fortfarande slutföras.', { exact: false }).isVisible()).toBe(true);
+			expect(await page.getByText('Din chatthistorik, dagbok, dina reflektioner och övriga uppgifter finns kvar', { exact: false }).isVisible()).toBe(true);
 			await page.keyboard.press('Tab');
 			expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
 			await page.keyboard.press('Enter');

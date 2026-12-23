@@ -62,7 +62,7 @@
 	<h3>AI-minne</h3>
 	<p>Chatten kan spara upp till tio korta teman från dina samtal som stöd i nya chattar.</p>
 	<p>Din chatthistorik, dagbok, dina reflektioner och övriga uppgifter finns kvar när du raderar minnet.
-		Chatten kan fortfarande använda meddelanden i det öppna samtalet. Redan skickade frågor och svar kan inte tas tillbaka.</p>
+		Chatten kan fortfarande använda meddelanden i det öppna samtalet. Ett AI-anrop som redan skickats kan fortfarande slutföras.</p>
 	<p role="status" tabindex="-1" bind:this={result}>{message}</p>
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if stopped}
