@@ -29,7 +29,7 @@ run "$PG_BIN/pg_ctl -D $WORK/data -o '-p $PORT -k $WORK -c listen_addresses=' -l
 psql -h "$WORK" -p "$PORT" -U postgres -X -q -c 'create database export_it'
 psql -h "$WORK" -p "$PORT" -U postgres -X -q -c 'create database account_deletion_it'
 
-# Kontoraderingens test körs i en egen tom databas i samma tillfälliga server.
+# Databaserna delar roller på klusternivå. Kör testfilerna i följd så rollskapandet inte konkurrerar.
 EXPORT_IT_DATABASE_URL="postgresql://postgres@localhost/export_it?host=$WORK&port=$PORT" \
 ACCOUNT_DELETION_IT_DATABASE_URL="postgresql://postgres@localhost/account_deletion_it?host=$WORK&port=$PORT" \
-  npx vitest run tests/integration/export tests/integration/account-deletion "$@"
+  npx vitest run --no-file-parallelism tests/integration/export tests/integration/account-deletion "$@"

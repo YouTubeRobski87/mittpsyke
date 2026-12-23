@@ -25,4 +25,3 @@ export function schemaFiles(ROOT: string = process.cwd()): string[] {
 		...migrations
 	];
 }
-
