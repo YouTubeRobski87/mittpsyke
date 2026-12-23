@@ -75,11 +75,11 @@ function userReferences(): { table: string; column: string; action: string }[] {
 }
 
 function rowsFor(userId: string) {
-	const counts: Record<string, number> = {};
-	for (const ref of userReferences()) {
-		counts[`${ref.table}.${ref.column}`] = Number(psql(`select count(*) from ${ref.table} where ${ref.column} = ${quote(userId)}`));
-	}
-	return counts;
+	const queries = userReferences().map(({ table, column }) => {
+		const identifier = '"' + column.replaceAll('"', '""') + '"';
+		return `select ${quote(table + '.' + column)} as key, count(*) as value from ${table} where ${identifier} = ${quote(userId)}`;
+	});
+	return JSON.parse(psql(`select json_object_agg(key, value) from (${queries.join(' union all ')}) refs`)) as Record<string, number>;
 }
 
 const fkState = () =>
