@@ -93,7 +93,7 @@ function authClient(user: { id: string } | null) {
 let address = 0;
 type Who = 'gäst' | 'inloggad';
 
-function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar> } = {}) {
+function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar>; message?: string } = {}) {
 	address += 1;
 	const cookies =
 		options.cookies ??
@@ -109,7 +109,7 @@ function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar> } 
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 				...(who === 'inloggad' ? { authorization: 'Bearer access-token' } : {})
 			},
-			body: JSON.stringify({ message: USER_TEXT, category: 'G' })
+			body: JSON.stringify({ message: options.message ?? USER_TEXT, category: 'G' })
 		}),
 		getClientAddress: () => `10.9.${Math.floor(address / 250)}.${(address % 250) + 1}`,
 		cookies
@@ -200,9 +200,18 @@ for (const who of ['gäst', 'inloggad'] as const) {
 			}
 		});
 
-		it('timeout → 504', async () => {
+		it('timeout → 504 med ett lugnt svenskt besked', async () => {
 			providerFails(new OpenAI.APIConnectionTimeoutError());
-			expect((await callChat(who)).status).toBe(504);
+			const response = await callChat(who);
+			expect(response.status).toBe(504);
+			expect((await response.json()).error).toBe(
+				'Svaret dröjde för länge, så vi avbröt. Det beror inte på dig. Din text finns kvar, så du kan försöka igen när du vill.'
+			);
+		});
+
+		it('gör inga automatiska omförsök', async () => {
+			await callChat(who);
+			expect(mocks.generateAIText).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
 		});
 
 		it('loggar leverantörens status och felkod men aldrig meddelandet eller råtext', async () => {
@@ -224,6 +233,24 @@ for (const who of ['gäst', 'inloggad'] as const) {
 		});
 	});
 }
+
+describe('/api/chat gästens väntetid', () => {
+	it('begränsas till 30 sekunder totalt', async () => {
+		await callChat('gäst');
+		expect(mocks.generateAIText).toHaveBeenCalledWith(expect.objectContaining({ totalTimeoutMs: 30_000 }));
+	});
+
+	it('krismeddelande får det fasta svaret även när AI-tjänsten ligger nere', async () => {
+		providerFails(new OpenAI.APIConnectionTimeoutError());
+		const response = await callChat('gäst', { message: 'Jag vill ta mitt liv' });
+		const body = await response.json();
+		expect(response.status).toBe(200);
+		expect(body.crisis).toBe(true);
+		expect(body.reply).toContain('112');
+		expect(body.reply).toContain('90101');
+		expect(mocks.generateAIText).not.toHaveBeenCalled();
+	});
+});
 
 describe('/api/chat sessions- och samtyckesfel stoppas före leverantören', () => {
 	it('ogiltig session → 401', async () => {
