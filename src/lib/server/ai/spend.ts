@@ -70,7 +70,9 @@ export function withTimeout<T>(work: Promise<T>): Promise<T> {
 export class SpendLedger {
 	// Räknar alltid den här instansens kostnad. Försvinner databasen gäller
 	// taket fortfarande per instans, utan att det redan använda glöms.
-	private local = { day: '', used: 0 };
+	// `missed` är det som databasen inte har fått veta. Det förs över när den
+	// svarar igen, så att en omstart efter ett avbrott inte glömmer kostnaden.
+	private local = { day: '', used: 0, missed: 0 };
 	private storeUnavailableUntil = 0;
 	private lastWarning = 0;
 
@@ -82,7 +84,7 @@ export class SpendLedger {
 	/** Null betyder att taket är nått och att anropet inte får göras. */
 	async reserve(cost: number, now = Date.now()): Promise<SpendReservation | null> {
 		const day = stockholmTodayKey(new Date(now));
-		if (this.local.day !== day) this.local = { day, used: 0 };
+		if (this.local.day !== day) this.local = { day, used: 0, missed: 0 };
 		const local = this.local;
 		const cap = this.cap();
 		if (local.used + cost > cap) return null;
@@ -90,17 +92,22 @@ export class SpendLedger {
 
 		const store = now >= this.storeUnavailableUntil ? this.primary() : null;
 		let stored = false;
+		let denied = false;
 		if (store) {
 			try {
 				stored = await withTimeout(store.reserve(day, cost, cap));
-				if (!stored) {
-					local.used -= cost;
-					return null;
-				}
+				denied = !stored;
 			} catch (error) {
 				this.storeFailed(error, now);
 			}
 		}
+		// Reservationen har skapat dygnets rad, så nu kan det missade föras över.
+		if (store && (stored || denied)) await this.syncMissed(store, local, now);
+		if (denied) {
+			local.used -= cost;
+			return null;
+		}
+		if (!stored) local.missed += cost;
 
 		let open = true;
 		return {
@@ -109,7 +116,11 @@ export class SpendLedger {
 				open = false;
 				const delta = actual - cost;
 				local.used += delta;
-				if (!store || !stored || delta === 0) return;
+				if (!store || !stored) {
+					local.missed += delta;
+					return;
+				}
+				if (delta === 0) return;
 				try {
 					await withTimeout(store.settle(day, delta));
 				} catch (error) {
@@ -117,6 +128,21 @@ export class SpendLedger {
 				}
 			}
 		};
+	}
+
+	private async syncMissed(store: SpendStore, local: { day: string; missed: number }, now: number) {
+		const missed = local.missed;
+		if (missed === 0) return;
+		// Nollställs före anropet, så att samtidiga anrop inte för över samma belopp.
+		local.missed = 0;
+		try {
+			await withTimeout(store.settle(local.day, missed));
+		} catch (error) {
+			// Överföringen kan ha hunnit sparas. Bara tillägg görs om, för då kan
+			// felet bara ge en för hög summa och aldrig en för låg.
+			if (missed > 0) local.missed += missed;
+			this.storeFailed(error, now);
+		}
 	}
 
 	private storeFailed(error: unknown, now: number) {

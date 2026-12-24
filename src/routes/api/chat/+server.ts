@@ -38,7 +38,7 @@ import { recordMeaningfulReflectionMilestones } from '$lib/server/funnel-events'
 import { buildSupportChatSafetyInstructions } from '$lib/server/ai/safety-instructions';
 import { RateLimiter } from '$lib/server/rate-limit';
 import { resolveClientAddress } from '$lib/server/client-address';
-import { aiQuotaResponseParts, consumeAIQuota, type AIQuotaSubject } from '$lib/server/ai-quota';
+import { AI_QUOTA_HELP_LINE, aiQuotaResponseParts, consumeAIQuota, type AIQuotaSubject } from '$lib/server/ai-quota';
 import { AI_BUDGET_ERROR_CODE } from '$lib/server/ai/spend';
 import { buildTopicHintInstruction, getTopicHint } from '$lib/ai/chat-topics';
 import { normalizeCategory, type SupportCategory } from '$lib/ai/chat-categories';
@@ -897,7 +897,7 @@ export const POST: RequestHandler = async (event) => {
 			return json(body, { status: 429, headers });
 		}
 		if (err instanceof AITextGenerationError && err.code === 'quota') {
-			return errorResponse('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.', 503);
+			return errorResponse(`Chatten är tillfälligt otillgänglig. Försök gärna igen senare. ${AI_QUOTA_HELP_LINE}`, 503);
 		}
 		return errorResponse('Något gick fel just nu. Försök gärna igen om en liten stund.', 500);
 	}

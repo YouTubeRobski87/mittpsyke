@@ -109,6 +109,20 @@ describe('/api/chat begränsningar bakom Render', () => {
 		expect((await crisis.json()).crisis).toBe(true);
 	});
 
+	it('visar mänskliga kontaktvägar vid varje gräns och när leverantörens kvot är slut', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		for (const text of Object.values(AI_QUOTA_MESSAGES)) {
+			expect(text).toContain('90101');
+			expect(text).toContain('112');
+		}
+		mocks.generateAIText.mockRejectedValue(new AITextGenerationError('quota', 'slut', { providerStatus: 429, providerCode: 'insufficient_quota' }));
+		const response = await guestChat('203.0.113.61');
+		expect(response.status).toBe(503);
+		const { error } = await response.json();
+		expect(error).toContain('90101');
+		expect(error).toContain('112');
+	});
+
 	it('gör ett enda försök hos leverantören per räknat anrop', async () => {
 		await guestChat('203.0.113.70');
 		expect(mocks.generateAIText.mock.calls[0][0]).toMatchObject({ maxRetries: 0 });

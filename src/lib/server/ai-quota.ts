@@ -295,7 +295,7 @@ export const AI_QUOTA_HELP_LINE =
 	'Behöver du prata med någon nu kan du ringa Mind Självmordslinjen på 90101, dygnet runt. Vid akut fara, ring 112.';
 
 export const AI_QUOTA_MESSAGES: Record<AIQuotaScope, string> = {
-	minute: 'Du skickar lite för snabbt. Vänta en minut och försök igen. Din text finns kvar.',
+	minute: `Du skickar lite för snabbt. Vänta en minut och försök igen. Din text finns kvar. ${AI_QUOTA_HELP_LINE}`,
 	day: `Du har nått dagens gräns för AI-svar. Du kan fortsätta i morgon. Din text finns kvar. ${AI_QUOTA_HELP_LINE}`,
 	global: `AI-svaren är pausade en stund eftersom tjänsten har nått sin gräns för i dag. Försök igen senare. ${AI_QUOTA_HELP_LINE}`
 };

@@ -18,7 +18,9 @@ class FakeStore implements SpendStore {
 		return true;
 	}
 	async settle(day: string, delta: number) {
-		this.days.set(day, Math.max(0, (this.days.get(day) ?? 0) + delta));
+		// Som i databasen: bara en rad som redan finns ändras.
+		const used = this.days.get(day);
+		if (used !== undefined) this.days.set(day, Math.max(0, used + delta));
 	}
 	get total() {
 		return [...this.days.values()].reduce((a, b) => a + b, 0);
@@ -141,6 +143,40 @@ describe('huvudbok', () => {
 		await r!.settle(10);
 		expect(await ledger.reserve(20, NOW)).not.toBeNull();
 		expect(warn).toHaveBeenCalled();
+		warn.mockRestore();
+	});
+	it('för över det som användes under ett databasavbrott, så att en omstart inte glömmer det', async () => {
+		const store = new FakeStore();
+		let up = true;
+		const flaky: SpendStore = {
+			reserve: (...a) => (up ? store.reserve(...a) : Promise.reject(new Error('nere'))),
+			settle: (...a) => (up ? store.settle(...a) : Promise.reject(new Error('nere')))
+		};
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const ledger = new SpendLedger(() => flaky, () => 100);
+		up = false;
+		const r = await ledger.reserve(70, NOW);
+		await r!.settle(60);
+		up = true;
+		expect(await ledger.reserve(10, NOW)).not.toBeNull();
+		expect(store.total).toBe(70);
+		// Ny instans efter omstart: bara 30 återstår av dygnets 100.
+		expect(await new SpendLedger(() => flaky, () => 100).reserve(31, NOW)).toBeNull();
+		warn.mockRestore();
+	});
+	it('för aldrig över samma avbrott två gånger', async () => {
+		const store = new FakeStore();
+		let up = false;
+		const flaky: SpendStore = {
+			reserve: (...a) => (up ? store.reserve(...a) : Promise.reject(new Error('nere'))),
+			settle: (...a) => (up ? store.settle(...a) : Promise.reject(new Error('nere')))
+		};
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const ledger = new SpendLedger(() => flaky, () => 1000);
+		await ledger.reserve(70, NOW);
+		up = true;
+		await Promise.all([ledger.reserve(10, NOW), ledger.reserve(10, NOW), ledger.reserve(10, NOW)]);
+		expect(store.total).toBe(100);
 		warn.mockRestore();
 	});
 	it('räknar av varje reservation högst en gång', async () => {

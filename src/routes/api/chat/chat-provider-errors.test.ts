@@ -173,7 +173,7 @@ for (const who of ['gäst', 'inloggad'] as const) {
 
 			expect(response.status).toBe(503);
 			expect(body.error).not.toBe(OVERLOADED);
-			expect(body.error).toBe('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.');
+			expect(body.error).toContain('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.');
 			expect(JSON.stringify(body)).not.toMatch(/quota|openai|sk-/i);
 			expect(mocks.generateAIText).toHaveBeenCalledTimes(1);
 		});
