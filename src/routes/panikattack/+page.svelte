@@ -10,9 +10,9 @@
 	{@html `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',
-		name: 'Hjälp vid panikattacker – prata anonymt',
+		name: 'Hjälp vid panikattacker – chatta med AI utan konto',
 		url: 'https://mittpsyke.se/panikattack',
-		description: 'Få stöd för panikattacker och plötslig rädsla. Prata anonymt med AI-baserat samtalsstöd dygnet runt.',
+		description: 'Få stöd vid panikattacker och plötslig rädsla. Chatta med AI-baserat samtalsstöd utan konto. Inte vård eller akut hjälp – vid akut fara ring 112.',
 		about: { '@type': 'Thing', name: 'Panikattack' },
 		dateModified: '2026-03-14',
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
@@ -23,10 +23,10 @@
 	<div class="page-container">
 		<!-- Hero Section -->
 		<header class="hero">
-			<h1>Hjälp vid panikattacker – prata anonymt</h1>
+			<h1>Hjälp vid panikattacker – chatta med AI utan konto</h1>
 			<p>
 				En panikattack slår till utan varning – kronpulsering, andetäppa, dödskänsla, en överflödande känsla av att förlora kontrollen.
-				Det kan kännas livsfarligt även om det inte är det. Det du upplever är mycket verkligt, och du är inte galen eller svag.
+				Det kan kännas livsfarligt. Det du upplever är verkligt, och du är inte galen eller svag. Symtomen kan också likna andra medicinska tillstånd, och varken du eller en AI kan avgöra orsaken säkert.
 				MittPsyke kan vara en ankare när panik tar över – ett ställe att vända till när du behöver lugn stöd och perspektiv.
 			</p>
 		</header>
@@ -44,8 +44,8 @@
 			<section class="section">
 				<p>
 					Här kan du komma när panik överväldiger dig. Du behöver inte vänta tills du är lugn för att söka hjälp.
-					Du kan prata medan ditt hjärta slår fort, medan andningen är kort, precis här och nu. Samtalsstödet är utformat för att
-					ge konkret lugn, alternativ för andning, och en stabil närvaro medan du återfinner jämvikten.
+					Du kan prata medan ditt hjärta slår fort, medan andningen är kort, precis här och nu. AI-chatten kan föreslå andningsövningar
+					och hjälpa dig sätta ord på det som händer medan du försöker hitta ro. Den ger ingen medicinsk bedömning.
 				</p>
 			</section>
 		</div>
@@ -57,8 +57,13 @@
 
 		<!-- Additional Support Info -->
 		<aside class="callout" aria-label="Viktigt att veta">
-			<h2>Panikattacker går över</h2>
-			<p>Även när det känns omöjligt och evigt, så passerar panikattacker – i regel inom 15-30 minuter. Du är inte i fara. Din kropp försöker skydda dig. MittPsyke kan guida dig genom det.</p>
+			<h2>Panikattacker brukar klinga av</h2>
+			<p>Även när det känns omöjligt och evigt brukar en panikattack klinga av efter en stund, men hur länge och hur det känns varierar. Du kan använda AI-chatten för att sätta ord på det som händer, men den ersätter inte vård.</p>
+		</aside>
+
+		<aside class="callout" aria-label="Vårdråd och akut hjälp">
+			<h2>Osäker på om det är panik?</h2>
+			<p>Bröstsmärta, andnöd, domningar och yrsel kan likna en panikattack men också bero på andra tillstånd, till exempel i hjärta eller lungor. MittPsyke och AI-chatten kan inte avgöra orsaken. Ring <strong>1177</strong> för vårdråd om du är osäker. Vid akut fara, stark bröstsmärta eller andnöd som inte går över: ring <strong>112</strong>.</p>
 		</aside>
 
 		<aside class="callout" aria-label="Vidare stöd">

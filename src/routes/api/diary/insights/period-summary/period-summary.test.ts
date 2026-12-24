@@ -172,6 +172,10 @@ describe('sammanfattning', () => {
 		]);
 		expect(result.paragraphs[1][1].sources[0].entryId).toBe('entry-4');
 		expect(result.question).toBe('Vad gör stunderna vid sjön för dig?');
+		expect(result.context).toEqual({
+			ai_summary: 'Du skriver om sömn.\n\nDu skrev [citat utelämnat].',
+			ai_question: goodAnswer.question
+		});
 		expect(result.basis.entryCount).toBe(5);
 		expect(result.identity).toEqual({
 			summary_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
@@ -183,6 +187,19 @@ describe('sammanfattning', () => {
 		const sent = JSON.parse(request.messages[0].content);
 		expect(sent.map((entry: { text: string }) => entry.text)).toEqual(texts);
 		expect(request.messages[0].content).not.toContain(userId());
+	});
+
+	it('utesluter även omarkerade utdrag ur sparversionen av både text och fråga', async () => {
+		const { input } = await preview();
+		mocks.generate.mockResolvedValueOnce({ text: JSON.stringify({
+			paragraphs: ['Du skriver om sömn [1].', 'Jag vill komma ihåg stunden vid sjön [5].'],
+			question: 'Vad betyder Jag vill komma ihåg stunden vid sjön?'
+		}) });
+		const result = await (await call('POST', input)).json();
+		expect(result.context).toEqual({
+			ai_summary: 'Du skriver om sömn.\n\n[dagboksutdrag utelämnat]',
+			ai_question: '[dagboksutdrag utelämnat]'
+		});
 	});
 
 	it('skickar aldrig anteckningar som valts bort och kontrollerar svaret mot resten', async () => {

@@ -1,17 +1,17 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { sveltekit } from '@sveltejs/kit/vite';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import tailwindcss from '@tailwindcss/vite';
+import { createIsolatedKitServer, warmRoutes } from './support/isolated-kit-server';
 import { chromium, type Page } from 'playwright-core';
-import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { HEALTH_CONSENT_STORAGE_KEY, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION, createHealthConsentRecord } from '$lib/consent';
 import { buildProgressAnalysis } from '$lib/server/progress-analysis';
 import { parseProgressPeriod } from '$lib/server/progress-rows';
 
 async function exerciseReflections(page: Page) {
+	// Inställningsfliken öppnades sist. Testa interaktion i den aktiva fliken.
+	await page.bringToFront();
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	const card = page.getByTestId('period-summary');
 	const button = (name: string) => card.getByRole('button', { name, exact: true });
 	const identity = {
@@ -19,14 +19,15 @@ async function exerciseReflections(page: Page) {
 		first_date: '2026-08-01', last_date: '2026-08-05'
 	};
 	const basis = { entryCount: 5, availableCount: 5, firstDate: identity.first_date, lastDate: identity.last_date };
-	let saved: { content: string } | null = null;
+	const context = { ai_summary: 'Testtext', ai_question: 'Vad vill du minnas?' };
+	let saved: { content: string; ai_summary: string | null; ai_question: string | null } | null = null;
 	const methods: string[] = [];
 	await page.route('**/api/diary/insights/period-summary', route => route.fulfill({
 		json: route.request().method() === 'GET' ? {
 			...basis, snapshotId: 'snapshot', entries: Array.from({ length: 5 }, (_, i) => ({
 				ref: i + 1, entryId: 'item-' + i, date: '2026-08-0' + (i + 1), mood: null, text: 'Syntetisk anteckning ' + i
 			}))
-		} : { identity, basis, paragraphs: [[{ text: 'Testtext' }]], question: 'Vad vill du minnas?' }
+		} : { identity, basis, context, paragraphs: [[{ text: 'Testtext' }]], question: 'Vad vill du minnas?' }
 	}));
 	await page.route('**/api/diary/insights/reflections**', route => {
 		const request = route.request();
@@ -36,8 +37,12 @@ async function exerciseReflections(page: Page) {
 		const data = request.postDataJSON();
 		expect(data.summary_id).toBe(identity.summary_id);
 		expect(data).not.toHaveProperty('question');
-		if (method === 'POST') expect(data).toEqual({ ...identity, content: 'Syntetiskt svar' });
-		saved = method === 'DELETE' ? null : { ...identity, content: data.content };
+		const optedIn = methods.filter(m => m === 'POST').length === 2;
+		if (method === 'POST') expect(data).toEqual({ ...identity, content: 'Syntetiskt svar',
+			...(optedIn ? { context: { save: true, ...context } } : {}) });
+		if (data.remove_context) expect(data).toEqual({ summary_id: identity.summary_id, remove_context: true });
+		saved = method === 'DELETE' ? null : { ...identity, content: data.content ?? saved?.content,
+			...(data.remove_context || !optedIn ? { ai_summary: null, ai_question: null } : context) };
 		return route.fulfill({ json: saved ?? {} });
 	});
 
@@ -49,6 +54,8 @@ async function exerciseReflections(page: Page) {
 	const field = card.getByRole('textbox', { name: 'Min egen reflektion' });
 	await field.fill('Syntetiskt svar');
 	expect(await field.evaluate(e => e.getBoundingClientRect().right <= innerWidth)).toBe(true);
+	const choice = card.getByRole('checkbox', { name: /Spara även/ });
+	expect(await choice.isChecked()).toBe(false);
 	expect(methods).toEqual([]);
 	await button('Spara reflektion').click();
 	await card.getByText('Reflektionen är sparad.').waitFor();
@@ -68,6 +75,8 @@ async function exerciseReflections(page: Page) {
 	expect(await field.inputValue()).toBe('');
 	expect(await card.getByText('Mobilredigering', { exact: true }).count()).toBe(0);
 	await field.fill('Syntetiskt svar');
+	expect(await choice.isChecked()).toBe(false);
+	await choice.check();
 	await button('Spara reflektion').click();
 	await savedText.waitFor();
 	await button('Dölj texten').click();
@@ -75,16 +84,27 @@ async function exerciseReflections(page: Page) {
 	await button('Mina sparade reflektioner').click();
 	await card.getByRole('button', { name: /Återblick.*2026/ }).click();
 	await card.getByText('Syntetiskt svar').waitFor();
+	await card.getByText(context.ai_question).waitFor();
+	const summary = card.locator('details').filter({ hasText: 'AI:s återblick' });
+	expect(await summary.locator('p').isVisible()).toBe(false);
+	await summary.locator('summary').press('Enter');
+	await summary.getByText(context.ai_summary).waitFor();
+	await summary.locator('summary').press('Enter');
 	await button('Redigera').click();
 	await field.fill('Ändrat svar');
 	await button('Spara reflektion').click();
 	await card.getByText('Ändrat svar').waitFor();
+	await button('Radera AI-sammanhang').click();
+	await button('Ja, radera sammanhanget').click();
+	await card.getByText(/finns inte sparade/).waitFor();
+	expect(await card.getByText(context.ai_question).count()).toBe(0);
+	expect(await card.getByText('Ändrat svar').isVisible()).toBe(true);
 	await button('Radera').click();
 	await button('Avbryt').click();
 	await button('Radera').click();
 	await button('Ja, radera').click();
 	await card.getByText('Du har inga sparade reflektioner.').waitFor();
-	expect(methods).toEqual(['POST', 'PATCH', 'DELETE', 'POST', 'GET', 'PATCH', 'DELETE']);
+	expect(methods).toEqual(['POST', 'PATCH', 'DELETE', 'POST', 'GET', 'PATCH', 'PATCH', 'DELETE']);
 	await button('Dölj sparade reflektioner').click();
 }
 
@@ -94,7 +114,26 @@ it('sparar, visar, redigerar och raderar ett svar från en genererad återblick'
 it('tömmer Återblick i den gamla fliken och läser den igen först efter nytt samtycke',
 	() => runProgressScenario('withdrawal'), 90000);
 
-async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
+// Håll kall Vite-kompilering utanför scenariots tidsgräns. Varje test får
+// fortfarande en egen server, nytt samtyckestillstånd och en ny webbläsare.
+type Scenario = 'reflection' | 'withdrawal';
+let runProgressScenario: (scenario: Scenario) => Promise<void>;
+let cleanup: (() => Promise<void>) | undefined;
+
+beforeEach(async () => {
+	const fixture = await prepareProgressFixture();
+	cleanup = fixture.close;
+	await warmRoutes(fixture.base, ['/framsteg?tab=insights']);
+	runProgressScenario = fixture.run;
+}, 120_000);
+
+afterEach(async () => {
+	const close = cleanup;
+	cleanup = undefined;
+	await close?.();
+}, 30_000);
+
+async function prepareProgressFixture() {
 	let consent: ReturnType<typeof createHealthConsentRecord> | null = null;
 	const timelineReads: unknown[] = [];
 	let pending = false;
@@ -121,16 +160,10 @@ async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 	});
 
 	const fixtureDir = await mkdtemp(join(tmpdir(), 'mittpsyke-progress-consent-'));
-	const server = await createServer({
-		configFile: false,
-		cacheDir: join(fixtureDir, 'vite'),
-		envDir: fixtureDir,
-		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0 },
-		optimizeDeps: { entries: ['src/routes/+layout.svelte', 'src/routes/framsteg/+page.svelte'] },
-		plugins: [tailwindcss(), await sveltekit({
-			outDir: join(fixtureDir, 'kit'), preprocess: vitePreprocess()
-		}), {
+	const { server, base } = await createIsolatedKitServer({
+		tempDir: fixtureDir,
+		optimizeEntries: ['src/routes/+layout.svelte', 'src/routes/framsteg/+page.svelte'],
+		plugins: [{
 			name: 'progress-health-consent-fixture',
 			enforce: 'pre',
 			load(id) {
@@ -215,11 +248,7 @@ async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 		}]
 	});
 	let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
-	try {
-		await server.listen();
-		const address = server.httpServer?.address();
-		if (!address || typeof address === 'string') throw new Error('Missing fixture address');
-		const base = `http://127.0.0.1:${address.port}`;
+	async function run(scenario: Scenario) {
 		browser = await chromium.launch({
 			executablePath: process.env.CHROME_BIN ?? (process.platform === 'win32'
 				? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome')
@@ -515,11 +544,13 @@ async function runProgressScenario(scenario: 'reflection' | 'withdrawal') {
 		await insights.evaluate('window.changeAccount(null)');
 		await card.waitFor({ state: 'detached' });
 		expect(await confirmed.count()).toBe(0);
-	} finally {
+	}
+	async function close() {
 		releaseRead();
 		await browser?.close();
 		await server.close();
 		if (dirname(resolve(fixtureDir)) !== resolve(tmpdir())) throw new Error('Unexpected fixture directory');
 		await rm(fixtureDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
 	}
+	return { base, run, close };
 }

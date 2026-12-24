@@ -1,6 +1,7 @@
+import { isPrivateLocation } from '$lib/analytics-boundary'
 import { createServerClient } from '@supabase/ssr'
 import { env as publicEnv } from '$env/dynamic/public'
-import { redirect, type Handle } from '@sveltejs/kit'
+import { isRedirect, redirect, type Handle } from '@sveltejs/kit'
 import { sequence } from '@sveltejs/kit/hooks'
 import { SIGN_UP_COMPLETED_COOKIE } from '$lib/sign-up-event'
 import { getSessionUser } from '$lib/server/admin-auth'
@@ -155,14 +156,32 @@ const privateRoute = /^\/(?:api|admin|auth|analys|avregistrera|chat|checkin|dagb
 export const securityHeaders: Handle = async ({ event, resolve }) => {
 	const route = event.route.id ?? event.url.pathname
 	// Läs före resolve eftersom sessionen kan förnyas eller rensas under anropet.
-	const privateRequest = route === '/' || privateRoute.test(route) ||
-		event.request.headers.has('authorization') ||
+	const sessionRequest = event.request.headers.has('authorization') ||
 		event.cookies.getAll().some(({ name }) =>
 			name.startsWith('sb-') || name === SIGN_UP_COMPLETED_COOKIE
 		)
-	const response = await resolve(event)
+	const protectedDocument = sessionRequest || isPrivateLocation(event.url) || privateRoute.test(route)
+	let response: Response
+	try {
+		response = await resolve(event, {
+			// Även HttpOnly-sessioner måste stoppa klienten före första skriptförsöket.
+			transformPageChunk: ({ html }) => sessionRequest || event.locals.privateLayout
+				? html.replace(/<html(?=[\s>])/i, '<html data-private-session')
+				: html
+		})
+	} catch (error) {
+		// Äldre adresser kan omdirigeras innan SvelteKit skapar ett svar.
+		// Behåll ramverkets egen hantering av siddata och formulär.
+		if (!protectedDocument || event.isDataRequest || event.request.method !== 'GET' || !isRedirect(error)) throw error
+		response = new Response(null, { status: error.status, headers: { location: error.location } })
+	}
 
-	if (privateRequest || event.locals.privateLayout || response.headers.has('set-cookie')) {
+	// En tidigare anonym HTML-sida får inte återanvändas med en sessionscookie.
+	if (response.headers.get('content-type')?.includes('text/html')) {
+		response.headers.append('Vary', 'Cookie, Authorization')
+	}
+
+	if (route === '/' || protectedDocument || event.locals.privateLayout || response.headers.has('set-cookie')) {
 		response.headers.set('cache-control', 'private, no-store')
 	}
 
@@ -179,20 +198,24 @@ export const securityHeaders: Handle = async ({ event, resolve }) => {
 		? new URL(supabaseUrl).host
 		: '*.supabase.co'
 
+	const blockAnalytics = protectedDocument || event.locals.privateLayout || response.status >= 400
 	const csp = [
 		// Standard
 		"default-src 'self'",
 		// Scripts: self + godkända analysleverantörer
+		blockAnalytics ? "script-src 'self' 'unsafe-inline'" :
 		`script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://www.rampify.dev`,
 		// Styles: self + unsafe-inline (Tailwind/Svelte)
 		"style-src 'self' 'unsafe-inline'",
 		// Bilder: GA4 skickar en del träffar som bildanrop till googletagmanager.com (/td, /a)
+		blockAnalytics ? `img-src 'self' data: blob: https://${supabaseHost} https://*.supabase.co https://*.storage.supabase.co` :
 		`img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.googletagmanager.com https://www.google.se https://*.google.com https://${supabaseHost} https://*.supabase.co https://*.storage.supabase.co`,
 		// Fonts (lokala)
 		"font-src 'self'",
 		// Media (video): self + blob för inspelad förhandsvisning + Supabase storage för sparade videor
 		`media-src 'self' blob: https://${supabaseHost} https://*.supabase.co https://*.storage.supabase.co`,
 		// API-anrop
+		blockAnalytics ? `connect-src 'self' https://${supabaseHost} wss://${supabaseHost}` :
 		`connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://region1.analytics.google.com https://region1.google-analytics.com https://www.googletagmanager.com https://*.googletagmanager.com https://stats.g.doubleclick.net https://www.rampify.dev`,
 		// Frames
 		"frame-src 'none'",
@@ -214,7 +237,7 @@ export const securityHeaders: Handle = async ({ event, resolve }) => {
 	response.headers.set('X-Content-Type-Options', 'nosniff')
 
 	// Referrer-Policy
-	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+	response.headers.set('Referrer-Policy', blockAnalytics ? 'strict-origin' : 'strict-origin-when-cross-origin')
 
 	// Permissions-Policy
 	// camera + microphone tillåts för egen origin (self) — krävs för videodagboken.
@@ -262,8 +285,8 @@ const supabaseAuth: Handle = async ({ event, resolve }) => {
 
 // Kör säkerhetsheaders först, sedan Supabase auth
 export const handle = sequence(
+	securityHeaders,
 	legacyPathRedirects,
 	seoHeadCleanup,
-	securityHeaders,
 	supabaseAuth
 )

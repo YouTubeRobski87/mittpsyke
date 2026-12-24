@@ -19,7 +19,7 @@ import { readAllPages } from '$lib/server/export-pagination';
 export const AI_CONSENT_EXPORT_COLUMNS = ['scope', 'status', 'policy_version', 'granted_at', 'revoked_at', 'updated_at'] as const;
 export const FORUM_REPORT_EXPORT_COLUMNS = ['id', 'reason', 'details', 'created_at'] as const;
 
-export const REFLECTION_EXPORT_COLUMNS = ['summary_id', 'generated_at', 'first_date', 'last_date', 'content'] as const;
+export const REFLECTION_EXPORT_COLUMNS = ['summary_id', 'generated_at', 'first_date', 'last_date', 'content', 'ai_summary', 'ai_question'] as const;
 
 type Row = Record<string, unknown>;
 

@@ -16,7 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/public', () => ({ env: {} }));
 
-const { securityHeaders } = await import('./hooks.server');
+const { securityHeaders, legacyPathRedirects } = await import('./hooks.server');
 
 type ResolveResult = {
 	headers: Headers;
@@ -41,6 +41,22 @@ function buildEvent(opts: {
 		cookies: { getAll: () => opts.cookies ?? [] }
 	} as never;
 }
+
+describe('Analysgräns för dokument', () => {
+	it.each(['/login', '/register', '/registrera', '/aterstall-losenord', '/auth/callback',
+		'/guider?code=test', '/%6cogin', '/dashboard/installningar', '/dataintrang',
+		'/anonyma-berattelser/dela', '/nar-familjen-ar-i-kris', '/guider'])('%s skyddas', async pathname => {
+		const response = await securityHeaders({
+			event: buildEvent({ pathname, cookies: pathname === '/guider' ? [{ name: 'sb-session', value: 'test' }] : [] }),
+			resolve: async () => publicCacheResponse()
+		});
+		const csp = response.headers.get('content-security-policy');
+		expect(csp).toContain("script-src 'self'");
+		expect(csp).not.toMatch(/google|rampify|doubleclick/);
+		expect(response.headers.get('referrer-policy')).toBe('strict-origin');
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+	});
+});
 
 function publicCacheResponse(): Response {
 	return new Response(null, {
@@ -133,6 +149,37 @@ describe('sessionscookie-timing: set-cookie under resolve()', () => {
 			}
 		});
 		expect(r.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it.each(['/dashboard', '/hem', '/ai', '/b', '/e'])('behåller skydd vid omdirigering från %s', async pathname => {
+		const event = buildEvent({ pathname });
+		const response = await securityHeaders({
+			event,
+			resolve: async () => legacyPathRedirects({ event, resolve: async () => publicCacheResponse() })
+		});
+		expect(response.status).toBe(301);
+		expect(response.headers.get('location')).toMatch(/^\/(dashboard|chat|skriv)/);
+		expect(response.headers.get('referrer-policy')).toBe('strict-origin');
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		expect(response.headers.get('content-security-policy')).not.toMatch(/rampify|google/);
+	});
+
+	it.each(['cookie', 'layout', 'authorization', 'anonymous'])('SSR-markerar sessionen före hydrering (%s)', async kind => {
+		const response = await securityHeaders({
+			event: buildEvent({
+				pathname: '/guider',
+				cookies: kind === 'cookie' ? [{ name: 'sb-test.0', value: 'synthetic' }] : [],
+				privateLayout: kind === 'layout',
+				authorization: kind === 'authorization' ? 'Bearer synthetic' : undefined
+			}),
+			resolve: async (_, options) => {
+				const html = await options?.transformPageChunk?.({ html: '<html lang="sv">', done: true });
+				return new Response(html, { headers: { 'content-type': 'text/html', vary: 'Accept-Encoding' } });
+			}
+		});
+		expect(await response.text()).toBe(kind === 'anonymous' ? '<html lang="sv">' : '<html data-private-session lang="sv">');
+		expect(response.headers.get('vary')).toBe('Accept-Encoding, Cookie, Authorization');
+		expect(response.headers.get('content-security-policy')?.includes('rampify')).toBe(kind === 'anonymous');
 	});
 
 	it('privateLayout-flagga skyddar oavsett route', async () => {

@@ -13,7 +13,6 @@
 		trackDiaryEntryCreated,
 		trackDiaryEntryDeleted,
 		trackDiaryEntryUpdated,
-		trackDiaryPageOpenedFromHoroscope,
 		trackSignupCompleted
 	} from '$lib/analytics';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
@@ -1403,11 +1402,6 @@
 		// Track signup completion if coming from welcome flow
 		if ($page.url.searchParams.get('welcome') === 'true') {
 			trackSignupCompleted();
-		}
-
-		// Track diary page opened from horoscope source
-		if ($page.url.searchParams.get('from') === 'horoscope') {
-			trackDiaryPageOpenedFromHoroscope();
 		}
 
 		const prefill =

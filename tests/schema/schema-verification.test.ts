@@ -1,5 +1,6 @@
 // Tester för schemakontrollen (scripts/check-schema.mjs).
-// Statiska kontroller mot repot. Ingen databas eller nätverk används.
+// Statiska kontroller mot repot. Ingen databas eller nätverk används;
+// live-läget testas mot en fejkad fetch.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import {
 	classifyProbe,
 	evaluateSchema,
 	loadLiveSchema,
+	missingColumnFromMessage,
 	LEGACY_UNDECLARED_TABLES,
 	collectCodeTables,
 	collectDeclaredTables,
@@ -187,55 +189,138 @@ describe('schemakontroll: bedömning och undantag', () => {
 });
 
 describe('schemakontroll: PostgREST-provning', () => {
-	it('klassar svar korrekt', () => {
+	it('klassar svar korrekt och räknar bara 42501 som befintlig utan läsrätt', () => {
 		expect(classifyProbe(404, 'PGRST205')).toBe('missing');
 		expect(classifyProbe(400, '42P01')).toBe('missing');
 		expect(classifyProbe(401, '42501')).toBe('no_access');
-		expect(classifyProbe(403, undefined)).toBe('no_access');
 		expect(classifyProbe(200, undefined)).toBe('visible');
+		// Ogiltig nyckel eller annat fel får aldrig tolkas som att tabellen finns
+		expect(classifyProbe(401, undefined)).toBe('unknown');
+		expect(classifyProbe(403, undefined)).toBe('unknown');
+		expect(classifyProbe(404, undefined)).toBe('unknown');
 		expect(classifyProbe(500, undefined)).toBe('unknown');
 		expect(classifyProbe(0, undefined)).toBe('unknown');
 	});
 
-	it('läser med anon-nyckeln och provar bara tabeller som inte syns i OpenAPI', async () => {
+	it('läser kolumnnamnet ur Postgres fel 42703', () => {
+		expect(missingColumnFromMessage('column diary.finnsinte does not exist')).toBe('finnsinte');
+		expect(missingColumnFromMessage('column "x" does not exist')).toBe('x');
+		expect(missingColumnFromMessage('permission denied for table diary')).toBeUndefined();
+		expect(missingColumnFromMessage(undefined)).toBeUndefined();
+	});
+
+	type Probe = { status: number; body: Record<string, unknown> };
+	async function runLive(
+		respond: (table: string, select: string[]) => Probe,
+		code: Map<string, Set<string>>,
+		columns: Map<string, Map<string, Set<string>>>
+	) {
 		const calls: { url: string; headers: Record<string, string> }[] = [];
-		const json = (status: number, body: unknown) =>
-			({ ok: status < 300, status, json: async () => body }) as Response;
 		const fakeFetch = (async (url: string, init?: { headers?: Record<string, string> }) => {
 			calls.push({ url, headers: init?.headers ?? {} });
-			if (url.endsWith('/rest/v1/')) return json(200, { definitions: { diary: { properties: { id: {}, text: {} } } } });
-			if (url.includes('/creative_moments?')) return json(404, { code: 'PGRST205' });
-			if (url.includes('/user_ai_consents?')) return json(401, { code: '42501' });
-			return json(500, {});
+			const parsed = new URL(url);
+			const table = decodeURIComponent(parsed.pathname.split('/').pop() ?? '');
+			const select = (parsed.searchParams.get('select') ?? '').split(',');
+			const { status, body } = respond(table, select);
+			return { ok: status < 300, status, json: async () => body } as Response;
 		}) as unknown as typeof fetch;
 
 		const previous = { url: process.env.PUBLIC_SUPABASE_URL, key: process.env.PUBLIC_SUPABASE_ANON_KEY };
 		process.env.PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
 		process.env.PUBLIC_SUPABASE_ANON_KEY = 'publik-anon-nyckel';
 		try {
-			const code = new Map([
-				['diary', new Set(['a.ts'])],
-				['creative_moments', new Set(['b.ts'])],
-				['user_ai_consents', new Set(['c.ts'])],
-				['flaky', new Set(['d.ts'])]
-			]);
-			const { schema, absentStatus } = await loadLiveSchema(code, fakeFetch);
-			expect([...schema.keys()]).toEqual(['diary']);
-			expect(Object.fromEntries(absentStatus)).toEqual({
-				creative_moments: 'missing',
-				user_ai_consents: 'no_access',
-				flaky: 'unknown'
-			});
-			expect(calls.some((c) => c.url.includes('/diary?'))).toBe(false);
-			for (const call of calls) expect(call.headers.apikey).toBe('publik-anon-nyckel');
-			// Provningen hämtar aldrig rader
-			for (const call of calls.filter((c) => c.url.includes('?'))) expect(call.url).toContain('limit=0');
+			return { ...(await loadLiveSchema(code, columns, fakeFetch)), calls };
 		} finally {
 			if (previous.url === undefined) delete process.env.PUBLIC_SUPABASE_URL;
 			else process.env.PUBLIC_SUPABASE_URL = previous.url;
 			if (previous.key === undefined) delete process.env.PUBLIC_SUPABASE_ANON_KEY;
 			else process.env.PUBLIC_SUPABASE_ANON_KEY = previous.key;
 		}
+	}
+
+	const files = (f: string) => new Set([f]);
+	const cols = (...names: string[]) => new Map(names.map((n) => [n, files('x.ts')]));
+
+	it('provar tabeller och kolumner utan OpenAPI, även utan läsrätt för anon', async () => {
+		// Fejkdatabas: diary är läsbar, forum_threads finns men anon saknar läsrätt
+		const db: Record<string, string[]> = { diary: ['id', 'text'], forum_threads: ['id', 'title'] };
+		const readable = new Set(['diary']);
+		const respond = (table: string, select: string[]): Probe => {
+			if (!db[table]) return { status: 404, body: { code: 'PGRST205' } };
+			const missing = select.find((c) => c !== '*' && !db[table].includes(c));
+			if (missing) return { status: 400, body: { code: '42703', message: `column ${table}.${missing} does not exist` } };
+			if (!readable.has(table)) return { status: 401, body: { code: '42501' } };
+			return { status: 200, body: [] as unknown as Record<string, unknown> };
+		};
+		const code = new Map([
+			['diary', files('a.ts')],
+			['forum_threads', files('b.ts')],
+			['creative_moments', files('c.ts')]
+		]);
+		const columns = new Map([
+			['diary', cols('text', 'mood')],
+			['forum_threads', cols('title', 'gammal')]
+		]);
+		const { schema, absentStatus, calls } = await runLive(respond, code, columns);
+
+		expect(Object.fromEntries([...schema].map(([t, c]) => [t, [...c].sort()]))).toEqual({
+			diary: ['text'],
+			forum_threads: ['title']
+		});
+		expect(Object.fromEntries(absentStatus)).toEqual({ creative_moments: 'missing' });
+		expect(calls.some((c) => c.url.endsWith('/rest/v1/'))).toBe(false);
+		for (const call of calls) {
+			expect(call.headers.apikey).toBe('publik-anon-nyckel');
+			// Provningen hämtar aldrig rader
+			expect(call.url).toContain('limit=0');
+		}
+
+		// Hela vägen: saknade kolumner blir fel, även i tabellen utan läsrätt
+		const result = evaluateSchema({ codeTables: code, selectedColumns: columns, schema, absentStatus });
+		expect(result.failures.map((f) => `${f.kind}:${f.table}.${f.column ?? ''}`).sort()).toEqual([
+			'saknad_kolumn:diary.mood',
+			'saknad_kolumn:forum_threads.gammal'
+		]);
+		expect(result.warnings.map((f) => f.table)).toEqual(['creative_moments']);
+	});
+
+	it('ogiltig nyckel eller oväntade svar gör tabellen okontrollerad, aldrig godkänd', async () => {
+		const code = new Map([
+			['diary', files('a.ts')],
+			['notifications', files('b.ts')]
+		]);
+		const columns = new Map([['notifications', cols('id')]]);
+		const respond = (table: string, select: string[]): Probe => {
+			if (table === 'diary') return { status: 401, body: { message: 'Invalid API key' } };
+			// Tabellen svarar, men kolumnprovningen ger ett fel som inte går att tolka
+			if (select[0] === '*') return { status: 200, body: {} };
+			return { status: 400, body: { code: '42703', message: 'oväntat format' } };
+		};
+		const { schema, absentStatus } = await runLive(respond, code, columns);
+		expect(schema.size).toBe(0);
+		expect(Object.fromEntries(absentStatus)).toEqual({ diary: 'unknown', notifications: 'unknown' });
+		const result = evaluateSchema({ codeTables: code, selectedColumns: columns, schema, absentStatus });
+		expect(result.failures.map((f) => f.kind)).toEqual(['kunde_inte_kontrolleras', 'kunde_inte_kontrolleras']);
+	});
+
+	it('saknade värden ger fel i stället för att kontrollen hoppas över', async () => {
+		const previous = { url: process.env.PUBLIC_SUPABASE_URL, key: process.env.PUBLIC_SUPABASE_ANON_KEY };
+		delete process.env.PUBLIC_SUPABASE_URL;
+		delete process.env.PUBLIC_SUPABASE_ANON_KEY;
+		try {
+			await expect(loadLiveSchema(new Map(), new Map(), fetch)).rejects.toThrow(/krävs för --live/);
+		} finally {
+			if (previous.url !== undefined) process.env.PUBLIC_SUPABASE_URL = previous.url;
+			if (previous.key !== undefined) process.env.PUBLIC_SUPABASE_ANON_KEY = previous.key;
+		}
+	});
+
+	it('CI kör databaskontrollen utan villkor, så att den inte kan hoppas över', () => {
+		const workflow = readFileSync(join(process.cwd(), '.github/workflows/ci.yml'), 'utf8').replace(/\r\n/g, '\n');
+		const step = /- name: Schema check \(database, read-only\)\n([\s\S]*?)\n\s*- /.exec(workflow)?.[1] ?? '';
+		expect(step).toContain('check-schema.mjs --live');
+		expect(step).not.toMatch(/^\s*if:/m);
+		expect(step).not.toMatch(/continue-on-error/);
 	});
 
 	it('skriptet använder aldrig service role', () => {
