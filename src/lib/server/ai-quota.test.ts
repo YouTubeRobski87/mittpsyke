@@ -31,6 +31,23 @@ function guardWith(store: AIQuotaStore | null, fallback = new MemoryAIQuotaStore
 }
 
 describe('AIQuotaGuard', () => {
+	it('0 är ett nödstopp, inte standardvärdet', async () => {
+		const limits = readAIQuotaLimits({ AI_QUOTA_GLOBAL_PER_DAY: '0' });
+		expect(limits.globalPerDay).toBe(0);
+		const guard = new AIQuotaGuard(() => null, new MemoryAIQuotaStore(), () => limits);
+		expect(await guard.consume(user('a'), NOON)).toMatchObject({ allowed: false, scope: 'global' });
+	});
+
+	it('väntar inte för länge på en databas som hänger', async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const pending = guardWith({ consume: () => new Promise(() => {}) }).consume(user('a'), NOON);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect((await pending).allowed).toBe(true);
+		warn.mockRestore();
+		vi.useRealTimers();
+	});
+
 	it('stoppar efter minutgränsen och släpper igen nästa minut', async () => {
 		const guard = guardWith(new MemoryAIQuotaStore());
 		for (let n = 0; n < 3; n++) expect((await guard.consume(guest('203.0.113.5'), NOON)).allowed).toBe(true);

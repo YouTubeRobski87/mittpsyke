@@ -12,6 +12,7 @@ import {
 } from '$lib/server/anonymous-stories';
 import type { RequestHandler } from './$types';
 import { resolveClientAddress } from '$lib/server/client-address';
+import { meteredFetch } from '$lib/server/ai/spend';
 
 const MIN_CONTENT_LENGTH = 50;
 const MAX_CONTENT_LENGTH = 2000;
@@ -57,10 +58,12 @@ async function moderateStory(content: string): Promise<ModerationResult> {
 	}
 
 	try {
-		const openai = new OpenAI({ apiKey, timeout: MODERATION_AI_TIMEOUT_MS });
+		const openai = new OpenAI({ apiKey, timeout: MODERATION_AI_TIMEOUT_MS, fetch: meteredFetch });
 		const response = await openai.chat.completions.create({
 			model: (env.OPENAI_STORY_MODERATION_MODEL || env.OPENAI_CHAT_MODEL || 'gpt-4o-mini').trim(),
 			temperature: 0,
+			// Kostnadstaket kräver en övre gräns. Ett avklippt svar går till manuell kontroll.
+			max_completion_tokens: 300,
 			response_format: { type: 'json_object' },
 			messages: [
 				{

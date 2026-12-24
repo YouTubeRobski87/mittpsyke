@@ -85,3 +85,60 @@ $$;
 
 revoke all on function public.consume_ai_quota(text[], integer[], integer[]) from public, anon, authenticated;
 grant execute on function public.consume_ai_quota(text[], integer[], integer[]) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Kostnadstak per dygn (src/lib/server/ai/spend.ts)
+-- ---------------------------------------------------------------------------
+-- En rad per dygn med summan i mikro-USD. Inga uppgifter om innehåll eller
+-- användare. Raderna sparas i 35 dygn så att kostnaden går att följa upp.
+
+create table public.ai_spend_days (
+	day date primary key,
+	micro_usd bigint not null default 0 check (micro_usd >= 0)
+);
+alter table public.ai_spend_days enable row level security;
+revoke all on public.ai_spend_days from public, anon, authenticated, service_role;
+
+-- Reserverar kostnaden om den ryms under taket. Villkor och uppräkning sker i
+-- samma sats, så att samtidiga anrop aldrig kan passera taket tillsammans.
+create function public.reserve_ai_spend(p_day date, p_cost bigint, p_cap bigint)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+	if p_day is null or p_cost is null or p_cost < 0 or p_cap is null or p_cap < 0 then
+		raise exception 'reserve_ai_spend: invalid arguments' using errcode = '22023';
+	end if;
+
+	insert into public.ai_spend_days (day) values (p_day) on conflict (day) do nothing;
+	if found then
+		delete from public.ai_spend_days where day < p_day - 35;
+	end if;
+
+	update public.ai_spend_days set micro_usd = micro_usd + p_cost
+	where day = p_day and micro_usd + p_cost <= p_cap;
+	return found;
+end;
+$$;
+
+-- Justerar en reservation till den verkliga kostnaden.
+create function public.settle_ai_spend(p_day date, p_delta bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+	if p_day is null or p_delta is null then
+		raise exception 'settle_ai_spend: invalid arguments' using errcode = '22023';
+	end if;
+	update public.ai_spend_days set micro_usd = greatest(0, micro_usd + p_delta) where day = p_day;
+end;
+$$;
+
+revoke all on function public.reserve_ai_spend(date, bigint, bigint) from public, anon, authenticated;
+revoke all on function public.settle_ai_spend(date, bigint) from public, anon, authenticated;
+grant execute on function public.reserve_ai_spend(date, bigint, bigint) to service_role;
+grant execute on function public.settle_ai_spend(date, bigint) to service_role;

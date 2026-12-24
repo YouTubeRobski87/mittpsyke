@@ -39,6 +39,7 @@ import { buildSupportChatSafetyInstructions } from '$lib/server/ai/safety-instru
 import { RateLimiter } from '$lib/server/rate-limit';
 import { resolveClientAddress } from '$lib/server/client-address';
 import { aiQuotaResponseParts, consumeAIQuota, type AIQuotaSubject } from '$lib/server/ai-quota';
+import { AI_BUDGET_ERROR_CODE } from '$lib/server/ai/spend';
 import { buildTopicHintInstruction, getTopicHint } from '$lib/ai/chat-topics';
 import { normalizeCategory, type SupportCategory } from '$lib/ai/chat-categories';
 import {
@@ -576,7 +577,7 @@ export const POST: RequestHandler = async (event) => {
 			});
 
 			try {
-				const result = await generateAIText(generationRequest);
+				const result = await generateAIText({ ...generationRequest, maxRetries: 0 });
 				return json({ reply: result.text, conversationId: null, mode: 'guest' });
 			} catch (error) {
 				const aiError =
@@ -891,6 +892,10 @@ export const POST: RequestHandler = async (event) => {
 		}
 		// Slut på leverantörens kvot är inte överbelastning och går inte över av
 		// att vänta en stund. Neutral text utan leverantörsdetaljer.
+		if (err instanceof AITextGenerationError && err.providerCode === AI_BUDGET_ERROR_CODE) {
+			const { body, headers } = aiQuotaResponseParts({ allowed: false, scope: 'global', retryAfterSeconds: 3600 });
+			return json(body, { status: 429, headers });
+		}
 		if (err instanceof AITextGenerationError && err.code === 'quota') {
 			return errorResponse('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.', 503);
 		}

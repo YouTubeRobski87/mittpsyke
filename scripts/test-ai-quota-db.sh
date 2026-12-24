@@ -6,7 +6,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MIGRATION="$ROOT/supabase/migrations/20261220090000_ai_quota_counters.sql"
+MIGRATION="$ROOT/supabase/migrations/20261224150000_ai_quota_counters.sql"
 PG_BIN="${PG_BIN:-$(dirname "$(command -v initdb 2>/dev/null || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")}"
 WORK="$(mktemp -d)"
 PORT="${AI_QUOTA_IT_PORT:-55441}"
@@ -74,4 +74,67 @@ if [ "$ALLOWED" != "25" ] || [ "$DENIED" != "15" ]; then
   echo "Samtidiga anrop: $ALLOWED släppta, $DENIED nekade (förväntat 25/15)" >&2
   exit 1
 fi
+
+# Kostnadstaket: gräns, avräkning, dygnsbyte, gallring och behörigheter.
+"${PSQL[@]}" <<'SQL'
+do $$
+declare f text; r text;
+begin
+  set local role service_role;
+  if not public.reserve_ai_spend('2026-12-24', 600, 1000) then raise exception 'första reservationen nekades'; end if;
+  if public.reserve_ai_spend('2026-12-24', 401, 1000) then raise exception 'taket passerades'; end if;
+  if not public.reserve_ai_spend('2026-12-24', 400, 1000) then raise exception 'exakt upp till taket nekades'; end if;
+  perform public.settle_ai_spend('2026-12-24', -500);
+  if not public.reserve_ai_spend('2026-12-24', 500, 1000) then raise exception 'avräkningen gav inget utrymme'; end if;
+  if public.reserve_ai_spend('2026-12-24', 1, 0) then raise exception 'taket 0 släppte igenom'; end if;
+  if not public.reserve_ai_spend('2026-12-25', 1000, 1000) then raise exception 'nytt dygn nekades'; end if;
+  perform public.settle_ai_spend('2026-12-25', -999999);
+  if not public.reserve_ai_spend('2027-02-15', 1, 1000) then raise exception 'senare dygn nekades'; end if;
+  begin
+    perform public.reserve_ai_spend('2026-12-24', -1, 1000);
+    raise exception 'negativ kostnad godtogs' using errcode = 'P0002';
+  exception when invalid_parameter_value then null;
+  end;
+  reset role;
+  if (select count(*) from public.ai_spend_days) <> 1 then raise exception 'gamla dygn gallrades inte'; end if;
+  foreach r in array array['anon', 'authenticated'] loop
+    foreach f in array array['public.reserve_ai_spend(date, bigint, bigint)', 'public.settle_ai_spend(date, bigint)'] loop
+      if pg_catalog.has_function_privilege(r, f, 'EXECUTE') then raise exception '% får köra %', r, f; end if;
+    end loop;
+    if pg_catalog.has_table_privilege(r, 'public.ai_spend_days', 'SELECT') then raise exception '% kan läsa ai_spend_days', r; end if;
+  end loop;
+  if pg_catalog.has_table_privilege('service_role', 'public.ai_spend_days', 'SELECT, INSERT, UPDATE, DELETE') then
+    raise exception 'service_role kommer åt tabellen direkt';
+  end if;
+end $$;
+SQL
+
+# 40 samtidiga reservationer à 100 med taket 2500: exakt 25 och summan 2500.
+SPEND="$WORK/spend.txt"
+for _ in $(seq 1 40); do
+  psql -h "$WORK" -p "$PORT" -U postgres -X -tA -d postgres \
+    -c "set role service_role; select public.reserve_ai_spend('2027-03-01', 100, 2500)" \
+    | grep -v '^SET$' >> "$SPEND" &
+done
+wait
+RESERVED="$(grep -c '^t$' "$SPEND" || true)"
+TOTAL="$("${PSQL[@]}" -tA -c "select micro_usd from public.ai_spend_days where day = '2027-03-01'")"
+# Räknaren ska ligga kvar efter en omstart av databasen.
+run "$PG_BIN/pg_ctl -D $WORK/data -m fast -w restart -o '-p $PORT -k $WORK -c listen_addresses=' -l $WORK/log" >/dev/null
+AFTER="$("${PSQL[@]}" -tA -c "select micro_usd from public.ai_spend_days where day = '2027-03-01'")"
+if [ "$RESERVED" != "25" ] || [ "$TOTAL" != "2500" ] || [ "$AFTER" != "2500" ]; then
+  echo "Kostnadstaket: $RESERVED reservationer, summa $TOTAL, efter omstart $AFTER (förväntat 25/2500/2500)" >&2
+  exit 1
+fi
+echo "ai_spend_days: alla kontroller gick igenom (25 av 40 samtidiga reservationer, summan kvar efter omstart)"
+
+# Återställning: allt som migrationen skapar går att ta bort.
+"${PSQL[@]}" <<'SQL'
+drop function public.reserve_ai_spend(date, bigint, bigint);
+drop function public.settle_ai_spend(date, bigint);
+drop function public.consume_ai_quota(text[], integer[], integer[]);
+drop table public.ai_spend_days;
+drop table public.ai_quota_counters;
+SQL
+echo "Återställningen gick igenom"
 echo "ai_quota_counters: alla kontroller gick igenom (25 av 40 samtidiga anrop släppta)"

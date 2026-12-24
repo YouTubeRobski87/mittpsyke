@@ -141,7 +141,7 @@ const handle: RequestHandler = async ({ request }) => {
 	}
 
 	try {
-		const { text } = await generateAIText(buildPeriodSummaryRequest(approved.entries));
+		const { text } = await generateAIText({ ...buildPeriodSummaryRequest(approved.entries), maxRetries: 0 });
 		if (request.signal.aborted) return respond({}, 408);
 		// Underlaget får inte ha ändrats medan modellen arbetade.
 		const current = await readSelection();

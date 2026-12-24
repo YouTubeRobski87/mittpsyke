@@ -7,6 +7,7 @@ import {
 	type AITextProviderRequest
 } from '../text-generation-contract';
 import { validateOpenAITextModel, type OpenAIModelValidation } from './openai-model-capabilities';
+import { AI_BUDGET_ERROR_CODE, meteredFetch } from '../spend';
 
 export {
 	OPENAI_TEXT_MODEL_CAPABILITIES,
@@ -135,6 +136,10 @@ export function normalizeOpenAIError(error: unknown): AITextGenerationError {
 	}
 	const diagnostics = providerDiagnostics(error);
 	if (error instanceof OpenAI.RateLimitError || name === 'RateLimitError') {
+		// Vårt eget dygnstak svarar också 429, se ai/spend.ts.
+		if (diagnostics.providerCode === AI_BUDGET_ERROR_CODE) {
+			return new AITextGenerationError('quota', 'Dagens kostnadstak för AI är nått.', diagnostics);
+		}
 		// OpenAI svarar 429 även när kvoten eller faktureringen är slut. Det går
 		// inte över av att vänta, så det får inte visas som överbelastning.
 		if (diagnostics.providerCode === 'insufficient_quota') {
@@ -184,7 +189,7 @@ export function createDefaultTextProvider(): AITextProvider {
 		throw new AITextGenerationError('configuration', 'OPENAI_API_KEY saknas.');
 	}
 
-	const client = new OpenAI({ apiKey });
+	const client = new OpenAI({ apiKey, fetch: meteredFetch });
 	// The SDK logs request and response bodies when DEBUG=true. In that mode
 	// every text request uses the existing confidential transport.
 	return new OpenAITextProvider(client, async (params, timeoutMs) => {
@@ -196,7 +201,7 @@ export function createDefaultTextProvider(): AITextProvider {
 		if (client.project) headers.set('OpenAI-Project', client.project);
 		const signal = AbortSignal.timeout(timeoutMs);
 		try {
-			const response = await fetch(`${client.baseURL.replace(/\/$/, '')}/chat/completions`, {
+			const response = await meteredFetch(`${client.baseURL.replace(/\/$/, '')}/chat/completions`, {
 				method: 'POST',
 				headers,
 				body: JSON.stringify(params),
@@ -207,6 +212,11 @@ export function createDefaultTextProvider(): AITextProvider {
 			const diagnostics = { providerStatus: response.status };
 			if (response.status === 429) {
 				const body = await response.json().catch(() => null);
+				if (body?.error?.code === AI_BUDGET_ERROR_CODE) {
+					throw new AITextGenerationError('quota', 'Dagens kostnadstak för AI är nått.', {
+						...diagnostics, providerCode: AI_BUDGET_ERROR_CODE
+					});
+				}
 				if (body?.error?.code === 'insufficient_quota') {
 					throw new AITextGenerationError('quota', 'AI-tjänstens kvot är slut.', {
 						...diagnostics, providerCode: 'insufficient_quota'

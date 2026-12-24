@@ -5,6 +5,7 @@ import { normalizeOpenAIError } from '$lib/server/ai/providers/openai-text-provi
 import { classifyAIFailure } from '$lib/server/ai/text-generation-contract';
 import { RateLimiter } from '$lib/server/rate-limit';
 import { resolveClientAddress } from '$lib/server/client-address';
+import { meteredFetch } from '$lib/server/ai/spend';
 import type { RequestHandler } from './$types';
 
 // Simple in-memory cache per sign+date — max 12 signs × 1 date = 12 entries/day
@@ -68,7 +69,7 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	try {
-		const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: HOROSCOPE_AI_TIMEOUT_MS });
+		const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: HOROSCOPE_AI_TIMEOUT_MS, fetch: meteredFetch });
 
 		const response = await openai.chat.completions.create({
 			model: 'gpt-4o-mini',

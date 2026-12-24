@@ -17,6 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
 import { stockholmTodayKey } from '$lib/stockholm-date';
 import { createServiceClient } from '$lib/server/supabase-admin';
+import { withTimeout } from '$lib/server/ai/spend';
 
 export type AIQuotaSubject = { kind: 'ip' | 'user'; id: string };
 export type AIQuotaScope = 'minute' | 'day' | 'global';
@@ -55,17 +56,18 @@ const STORE_RETRY_AFTER_MS = 5 * 60_000;
 
 type QuotaEnv = Record<string, string | undefined>;
 
-function positiveInt(value: string | undefined, fallback: number): number {
+/** 0 är tillåtet och stänger av AI-svaren. */
+function limitValue(value: string | undefined, fallback: number): number {
 	const parsed = Number.parseInt(value ?? '', 10);
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+	return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 export function readAIQuotaLimits(config: QuotaEnv = env): AIQuotaLimits {
 	return {
 		...DEFAULT_AI_QUOTA_LIMITS,
-		guestPerDay: positiveInt(config.AI_QUOTA_GUEST_PER_DAY, DEFAULT_AI_QUOTA_LIMITS.guestPerDay),
-		userPerDay: positiveInt(config.AI_QUOTA_USER_PER_DAY, DEFAULT_AI_QUOTA_LIMITS.userPerDay),
-		globalPerDay: positiveInt(config.AI_QUOTA_GLOBAL_PER_DAY, DEFAULT_AI_QUOTA_LIMITS.globalPerDay)
+		guestPerDay: limitValue(config.AI_QUOTA_GUEST_PER_DAY, DEFAULT_AI_QUOTA_LIMITS.guestPerDay),
+		userPerDay: limitValue(config.AI_QUOTA_USER_PER_DAY, DEFAULT_AI_QUOTA_LIMITS.userPerDay),
+		globalPerDay: limitValue(config.AI_QUOTA_GLOBAL_PER_DAY, DEFAULT_AI_QUOTA_LIMITS.globalPerDay)
 	};
 }
 
@@ -248,7 +250,7 @@ export class AIQuotaGuard {
 		const store = now >= this.storeUnavailableUntil ? this.primary() : null;
 		if (!store) return null;
 		try {
-			const blocked = await store.consume(keys, now);
+			const blocked = await withTimeout(store.consume(keys, now));
 			// Nekade anrop ska inte räknas, varken i databasen eller lokalt
 			if (blocked) this.local.release(keys, now);
 			return blocked;
