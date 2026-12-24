@@ -16,7 +16,8 @@ export const actions: Actions = {
 
 		const { data: signUpData, error: signUpError } = await locals.supabase.auth.signUp({
 			email,
-			password
+			password,
+			options: { emailRedirectTo: `${url.origin}/auth/callback` }
 		});
 
 		if (signUpError) {
@@ -34,6 +35,12 @@ export const actions: Actions = {
 				secure: !dev,
 				maxAge: 60
 			});
+		}
+
+		// Ingen session betyder att adressen måste bekräftas först. Samma svar ges för
+		// en adress som redan har ett konto, så att svaret inte avslöjar vilka som finns.
+		if (!signUpData.session) {
+			return { confirmEmail: true };
 		}
 
 		// Automatically sign in after successful registration
