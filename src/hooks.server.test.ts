@@ -187,7 +187,7 @@ describe('cachegräns för personliga svar', () => {
 
 	it('skiljer gäst från session i den gemensamma layouten', async () => {
 		expect((await probe('/blogg', 200, '', false, true)).headers.get('cache-control')).toBe('private, no-store');
-		for (const name of ['sb-test-auth-token.0', 'mittpsyke:sign-up-completed']) {
+		for (const name of ['sb-test-auth-token.0', 'mittpsyke_sign_up_completed']) {
 			expect((await probe('/blogg', 200, name)).headers.get('cache-control')).toBe('private, no-store');
 		}
 		for (const path of ['/blogg', '/chatta-anonymt', '/dagbokstips']) {
