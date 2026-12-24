@@ -25,6 +25,8 @@ const SECRET_B = 'SYNTETISK-HISTORIK-B';
 const LATE_REPLY = 'SENT-AI-SVAR-EFTER-UTLOGGNING';
 const BLOCKED_TURN = 'SYNTHETIC-BLOCKED-TURN';
 const SAFETY_REPLY = 'SYNTHETIC-FIXED-SAFETY-REPLY';
+const AI_DOWN_TURN = 'SYNTETISK-AI-NERE';
+const AI_DOWN_ERROR = 'Svaret dröjde för länge, så vi avbröt.';
 
 // Fejkad Supabase-klient för både server och webbläsare. Sessionen ligger i
 // en cookie, så alla flikar i samma webbläsarkontext delar den. Auth-händelser
@@ -260,6 +262,10 @@ function apiFixtures(req: IncomingMessage, res: ServerResponse, next: () => void
 			const message = String(body.message ?? '');
 			receivedContext = body.contextMessages;
 			if (message === BLOCKED_TURN) return sendJson(res, { reply: SAFETY_REPLY, crisis: true });
+			if (message === AI_DOWN_TURN) {
+				res.statusCode = 504;
+				return sendJson(res, { error: AI_DOWN_ERROR });
+			}
 			if (holdChatReplies) pendingChat.push({ response: res, message });
 			else sendJson(res, { reply: `Svar på: ${message}`, conversationId: null });
 		});
@@ -1106,3 +1112,39 @@ it('navigeringsvakten upptäcker en omladdning som testet inte begärt', async (
 		await context.close();
 	}
 }, 60_000);
+
+describe('när AI-tjänsten inte svarar', () => {
+	const support = (page: Page) => page.getByRole('group', { name: 'Stöd av en människa' });
+
+	it('visar gästen vägar till mänskligt stöd och behåller texten', async () => {
+		const context = await newContext(null);
+		const page = await context.newPage();
+		await openChat(page);
+		expect(await support(page).count()).toBe(0);
+
+		await sendMessage(page, AI_DOWN_TURN);
+		await expect.poll(() => bodyText(page)).toContain(AI_DOWN_ERROR);
+		expect(await page.locator('textarea').first().inputValue()).toBe(AI_DOWN_TURN);
+		await support(page).waitFor({ state: 'visible', timeout: 5_000 });
+		const links = await support(page).getByRole('link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
+		expect(links).toEqual(['tel:112', 'tel:90101', 'https://stodlinjer.se']);
+
+		// Stödet försvinner när ett nytt svar kommer
+		await sendMessage(page, 'Nytt försök');
+		await expect.poll(() => bodyText(page)).toContain('Svar på: Nytt försök');
+		expect(await support(page).count()).toBe(0);
+		await context.close();
+	}, 60_000);
+
+	it('visar svensk text och samma stöd när servern inte går att nå', async () => {
+		const context = await newContext(null);
+		const page = await context.newPage();
+		await openChat(page);
+		await context.setOffline(true);
+		await sendMessage(page, 'Hej');
+		await expect.poll(() => bodyText(page), { timeout: 5_000 }).toContain('Något gick fel. Försök igen om en stund.');
+		await support(page).waitFor({ state: 'visible', timeout: 5_000 });
+		expect(await bodyText(page)).not.toContain('Failed to fetch');
+		await context.close();
+	}, 60_000);
+});
