@@ -29,7 +29,7 @@ markdown-artikel, och `src/routes/blogg/blog-index.test.ts` kör den riktiga
 
 ## Architecture
 
-**Stack:** SvelteKit 2 + Svelte 5, TailwindCSS 4, TypeScript, Supabase (PostgreSQL + Auth), OpenAI API (gpt-4o-mini), Render deployment, Capacitor (Android).
+**Stack:** SvelteKit 2 + Svelte 5, TailwindCSS 4, TypeScript, Supabase (PostgreSQL + Auth), OpenAI API (`OPENAI_CHAT_MODEL`, reserv gpt-5.4), Render deployment, Capacitor (Android).
 
 **Adapter** (`svelte.config.js`): Uses `@sveltejs/adapter-node`. Production runs on Render as a Node web service (`node build`).
 
@@ -74,7 +74,7 @@ markdown-artikel, och `src/routes/blogg/blog-index.test.ts` kör den riktiga
 ## Environment Variables
 
 Required in `.env`:
-- `OPENAI_API_KEY` — Chat completions (gpt-4o-mini)
+- `OPENAI_API_KEY` — Chat completions (modell: `OPENAI_CHAT_MODEL`, reserv gpt-5.4)
 - `PUBLIC_SUPABASE_URL` + `PUBLIC_SUPABASE_ANON_KEY` — Client-side Supabase
 - `SUPABASE_URL` + `SUPABASE_ANON_KEY` — Server-side Supabase (private, used in hooks)
 - `SUPABASE_SERVICE_ROLE_KEY` — Server-side (guest conversations, bypasses RLS)
