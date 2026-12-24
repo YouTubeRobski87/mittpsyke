@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 vi.mock('$lib/server/supabase-admin', () => ({ createServiceClient: () => null }));
 
-import { SpendLedger, costMicroUsd, createMeteredFetch, readDailyCapMicroUsd, type SpendStore } from './spend';
+import { SpendLedger, costMicroUsd, createMeteredFetch, readDailyCapMicroUsd, readRequireDatabase, type SpendStore } from './spend';
 
 const URL_CHAT = 'https://api.openai.com/v1/chat/completions';
 const NOW = Date.parse('2026-12-24T12:00:00Z');
@@ -47,8 +47,12 @@ describe('kostnad per modell', () => {
 		expect(costMicroUsd('claude-haiku-4-5', 1000, 100)).toBe(1000 + 100 * 5);
 		expect(costMicroUsd('text-embedding-3-small', 1000, 0)).toBe(20);
 	});
-	it('överskattar en okänd modell i stället för att räkna den som gratis', () => {
-		expect(costMicroUsd('okänd', 1000, 100)).toBeGreaterThan(costMicroUsd('claude-opus-5', 1000, 100));
+	it('har inget pris för en okänd modell, inte ens ett ärvt objektnamn', () => {
+		for (const name of ['okänd', 'gpt-5.4-pro', 'constructor', '__proto__']) expect(() => costMicroUsd(name, 1, 1)).toThrow();
+	});
+	it('räknar långa underlag till OpenAI:s högre pris', () => {
+		expect(costMicroUsd('gpt-5.4', 272_000, 100)).toBe(272_000 * 2.5 + 100 * 15);
+		expect(costMicroUsd('gpt-5.4', 272_001, 100)).toBe(Math.ceil(272_001 * 5 + 100 * 22.5));
 	});
 	it('taket kan ställas in, 0 stänger av och skräp ger 5 USD', () => {
 		expect(readDailyCapMicroUsd({})).toBe(5_000_000);
@@ -107,6 +111,50 @@ describe('mätt anrop', () => {
 		const response = await s.metered(URL_CHAT, init(body({ max_completion_tokens: undefined })));
 		expect(response.status).toBe(400);
 		expect(s.spy).not.toHaveBeenCalled();
+	});
+	it('skickar aldrig ett anrop till en modell utan pris', async () => {
+		const s = setup(async () => reply(undefined));
+		const response = await s.metered(URL_CHAT, init(body({ model: 'gpt-5.4-pro' })));
+		expect((await response.json()).error.code).toBe('ai_budget_unpriced');
+		expect(s.spy).not.toHaveBeenCalled();
+		expect(s.store.total).toBe(0);
+	});
+	it('reserverar för flera svar när anropet ber om det', async () => {
+		const s = setup(async () => reply(undefined));
+		const text = body({ n: 3 });
+		await s.metered(URL_CHAT, init(text));
+		expect(s.store.total).toBe(costMicroUsd('gpt-5.4', Buffer.byteLength(text), 300));
+	});
+	it('räknar dubbelt när leverantören har kört anropet med förtur', async () => {
+		const send = (tier: string) => async () => new Response(JSON.stringify({ service_tier: tier, usage: { prompt_tokens: 10, completion_tokens: 5 } }), { headers: { 'content-type': 'application/json' } });
+		const normal = setup(send('default'));
+		await normal.metered(URL_CHAT, init());
+		for (const tier of ['priority', 'fast']) {
+			const s = setup(send(tier));
+			await s.metered(URL_CHAT, init());
+			expect(s.store.total).toBe(2 * normal.store.total);
+		}
+	});
+	it('lägger på tio procent för en regional adress', async () => {
+		const cost = async (url: string) => {
+			const s = setup(async () => reply(undefined));
+			await s.metered(url, init());
+			return s.store.total;
+		};
+		expect(await cost('https://eu.api.openai.com/v1/chat/completions')).toBe(Math.ceil((await cost(URL_CHAT)) * 11 / 10));
+	});
+	it('tappar inte en kostnad som blev högre än reservationen när databasen föll bort', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new FakeStore();
+		const ledger = new SpendLedger(() => store, () => 1_000);
+		const reservation = await ledger.reserve(10, NOW);
+		const settle = store.settle;
+		store.settle = () => Promise.reject(new Error('nere'));
+		await reservation!.settle(25);
+		store.settle = settle;
+		await ledger.reserve(1, NOW);
+		expect(store.total).toBe(26);
+		warn.mockRestore();
 	});
 	it('släpper aldrig igenom fler samtidiga anrop än taket rymmer', async () => {
 		const cost = costMicroUsd('gpt-5.4', Buffer.byteLength(body()), 100);
@@ -195,5 +243,44 @@ describe('huvudbok', () => {
 		expect(await pending).not.toBeNull();
 		warn.mockRestore();
 		vi.useRealTimers();
+	});
+});
+
+describe('krav på databasen (AI_BUDGET_REQUIRE_DATABASE)', () => {
+	const down: SpendStore = { reserve: () => Promise.reject(new Error('nere')), settle: async () => {} };
+	const run = async (store: SpendStore | null, required: boolean) => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const send = vi.fn(async () => reply({ prompt_tokens: 1, completion_tokens: 1 }));
+		const metered = createMeteredFetch(new SpendLedger(() => store, () => 5_000_000, () => required), send as unknown as typeof fetch);
+		const response = await metered(URL_CHAT, init());
+		warn.mockRestore();
+		return { send, response };
+	};
+	it('är av som standard och slås bara på med true', () => {
+		for (const v of [undefined, '', 'false', '1', 'ja']) expect(readRequireDatabase({ AI_BUDGET_REQUIRE_DATABASE: v })).toBe(false);
+		expect(readRequireDatabase({ AI_BUDGET_REQUIRE_DATABASE: ' true ' })).toBe(true);
+	});
+	it('nekar AI när databasen är nere eller saknas', async () => {
+		for (const store of [down, null]) {
+			const { send, response } = await run(store, true);
+			expect(send).not.toHaveBeenCalled();
+			expect((await response.json()).error.code).toBe('ai_budget_unavailable');
+			expect(response.headers.get('x-should-retry')).toBe('false');
+		}
+	});
+	it('släpper igenom när kravet är av eller databasen svarar', async () => {
+		expect((await run(down, false)).send).toHaveBeenCalledTimes(1);
+		expect((await run(new FakeStore(), true)).send).toHaveBeenCalledTimes(1);
+	});
+	it('återhämtar sig direkt när databasen svarar igen, utan att det nekade räknas', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new FakeStore();
+		let up = false;
+		const ledger = new SpendLedger(() => (up ? store : down), () => 100, () => true);
+		await expect(ledger.reserve(90, NOW)).rejects.toThrow();
+		up = true;
+		expect(await ledger.reserve(100, NOW)).not.toBeNull();
+		expect(store.total).toBe(100);
+		warn.mockRestore();
 	});
 });

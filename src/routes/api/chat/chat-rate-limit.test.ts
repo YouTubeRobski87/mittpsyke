@@ -29,7 +29,7 @@ import { ANONYMOUS_CHAT_CONSENT_COOKIE, issueAnonymousChatConsentToken } from '$
 import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
 import { AI_QUOTA_MESSAGES, DEFAULT_AI_QUOTA_LIMITS } from '$lib/server/ai-quota';
 import { AITextGenerationError } from '$lib/server/ai/text-generation';
-import { AI_BUDGET_ERROR_CODE } from '$lib/server/ai/spend';
+import { AI_BUDGET_ERROR_CODE, AI_BUDGET_UNAVAILABLE_CODE } from '$lib/server/ai/spend';
 
 let spoof = 0;
 
@@ -121,6 +121,20 @@ describe('/api/chat begränsningar bakom Render', () => {
 		const { error } = await response.json();
 		expect(error).toContain('90101');
 		expect(error).toContain('112');
+	});
+
+	it('visar mänskliga kontaktvägar och krissvar när databasen saknas och AI är stoppad', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mocks.generateAIText.mockRejectedValue(
+			new AITextGenerationError('provider', 'stoppad', { providerStatus: 503, providerCode: AI_BUDGET_UNAVAILABLE_CODE })
+		);
+		const response = await guestChat('203.0.113.62');
+		expect(response.status).toBe(503);
+		const { error } = await response.json();
+		expect(error).toContain('90101');
+		expect(error).toContain('112');
+		const crisis = await guestChat('203.0.113.62', 'jag vill ta mitt liv');
+		expect((await crisis.json()).crisis).toBe(true);
 	});
 
 	it('gör ett enda försök hos leverantören per räknat anrop', async () => {

@@ -7,7 +7,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 vi.mock('$lib/server/supabase-admin', () => ({ createServiceClient: () => null }));
 
-import { SpendLedger, createMeteredFetch } from './spend';
+import { CLAUDE_MODELS } from './models';
+import { OPENAI_TEXT_MODEL_CAPABILITIES } from './providers/openai-model-capabilities';
+import { SpendLedger, costMicroUsd, createMeteredFetch } from './spend';
 import { normalizeOpenAIError } from './providers/openai-text-provider';
 
 const files = (dir: string): string[] =>
@@ -30,6 +32,19 @@ describe('alla AI-anrop går genom kostnadstaket', () => {
 			!path.endsWith('ai/spend.ts') && /(?<![A-Za-z])fetch\([^)]*(?:chat\/completions|\/v1\/messages|\/embeddings|api\.openai\.com|api\.anthropic\.com)/.test(text)
 		);
 		expect(direct.map((d) => d.path)).toEqual([]);
+	});
+	it('inget anrop använder en funktion som taket inte räknar på', () => {
+		// Bilder, ljud, verktyg och vald region eller förtur kostar annat än tokens i texten.
+		const extras = sources.filter(({ path, text }) =>
+			path.includes('/server/ai/') && !path.endsWith('ai/spend.ts') &&
+			/image_url|input_audio|web_search|service_tier\s*:|inference_geo\s*:|\btools\s*:/.test(text)
+		);
+		expect(extras.map((e) => e.path)).toEqual([]);
+	});
+	it('varje modell som textlagret godkänner har ett pris', () => {
+		for (const model of [...Object.keys(OPENAI_TEXT_MODEL_CAPABILITIES), ...Object.values(CLAUDE_MODELS)]) {
+			expect(costMicroUsd(model, 1_000_000, 0)).toBeGreaterThan(0);
+		}
 	});
 });
 
