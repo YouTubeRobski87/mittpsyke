@@ -450,55 +450,27 @@ export const GET: RequestHandler = () => json({
 
 export const POST: RequestHandler = async (event) => {
 	const { request, cookies } = event;
-	const rejection = checkChatWrite(request);
-	if (rejection) return rejection;
-	if (!hasSensitiveConsentHeader(request)) {
-		return errorResponse('Consent required for sensitive AI features.', 403);
-	}
-
+	// Innehållet läses först, så att krischecken kan gå före alla spärrar.
+	// Ett ogiltigt innehåll avvisas längre ner, i samma ordning som tidigare.
 	let parsedBody: unknown;
-
+	let invalidJson = false;
 	try {
 		parsedBody = await request.json();
 	} catch {
-		return errorResponse('Invalid JSON body.', 400);
+		invalidJson = true;
 	}
 
-	if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
-		return errorResponse('Invalid request body.', 400);
-	}
-
-	const body = parsedBody as {
-		message?: unknown;
-		category?: unknown;
-		conversationId?: unknown;
-		contextMessages?: unknown;
-		topicHint?: unknown;
-	};
-
-	// Valfri ämnesgenväg. Valideras mot den fasta listan innan den kan nå
-	// systemprompten - fritext härifrån får aldrig vävas in.
-	const topicHintId = getTopicHint(body.topicHint)?.id ?? null;
-
-	const message = typeof body.message === 'string' ? body.message.trim() : '';
-	if (!message) {
-		return errorResponse('No message provided', 400);
-	}
-
-	if (message.length > MAX_CHAT_MESSAGE_LENGTH) {
-		return errorResponse(CHAT_MESSAGE_TOO_LONG_ERROR, 413, {
-			code: 'MESSAGE_TOO_LONG',
-			maxLength: MAX_CHAT_MESSAGE_LENGTH
-		});
-	}
-
+	const rawMessage = (parsedBody as { message?: unknown } | null | undefined)?.message;
+	const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
 	const token = getAccessToken(request.headers.get('authorization'));
 	const isGuestRequest = !token;
 
 	// ---------------------------------------------------------------------------
-	// Krischeck – avbryt AI-anrop och returnera säkerhetssvar om riskord hittas
+	// Krischeck – avbryt AI-anrop och returnera säkerhetssvar om riskord hittas.
+	// Körs före pausen, versionskontrollen och samtycket. Den är lokal, sparar
+	// inget och skickar inget vidare, så inget av dem får tysta krissvaret.
 	// ---------------------------------------------------------------------------
-	const guardResult = _resolveDeterministicChatGuard(message);
+	const guardResult = message.length <= MAX_CHAT_MESSAGE_LENGTH ? _resolveDeterministicChatGuard(message) : null;
 	if (guardResult) {
 		console.warn('[chat] deterministic risk guard matched', {
 			kind: guardResult.kind,
@@ -513,6 +485,41 @@ export const POST: RequestHandler = async (event) => {
 		});
 	}
 	// ---------------------------------------------------------------------------
+
+	const rejection = checkChatWrite(request);
+	if (rejection) return rejection;
+	if (!hasSensitiveConsentHeader(request)) {
+		return errorResponse('Consent required for sensitive AI features.', 403);
+	}
+	if (invalidJson) {
+		return errorResponse('Invalid JSON body.', 400);
+	}
+
+	if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+		return errorResponse('Invalid request body.', 400);
+	}
+
+	const body = parsedBody as {
+		category?: unknown;
+		conversationId?: unknown;
+		contextMessages?: unknown;
+		topicHint?: unknown;
+	};
+
+	// Valfri ämnesgenväg. Valideras mot den fasta listan innan den kan nå
+	// systemprompten - fritext härifrån får aldrig vävas in.
+	const topicHintId = getTopicHint(body.topicHint)?.id ?? null;
+
+	if (!message) {
+		return errorResponse('No message provided', 400);
+	}
+
+	if (message.length > MAX_CHAT_MESSAGE_LENGTH) {
+		return errorResponse(CHAT_MESSAGE_TOO_LONG_ERROR, 413, {
+			code: 'MESSAGE_TOO_LONG',
+			maxLength: MAX_CHAT_MESSAGE_LENGTH
+		});
+	}
 
 	// Rate limit - placerad EFTER kris-/tredjepartschecken ovan så den aldrig
 	// kan blockera ett akut krissvar, men innan några Supabase- eller
