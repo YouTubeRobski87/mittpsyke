@@ -37,6 +37,9 @@ import {
 import { recordMeaningfulReflectionMilestones } from '$lib/server/funnel-events';
 import { buildSupportChatSafetyInstructions } from '$lib/server/ai/safety-instructions';
 import { RateLimiter } from '$lib/server/rate-limit';
+import { resolveClientAddress } from '$lib/server/client-address';
+import { AI_QUOTA_HELP_LINE, aiQuotaResponseParts, consumeAIQuota, type AIQuotaSubject } from '$lib/server/ai-quota';
+import { AI_BUDGET_ERROR_CODE, AI_BUDGET_UNAVAILABLE_CODE } from '$lib/server/ai/spend';
 import { buildTopicHintInstruction, getTopicHint } from '$lib/ai/chat-topics';
 import { normalizeCategory, type SupportCategory } from '$lib/ai/chat-categories';
 import {
@@ -235,8 +238,17 @@ const CHAT_RATE_LIMIT_WINDOW_MS = 60_000;
 const CHAT_RATE_LIMIT_MAX_REQUESTS = 12;
 const chatRateLimiter = new RateLimiter(CHAT_RATE_LIMIT_WINDOW_MS, CHAT_RATE_LIMIT_MAX_REQUESTS);
 const GUEST_CHAT_TOTAL_TIMEOUT_MS = 30_000;
-const CHAT_RATE_LIMIT_MESSAGE =
-	'Du skickar meddelanden lite för snabbt. Vänta en liten stund och skicka igen.';
+
+/**
+ * Delat kostnadsskydd (minut, dygn och hela tjänsten) som gäller över omstarter
+ * och instanser. Returnerar ett 429-svar när gränsen är nådd, annars null.
+ */
+async function enforceChatQuota(subject: AIQuotaSubject): Promise<Response | null> {
+	const decision = await consumeAIQuota(subject);
+	if (decision.allowed) return null;
+	const { body, headers } = aiQuotaResponseParts(decision);
+	return json(body, { status: 429, headers });
+}
 
 function logAIError(
 	context: { guest: boolean; category: SupportCategory; conversationId: string | null },
@@ -436,7 +448,8 @@ export const GET: RequestHandler = () => json({
 	revision: env.RENDER_GIT_COMMIT ?? null
 }, { headers: { 'cache-control': 'no-store' } });
 
-export const POST: RequestHandler = async ({ request, getClientAddress, cookies }) => {
+export const POST: RequestHandler = async (event) => {
+	const { request, cookies } = event;
 	const rejection = checkChatWrite(request);
 	if (rejection) return rejection;
 	if (!hasSensitiveConsentHeader(request)) {
@@ -504,8 +517,10 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 	// Rate limit - placerad EFTER kris-/tredjepartschecken ovan så den aldrig
 	// kan blockera ett akut krissvar, men innan några Supabase- eller
 	// AI-anrop görs.
-	if (chatRateLimiter.consume(`ip:${getClientAddress()}`)) {
-		return errorResponse(CHAT_RATE_LIMIT_MESSAGE, 429);
+	const clientAddress = resolveClientAddress(event);
+	if (chatRateLimiter.consume(`ip:${clientAddress}`)) {
+		const { body, headers } = aiQuotaResponseParts({ allowed: false, scope: 'minute', retryAfterSeconds: 60 });
+		return json(body, { status: 429, headers });
 	}
 
 	if (!hasConfiguredTextProvider()) {
@@ -538,6 +553,9 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 					code: 'ANONYMOUS_CONSENT_REQUIRED'
 				});
 			}
+
+			const guestQuotaRejection = await enforceChatQuota({ kind: 'ip', id: clientAddress });
+			if (guestQuotaRejection) return guestQuotaRejection;
 
 			const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
 			const modelContext = contextMessages.map((row) => ({
@@ -630,6 +648,11 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				return !error && current?.id === user.id && hasHealthConsentRecord(record) &&
 					record.timestamp === healthConsent.timestamp;
 			};
+
+			// Kostnadsskyddet räknas per konto, efter samtyckeskontrollen och
+			// innan något sparas, så att ett nekat meddelande inte lagras.
+			const userQuotaRejection = await enforceChatQuota({ kind: 'user', id: user.id });
+			if (userQuotaRejection) return userQuotaRejection;
 
 			if (conversationId) {
 				const { data: existingConversation, error: existingConversationError } = await authClient
@@ -879,8 +902,12 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 		}
 		// Slut på leverantörens kvot är inte överbelastning och går inte över av
 		// att vänta en stund. Neutral text utan leverantörsdetaljer.
-		if (err instanceof AITextGenerationError && err.code === 'quota') {
-			return errorResponse('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.', 503);
+		if (err instanceof AITextGenerationError && err.providerCode === AI_BUDGET_ERROR_CODE) {
+			const { body, headers } = aiQuotaResponseParts({ allowed: false, scope: 'global', retryAfterSeconds: 3600 });
+			return json(body, { status: 429, headers });
+		}
+		if (err instanceof AITextGenerationError && (err.code === 'quota' || err.providerCode === AI_BUDGET_UNAVAILABLE_CODE)) {
+			return errorResponse(`Chatten är tillfälligt otillgänglig. Försök gärna igen senare. ${AI_QUOTA_HELP_LINE}`, 503);
 		}
 		return errorResponse('Något gick fel just nu. Försök gärna igen om en liten stund.', 500);
 	}

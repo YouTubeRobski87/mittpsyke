@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { describe, expect, it, vi } from 'vitest';
 import { OpenAITextProvider } from './providers/openai-text-provider';
+import { SpendLedger, createMeteredFetch } from './spend';
 
 // Kör det riktiga OpenAI-SDK:t mot en låtsad fetch. Inga nätverksanrop.
 function setup(fetchMock: (init: RequestInit) => Promise<Response>) {
@@ -52,6 +53,28 @@ describe('total tidsgräns för AI-anrop', () => {
 		await expect(provider.generate(request)).rejects.toMatchObject({ code: 'provider', providerStatus: 503 });
 		expect(send).toHaveBeenCalledTimes(1);
 	});
+
+	it('gäller även genom kostnadsmätningen, och kostnaden för det avbrutna anropet räknas', async () => {
+		let total = 0;
+		const store = {
+			reserve: async (_day: string, cost: number) => ((total += cost), true),
+			settle: async (_day: string, delta: number) => void (total += delta)
+		};
+		const send = vi.fn(async (_url: unknown, init: RequestInit) =>
+			new Response(
+				new ReadableStream({
+					start: (controller) =>
+						init.signal!.addEventListener('abort', () => controller.error(new DOMException('Aborted', 'AbortError')))
+				}),
+				{ headers: { 'content-type': 'application/json' } }
+			)
+		);
+		const metered = createMeteredFetch(new SpendLedger(() => store, () => 5_000_000), send as unknown as typeof fetch);
+		const provider = new OpenAITextProvider(new OpenAI({ apiKey: 'test', fetch: metered }));
+		await expect(provider.generate(request)).rejects.toMatchObject({ code: 'timeout' });
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(total).toBeGreaterThan(0);
+	}, 2_000);
 
 	it('lämnar ett svar i tid orört', async () => {
 		const { provider } = setup(async () =>

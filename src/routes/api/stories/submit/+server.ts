@@ -12,6 +12,8 @@ import {
 	isValidStoryLoadToken
 } from '$lib/server/anonymous-stories';
 import type { RequestHandler } from './$types';
+import { resolveClientAddress } from '$lib/server/client-address';
+import { meteredFetch } from '$lib/server/ai/spend';
 
 const MIN_CONTENT_LENGTH = 50;
 const MAX_CONTENT_LENGTH = 2000;
@@ -32,16 +34,6 @@ function normalizeOptionalValue(value: FormDataEntryValue | null) {
 	return trimmed.length > 0 ? trimmed : null;
 }
 
-function getClientIp(event: Parameters<RequestHandler>[0]) {
-	const forwardedFor = event.request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-	if (forwardedFor) return forwardedFor;
-
-	try {
-		return event.getClientAddress();
-	} catch {
-		return 'unknown';
-	}
-}
 
 function parseModerationResponse(value: string | null | undefined): ModerationResult {
 	if (!value) return { action: 'flag', reason: 'AI-svaret var tomt.' };
@@ -67,10 +59,12 @@ async function moderateStory(content: string): Promise<ModerationResult> {
 	}
 
 	try {
-		const openai = new OpenAI({ apiKey, timeout: MODERATION_AI_TIMEOUT_MS });
+		const openai = new OpenAI({ apiKey, timeout: MODERATION_AI_TIMEOUT_MS, fetch: meteredFetch });
 		const response = await openai.chat.completions.create({
 			model: (env.OPENAI_STORY_MODERATION_MODEL || env.OPENAI_CHAT_MODEL || DEFAULT_OPENAI_TEXT_MODEL).trim(),
 			temperature: 0,
+			// Kostnadstaket kräver en övre gräns. Ett avklippt svar går till manuell kontroll.
+			max_completion_tokens: 300,
 			response_format: { type: 'json_object' },
 			messages: [
 				{
@@ -158,7 +152,7 @@ export const POST: RequestHandler = async (event) => {
 		return json({ message: 'Berättelsen kunde inte tas emot just nu.' }, { status: 500 });
 	}
 
-	const ipHash = hashStoryIp(getClientIp(event));
+	const ipHash = hashStoryIp(resolveClientAddress(event));
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 	const { count, error: rateLimitError } = await supabase
 		.from('anonymous_stories')

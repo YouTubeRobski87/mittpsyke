@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { CONTACT_MESSAGE_MAX, hasContactMail, isContactEmail, sendContactMail } from '$lib/server/contact-mail';
 import { RateLimiter } from '$lib/server/rate-limit';
+import { resolveClientAddress } from '$lib/server/client-address';
 import type { Actions, PageServerLoad } from './$types';
 
 type ContactError = {
@@ -18,9 +19,10 @@ export const load: PageServerLoad = ({ setHeaders }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, getClientAddress }) => {
+	default: async (event) => {
+		const { request } = event;
 		if (!hasContactMail()) return fail<ContactError>(503, { notice: noDelivery });
-		if (limit.consume(getClientAddress())) {
+		if (limit.consume(resolveClientAddress(event))) {
 			return fail<ContactError>(429, { notice: 'Det har gjorts flera försök på kort tid. Vänta en stund och försök igen.' });
 		}
 

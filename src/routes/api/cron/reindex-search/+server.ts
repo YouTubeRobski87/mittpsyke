@@ -2,6 +2,7 @@ import { env } from '$env/dynamic/private';
 import { json } from '@sveltejs/kit';
 import OpenAI from 'openai';
 import { createServiceClient } from '$lib/server/supabase-admin';
+import { meteredFetch } from '$lib/server/ai/spend';
 import { reindexContentEmbeddings } from '$lib/server/search-index';
 import type { RequestHandler } from './$types';
 
@@ -33,7 +34,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		// Längre gräns än de interaktiva OpenAI-anropen - varje anrop kan
 		// embedda en hel batch (se EMBEDDING_BATCH_SIZE i search-index.ts), men
 		// jobbet ska ändå aldrig kunna hänga kvar obegränsat.
-		const result = await reindexContentEmbeddings(new OpenAI({ apiKey, timeout: 60_000 }), supabase);
+		const result = await reindexContentEmbeddings(new OpenAI({ apiKey, timeout: 60_000, fetch: meteredFetch }), supabase);
 		return json({ ok: true, ...result });
 	} catch (err) {
 		console.error('[cron][reindex-search] misslyckades', err);

@@ -6,7 +6,7 @@ import { createHealthConsentRecord, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_
 import type { PeriodSummaryPreview } from '$lib/progress-period-summary';
 import { GET, POST } from './+server';
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), consent: vi.fn(), rows: vi.fn(), generate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), consent: vi.fn(), rows: vi.fn(), generate: vi.fn(), quota: vi.fn() }));
 vi.mock('$lib/server/supabase-admin', () => ({
 	createTokenClient: () => ({ auth: { getUser: mocks.user } }),
 	createServiceClient: () => ({})
@@ -14,6 +14,7 @@ vi.mock('$lib/server/supabase-admin', () => ({
 vi.mock('$lib/server/diary-ai-consent', () => ({ hasDiaryAiConsent: mocks.consent }));
 vi.mock('$lib/server/ai/text-generation', () => ({ generateAIText: mocks.generate }));
 vi.mock('$lib/server/progress-rows', () => ({ loadSummaryRows: mocks.rows }));
+vi.mock('$lib/server/ai-quota', () => ({ consumeAIQuota: mocks.quota }));
 
 // Varje test får ett eget konto, så begränsningen per konto inte läcker mellan testerna.
 let sequence = 0;
@@ -73,6 +74,7 @@ beforeEach(() => {
 	mocks.consent.mockResolvedValue(true);
 	mocks.rows.mockResolvedValue({ rows, truncated: false, error: null });
 	mocks.generate.mockResolvedValue({ text: JSON.stringify(goodAnswer) });
+	mocks.quota.mockResolvedValue({ allowed: true });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -321,5 +323,25 @@ describe('sammanfattning', () => {
 		// Nästa dygn i Stockholm går det igen.
 		vi.setSystemTime(new Date('2026-11-19T12:00:00Z'));
 		expect((await call('POST', input)).status).toBe(200);
+	});
+
+	it('räknar inte dagens försök när det delade kostnadsskyddet nekar', async () => {
+		const { input } = await preview();
+		mocks.quota.mockResolvedValue({ allowed: false, scope: 'minute', retryAfterSeconds: 30 });
+		for (let minute = 0; minute < 6; minute++) {
+			vi.setSystemTime(new Date(`2026-11-18T12:0${minute}:00Z`));
+			const response = await call('POST', input);
+			expect(response.status).toBe(429);
+			expect(await response.json()).toEqual({ reason: 'rate-limit' });
+		}
+		expect(mocks.generate).not.toHaveBeenCalled();
+
+		// När skyddet släpper finns alla fem försöken kvar, och direkt (ingen spärrminut).
+		mocks.quota.mockResolvedValue({ allowed: true });
+		for (let minute = 6; minute <= 10; minute++) {
+			vi.setSystemTime(new Date(`2026-11-18T12:${String(minute).padStart(2, '0')}:00Z`));
+			expect((await call('POST', input)).status).toBe(200);
+		}
+		expect(mocks.generate).toHaveBeenCalledTimes(5);
 	});
 });

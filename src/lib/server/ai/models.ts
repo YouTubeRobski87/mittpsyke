@@ -18,7 +18,7 @@ export type ClaudeModel = (typeof CLAUDE_MODELS)[keyof typeof CLAUDE_MODELS];
 
 // Pris per miljon tokens i USD, för kostnadsuppskattningen i usage-loggen.
 // Uppdatera tillsammans med CLAUDE_MODELS.
-const PRICE_PER_MTOK: Record<ClaudeModel, { input: number; output: number }> = {
+export const CLAUDE_PRICES_PER_MTOK: Record<ClaudeModel, { input: number; output: number }> = {
 	'claude-opus-5': { input: 5, output: 25 },
 	'claude-haiku-4-5': { input: 1, output: 5 }
 };
@@ -44,7 +44,7 @@ export function estimateCostUsd(
 	inputTokens: number,
 	outputTokens: number
 ): number {
-	const price = PRICE_PER_MTOK[model];
+	const price = CLAUDE_PRICES_PER_MTOK[model];
 	if (!price) return 0;
 
 	return (inputTokens * price.input + outputTokens * price.output) / 1_000_000;
