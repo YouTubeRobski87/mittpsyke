@@ -63,6 +63,9 @@
 	let input = $state('');
 	let sending = $state(false);
 	let chatError = $state('');
+	// Sant när AI-tjänsten eller servern inte kunde svara. Då visas vägar till
+	// mänskligt stöd bredvid felet.
+	let chatServiceDown = $state(false);
 	let savePromptHidden = $state<Record<number, boolean>>({});
 	let hasTrackedOpen = $state(false);
 	let hasTrackedFirstMessage = $state(false);
@@ -748,8 +751,10 @@
 
 		sendInFlight = true;
 		sending = true;
+		chatServiceDown = false;
 		stopSpeaking();
 		let userMessageAdded = false;
+		let responseStatus: number | null = null;
 		const epoch = privacyEpoch;
 		const controller = new AbortController();
 		inFlightRequest = controller;
@@ -784,6 +789,7 @@
 				signal: controller.signal
 			});
 
+			responseStatus = res.status;
 			const data = (await res.json().catch(() => null)) as
 				| {
 						reply?: string;
@@ -869,8 +875,10 @@
 				messages = messages.slice(0, -1);
 			}
 
+			chatServiceDown = responseStatus === null || responseStatus >= 500;
+			// Utan svar från servern är felet webbläsarens egen, engelska text.
 			chatError =
-				error instanceof Error && error.message.trim().length > 0
+				responseStatus !== null && error instanceof Error && error.message.trim().length > 0
 					? error.message
 					: GENERIC_CHAT_ERROR;
 			if (!input.trim()) input = text;
@@ -1330,6 +1338,16 @@
 		{#if chatError}
 			<div class="mb-2 rounded-[var(--radius-card)] border border-rose-300/70 bg-rose-50 dark:bg-rose-900/20 px-3 py-2 text-sm">
 				<p id="chat-error-text" role="alert" class="text-rose-900 dark:text-rose-100">{chatError}</p>
+				{#if chatServiceDown && currentSupportLevel !== 'acute'}
+					<div role="group" aria-label="Stöd av en människa" class="mt-2">
+						<p>Vill du prata med någon nu? Vid akut fara, ring 112.</p>
+						<div class="mt-2 flex flex-wrap gap-2">
+							<a href="tel:112" class="support-chip support-chip-urgent">Ring 112</a>
+							<a href="tel:90101" class="support-chip support-chip-mind">Mind 90101</a>
+							<a href="https://stodlinjer.se" target="_blank" rel="noopener noreferrer" class="support-chip">Se stödlinjer</a>
+						</div>
+					</div>
+				{/if}
 			</div>
 		{/if}
 

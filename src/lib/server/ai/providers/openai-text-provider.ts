@@ -85,17 +85,22 @@ export class OpenAITextProvider implements AITextProvider {
 		// Valideringen ligger före try-blocket: ett konfigurationsfel ska inte
 		// passera leverantörsfelmappningen och se ut som ett tillfälligt fel.
 		const params = buildOpenAIChatParams(request);
+		const timeoutMs = request.totalTimeoutMs ?? request.timeoutMs;
+		// SDK:ts egen timeout slutar gälla när svaret börjar komma. Signalen
+		// gäller tills hela svaret är läst.
+		const deadline = request.totalTimeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
 		try {
 			const useConfidentialTransport = request.confidential || this.useConfidentialTransport();
 			if (useConfidentialTransport && !this.confidentialCompletion) {
 				throw new AITextGenerationError('configuration', 'Konfidentiell AI-transport saknas.');
 			}
 			const options = {
-				timeout: request.timeoutMs,
+				timeout: timeoutMs,
+				...(deadline ? { signal: deadline } : {}),
 				...(request.maxRetries === 0 ? { maxRetries: 0 } : {})
 			};
 			const completion = useConfidentialTransport && this.confidentialCompletion
-				? await this.confidentialCompletion(params, request.timeoutMs)
+				? await this.confidentialCompletion(params, timeoutMs)
 				: await this.client.chat.completions.create(params, options);
 			const choice = completion?.choices?.[0];
 			const text = choice?.message?.content?.trim();
@@ -120,6 +125,9 @@ export class OpenAITextProvider implements AITextProvider {
 
 			return text;
 		} catch (error) {
+			if (deadline?.aborted && !(error instanceof AITextGenerationError)) {
+				throw new AITextGenerationError('timeout', 'AI-anropet tog för lång tid.');
+			}
 			throw normalizeOpenAIError(error);
 		}
 	}

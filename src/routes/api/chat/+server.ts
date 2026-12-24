@@ -237,6 +237,7 @@ export function _resolveDeterministicChatGuard(message: string) {
 const CHAT_RATE_LIMIT_WINDOW_MS = 60_000;
 const CHAT_RATE_LIMIT_MAX_REQUESTS = 12;
 const chatRateLimiter = new RateLimiter(CHAT_RATE_LIMIT_WINDOW_MS, CHAT_RATE_LIMIT_MAX_REQUESTS);
+const GUEST_CHAT_TOTAL_TIMEOUT_MS = 30_000;
 
 /**
  * Delat kostnadsskydd (minut, dygn och hela tjänsten) som gäller över omstarter
@@ -577,7 +578,13 @@ export const POST: RequestHandler = async (event) => {
 			});
 
 			try {
-				const result = await generateAIText({ ...generationRequest, maxRetries: 0 });
+				// Ett försök, så att besökaren inte väntar länge och samma svar inte
+				// kan kosta flera gånger.
+				const result = await generateAIText({
+					...generationRequest,
+					maxRetries: 0,
+					totalTimeoutMs: GUEST_CHAT_TOTAL_TIMEOUT_MS
+				});
 				return json({ reply: result.text, conversationId: null, mode: 'guest' });
 			} catch (error) {
 				const aiError =
@@ -885,7 +892,10 @@ export const POST: RequestHandler = async (event) => {
 		// tekniskt fel - särskilja timeout/överbelastning så användaren förstår
 		// att det är tillfälligt och kan försöka igen.
 		if (err instanceof AITextGenerationError && err.code === 'timeout') {
-			return errorResponse('Svaret tog för lång tid just nu. Försök gärna igen om en liten stund.', 504);
+			return errorResponse(
+				'Svaret dröjde för länge, så vi avbröt. Det beror inte på dig. Din text finns kvar, så du kan försöka igen när du vill.',
+				504
+			);
 		}
 		if (err instanceof AITextGenerationError && err.code === 'rate_limit') {
 			return errorResponse('Tjänsten är hårt belastad just nu. Vänta en liten stund och försök igen.', 503);
