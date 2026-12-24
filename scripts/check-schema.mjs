@@ -149,7 +149,7 @@ export function collectDeclaredTables(root = ROOT) {
 			/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi
 		)) {
 			const table = match[1].toLowerCase();
-			if (!declared.has(table)) declared.set(table, relative(root, file));
+			if (!declared.has(table)) declared.set(table, relative(root, file).replaceAll('\\', '/'));
 		}
 	}
 	return declared;
