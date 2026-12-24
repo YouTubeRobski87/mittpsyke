@@ -237,7 +237,7 @@ describe('kontobyte och utgången session', () => {
 		const r = await securityHeaders({
 			event: buildEvent({
 				pathname: '/blogg', routeId: '/blogg',
-				cookies: [{ name: 'mittpsyke:sign-up-completed', value: '1' }]
+				cookies: [{ name: 'mittpsyke_sign_up_completed', value: '1' }]
 			}),
 			resolve: async () => publicCacheResponse()
 		});
