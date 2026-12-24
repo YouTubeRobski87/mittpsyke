@@ -27,6 +27,8 @@
 	// Display name
 	let displayName = $state('');
 	let birthday = $state('');
+	// Fältet visas bara för den som redan har sparat en födelsedag.
+	let hasSavedBirthday = $state(false);
 	let nameSaving = $state(false);
 	let nameMessage = $state('');
 
@@ -211,6 +213,7 @@
 			const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
 			displayName = typeof meta.display_name === 'string' ? meta.display_name : '';
 			birthday = typeof meta.birthday === 'string' ? meta.birthday : '';
+			hasSavedBirthday = birthday !== '';
 			profileTheme = typeof meta.profile_theme === 'string' ? meta.profile_theme : 'neutral';
 			weeklyGoalType = typeof meta.weekly_goal_type === 'string' ? meta.weekly_goal_type : 'diary_3_week';
 			dashboardWidget = typeof meta.dashboard_widget === 'string' ? meta.dashboard_widget : 'dagbok';
@@ -516,7 +519,7 @@
 
 		// Save to Supabase user metadata (no extra table needed)
 		const { error } = await supabase.auth.updateUser({
-			data: { display_name: trimmed, birthday: birthday.trim() }
+			data: { display_name: trimmed, ...(hasSavedBirthday ? { birthday: birthday.trim() } : {}) }
 		});
 
 		nameSaving = false;
@@ -525,6 +528,7 @@
 			nameMessage = 'N\u00e5got gick fel. F\u00f6rs\u00f6k igen.';
 			nameMessageType = 'error';
 		} else {
+			hasSavedBirthday = hasSavedBirthday && birthday.trim() !== '';
 			nameMessage = 'Sparat ✓';
 			nameMessageType = 'success';
 			setTimeout(() => { nameMessage = ''; }, 3000);
@@ -700,15 +704,20 @@
 				</button>
 			</div>
 
-			<label class="field-label" for="birthday">Födelsedag</label>
-			<input
-				id="birthday"
-				type="date"
-				bind:value={birthday}
-				class="text-input"
-				max={new Date().toISOString().slice(0, 10)}
-			/>
-			<p class="field-hint birthday-hint">Används för ditt dagliga horoskop 🔮</p>
+			{#if hasSavedBirthday}
+				<label class="field-label" for="birthday">Födelsedag</label>
+				<input
+					id="birthday"
+					type="date"
+					bind:value={birthday}
+					class="text-input"
+					max={new Date().toISOString().slice(0, 10)}
+					aria-describedby="birthday-hint"
+				/>
+				<p class="field-hint birthday-hint" id="birthday-hint">
+					Används inte längre, eftersom horoskopet är borttaget. Vill du ta bort uppgiften kan du tömma fältet och spara.
+				</p>
+			{/if}
 
 			{#if nameMessage}
 				<p class="feedback {nameMessageType}">{nameMessage}</p>
