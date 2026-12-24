@@ -62,7 +62,7 @@ describe('gemensam felloggning i textlagret', () => {
 
 		expect(errorSpy).toHaveBeenCalledWith('[ai:error]', {
 			purpose: 'diary-reflection',
-			model: 'gpt-4o-mini',
+			model: 'gpt-5.4',
 			kind: 'transient',
 			code: 'provider',
 			providerStatus: 503,

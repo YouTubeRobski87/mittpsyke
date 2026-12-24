@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { normalizeOpenAIError } from '$lib/server/ai/providers/openai-text-provider';
+import { DEFAULT_OPENAI_TEXT_MODEL } from '$lib/server/ai/providers/openai-model-capabilities';
 import { classifyAIFailure } from '$lib/server/ai/text-generation-contract';
 import { env } from '$env/dynamic/private';
 import { json } from '@sveltejs/kit';
@@ -60,7 +61,7 @@ async function moderateStory(content: string): Promise<ModerationResult> {
 	try {
 		const openai = new OpenAI({ apiKey, timeout: MODERATION_AI_TIMEOUT_MS, fetch: meteredFetch });
 		const response = await openai.chat.completions.create({
-			model: (env.OPENAI_STORY_MODERATION_MODEL || env.OPENAI_CHAT_MODEL || 'gpt-4o-mini').trim(),
+			model: (env.OPENAI_STORY_MODERATION_MODEL || env.OPENAI_CHAT_MODEL || DEFAULT_OPENAI_TEXT_MODEL).trim(),
 			temperature: 0,
 			// Kostnadstaket kräver en övre gräns. Ett avklippt svar går till manuell kontroll.
 			max_completion_tokens: 300,
