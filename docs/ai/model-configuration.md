@@ -10,7 +10,7 @@ Alla nya variabler är frivilliga. Ingen driftskonfiguration ändras av denna ko
 | Dagboksberättelse/valbar måendesammanfattning | `OPENAI_DIARY_NARRATIVE_MODEL` |
 | Användarminne | `OPENAI_USER_MEMORY_MODEL` |
 
-Valordning: en icke-tom, trimmad specifik variabel → befintliga `OPENAI_CHAT_MODEL` → befintliga standarden `gpt-4o-mini`. Saknad, tom eller whitespace-only specifik variabel använder fallback. Befintlig validering av gemensamt whitespace-värde behålls. Konfigurationen läses när servermodulen laddas; starta om servern efter en godkänd ändring.
+Valordning: en icke-tom, trimmad specifik variabel → befintliga `OPENAI_CHAT_MODEL` → reservmodellen `gpt-5.4` (`DEFAULT_OPENAI_TEXT_MODEL`). Saknad, tom eller whitespace-only specifik variabel använder fallback. Befintlig validering av gemensamt whitespace-värde behålls. Konfigurationen läses när servermodulen laddas; starta om servern efter en godkänd ändring.
 
 Lämna samtliga nya variabler osatta i denna etapp. Då bevaras befintliga modellval, timeout och tokenbudgetar (500/25 s, 150/8 s, 260/12 s, 900/20 s, 400/12 s). Inga nycklar eller faktiska produktionsvärden ingår här. Ett framtida modellval kräver separat kompatibilitets- och kvalitetsgranskning. Att ange ett annat ID anpassar inte temperatur eller andra modellparametrar automatiskt.
 

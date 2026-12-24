@@ -3,7 +3,7 @@ import {
 	createDefaultTextProvider,
 	hasOpenAITextProviderConfiguration
 } from './providers/openai-text-provider';
-import { validateOpenAITextModel } from './providers/openai-model-capabilities';
+import { DEFAULT_OPENAI_TEXT_MODEL, validateOpenAITextModel } from './providers/openai-model-capabilities';
 import {
 	AITextGenerationError,
 	type AIModelConfiguration,
@@ -14,7 +14,7 @@ import {
 // Tomma frivilliga syftesval faller tillbaka på den befintliga gemensamma
 // inställningen. Utan syftesval gäller samma gemensamma inställning och standard som tidigare.
 function resolveTextModel(override: string | undefined): string {
-	return (override?.trim() || env.OPENAI_CHAT_MODEL || 'gpt-4o-mini').trim();
+	return (override?.trim() || env.OPENAI_CHAT_MODEL || DEFAULT_OPENAI_TEXT_MODEL).trim();
 }
 
 // Provider/model selection is composition, not product behaviour. The core
