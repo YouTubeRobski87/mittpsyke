@@ -12,6 +12,11 @@ create schema if not exists auth;
 create schema if not exists extensions;
 create schema if not exists storage;
 
+-- pg_cron finns inte lokalt. En tom jobbtabell räcker: migrationer som bara
+-- ändrar befintliga jobb hittar då inget att ändra.
+create schema if not exists cron;
+create table if not exists cron.job (jobid bigint primary key, jobname text, command text);
+
 create table if not exists auth.users (
   id uuid primary key,
   email text,

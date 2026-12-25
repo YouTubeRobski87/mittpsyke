@@ -21,6 +21,8 @@ begin
   insert into public.daily_movement (user_id, entry_date, step_count) values (uid, current_date, 100);
   insert into public.period_summary_reflections (user_id, summary_id, generated_at, first_date, last_date, content)
     values (uid, gen_random_uuid(), now(), current_date, current_date, tag);
+  insert into public.framsteg_comprehension_responses (user_ref, clarity_answer, world_change_answer)
+    values (encode(sha256(convert_to(uid::text, 'UTF8')), 'hex'), 'yes', 'partial');
   insert into public.weekly_reflections (user_id, week_start, open_question) values (uid, date_trunc('week', current_date)::date, tag);
   insert into public.daily_questions (user_id, date, question_text) values (uid, current_date, tag);
   insert into public.user_memories (user_id, content) values (uid, tag);
