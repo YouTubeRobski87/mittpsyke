@@ -1035,7 +1035,11 @@
 					{#if isAnonymous}
 						<p class="reflection-copy">Med ett konto kan du se här hur veckorna och kvällarna förändras över tid.</p>
 					{:else}
-						{#if emptyProgress || showLowDataOverview}
+						{#if !emptyProgress && !hasSensitiveDataConsent}
+							<!-- Utan samtycke hämtas varken humör eller kvällar. Fliken får
+							     aldrig bli helt tom, så vägen vidare sägs i ord. -->
+							<p class="reflection-copy" data-testid="development-consent">Veckor och kvällar visas bara om du har valt det. Du kan göra det under Mina insikter.</p>
+						{:else if emptyProgress || showLowDataOverview}
 							<!-- Fliken visar bara förändring över tid. Utan underlag sägs det
 							     lugnt, utan krav på att skriva mer. -->
 							<p class="reflection-copy" data-testid="development-empty">
@@ -1315,11 +1319,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Nyckeltalen ligger på en rad på desktop och två i bredd på mobil, så
-	   halvåret går att överblicka utan att detaljtexten läses. 8rem är valt så
-	   att två ryms i bredd även på 390px-skärmar; med 9rem föll de ned till fyra
-	   staplade rader. */
-
 	@media (max-width: 620px) {
 		.analysis-long-period {
 			gap: 0.65rem;
@@ -1334,14 +1333,6 @@
 			padding: 0.7rem 0.75rem;
 		}
 	}
-
-	/* 7,5rem räcker för "Nära ditt halvårssnitt" på två rader och låter alla sex
-	   månaderna ligga på en rad på desktop. Med 10rem föll den sjätte månaden
-	   ned på egen rad, vilket gjorde halvåret svårare att jämföra i ett svep. */
-
-
-	/* Samma dämpade ton oavsett om månaden ligger över, under eller nära
-	   snittet. Markeringen ska hjälpa jämförelsen, inte värdera månaden. */
 
 	.evidence-observations {
 		display: grid;
@@ -1666,7 +1657,7 @@
 		border: 1px solid hsl(var(--border));
 	}
 	/* Samma rubrik på alla kort, även de som ligger i egna komponenter. */
-	.progress-tab-panel :global(h2) {
+	.progress-tab-panel :global(h2:not(.consent-gate *)) {
 		color: hsl(var(--foreground));
 		font-size: 1.3rem;
 		line-height: 1.3;
@@ -1715,7 +1706,7 @@
 		.card,
 		.progress-tab-panel :global(.personal-reflection-card),
 		.progress-tab-panel :global(.lighter-days) { padding: 1.25rem; }
-		.progress-tab-panel :global(h2) { font-size: 1.2rem; }
+		.progress-tab-panel :global(h2:not(.consent-gate *)) { font-size: 1.2rem; }
 		.auth-hero :global(.aterblick-balder) { --companion-avatar-size: 3.25rem; }
 		#progress-panel-insights :global(.lighter-days) { padding: min(1.25rem, 5vw); }
 	}
