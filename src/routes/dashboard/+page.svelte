@@ -1,13 +1,25 @@
+<script lang="ts">
+	import DraftContinuityCard from '$lib/components/DraftContinuityCard.svelte';
+	import SEO from '$lib/components/SEO.svelte';
+</script>
+
 <svelte:head>
 	<title>Mitt MittPsyke | MittPsyke</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
+
+<SEO canonical="https://mittpsyke.se/dashboard" />
 
 <section class="dashboard">
 	<h1>Mitt MittPsyke</h1>
 	<p class="dashboard__intro">
 		En lugn överblick. Välj vad du vill göra just nu — skriva, samtala eller se tillbaka.
 	</p>
+
+	<!-- Utkastkontinuiteten bodde i Kvällstugan; den flyttade hit när
+	     stugans gränssnitt avvecklades (renodling 2027 fas 2), så ett
+	     lokalt utkast fortfarande hittas direkt efter inloggning. -->
+	<DraftContinuityCard />
 
 	<nav class="dashboard__choices" aria-label="Dina val">
 		<a class="dashboard__choice" href="/skriv">
@@ -81,7 +93,7 @@
 	}
 
 	.dashboard__choice:focus-visible {
-		outline: 2px solid hsl(var(--primary));
+		outline: 2px solid var(--primary);
 		outline-offset: 2px;
 	}
 

@@ -107,7 +107,10 @@ describe('målsidorna bär innehållet de tog över', () => {
 		expect(now?.title).not.toContain('Kvällsångest');
 	});
 
-	it('ger kvällssidorna en lågmäld väg till Kvällstugan, inte chatten', () => {
+	it('länkar inte längre till Kvällstugan från kvällssidorna', () => {
+		// Renodling 2027 fas 2: Kvällstugans gränssnitt är borttaget, så
+		// guidernas kvällsblock med CTA dit är också borttaget. Flaggorna
+		// i innehållsdatat behålls tills checkin-ingångarna avvecklas.
 		const flagged = guides.filter((guide) => guide.eveningSupport);
 		expect(flagged.map((guide) => `${guide.pillarSlug}/${guide.slug}`).sort()).toEqual(
 			[...EVENING_CLUSTER_GUIDES].sort()
@@ -117,16 +120,8 @@ describe('målsidorna bär innehållet de tog över', () => {
 			join(process.cwd(), 'src/routes/guider/[pillar]/[guide]/+page.svelte'),
 			'utf8'
 		);
-		const block = page.slice(
-			page.indexOf('{#if data.guide.eveningSupport}'),
-			page.indexOf('{/if}', page.indexOf('{#if data.guide.eveningSupport}'))
-		);
-		expect(block).toContain('Kvällstugan');
-		expect(block).toContain('href={EVENING_CHECKIN_HREF}');
-		expect(page).toContain("const EVENING_CHECKIN_HREF = '/login?redirect=/dashboard/kvallsstugan';");
-		expect(block).not.toContain('/chat');
-		// Ingen hård konverteringscopy.
-		expect(block).not.toMatch(/gratis|kom igång nu|skapa konto|prova nu/i);
+		expect(page).not.toContain('/dashboard/kvallsstugan');
+		expect(page).not.toContain('EVENING_CHECKIN_HREF');
 	});
 });
 

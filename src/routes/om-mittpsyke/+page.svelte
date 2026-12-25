@@ -111,16 +111,16 @@
 					</p>
 				</article>
 				<article class="part">
-					<h3>Kvällstugan och Kvällsincheckningen</h3>
+					<h3>Översikten</h3>
 					<p>
-						Kvällstugan är platsen där dagen får landa. Där gör du Kvällsincheckningen: stäm av kvällen
-						och lägg undan det du inte behöver bära vidare just nu.
+						Med konto samlar översikten dina val på en lugn sida: skriva i dagboken, samtala eller
+						se tillbaka på det du har sparat.
 					</p>
 				</article>
 				<article class="part">
 					<h3>Balder</h3>
 					<p>
-						Balder är MittPsykes enda följeslagare. Han finns med i Mitt Hem och Kvällstugan som en
+						Balder är MittPsykes enda följeslagare. Han finns med i Mitt Hem som en
 						lugn närvaro som följer tiden, årstiden och platsen. Han är ingen mätare på hur du mår och
 						inget spel att klara av.
 					</p>

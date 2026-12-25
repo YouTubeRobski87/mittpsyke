@@ -173,7 +173,8 @@ beforeAll(async () => {
 		optimizeEntries: [
 			'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/routes/dagbok/checkin/+page.svelte',
 			'src/routes/chat/+page.svelte',
-			'src/routes/dagbok/+page.svelte', 'src/routes/integritet/+page.svelte', 'src/routes/login/+page.svelte'
+			'src/routes/dagbok/+page.svelte', 'src/routes/integritet/+page.svelte', 'src/routes/login/+page.svelte',
+			'src/routes/dashboard/+page.svelte'
 		],
 		plugins: [{
 			name: 'diary-browser-fixtures',
@@ -556,10 +557,15 @@ it.each([
 		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 
-		await page.goto('/');
-		await page.locator('.evening-actions a').click();
-		await page.waitForURL(url => url.pathname === '/login' &&
-			url.searchParams.get('redirect') === '/dashboard/kvallsstugan');
+		// Kvällstugans CTA på startsidan är borttagen (renodling fas 2).
+		// Översikten skickar utloggade till inloggningen med översikten
+		// som mål. (Den gamla adressens redirect bor i hooks.server, som
+		// den här fixturen ersätter, så den testas i hooks.server.test.)
+		await page.goto('/dashboard', { waitUntil: 'commit', timeout: 30000 });
+		await page.waitForURL(
+			url => url.pathname === '/login' && url.searchParams.get('redirect') === '/dashboard',
+			{ waitUntil: 'commit', timeout: 30000 }
+		);
 	} finally {
 		await browser.close();
 	}

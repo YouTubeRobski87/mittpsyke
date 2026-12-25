@@ -199,7 +199,7 @@ describe('__data.json-endpoints', () => {
 		{ path: '/dagbok/checkin', route: '/dagbok/checkin' },
 		{ path: '/framsteg', route: '/framsteg' },
 		{ path: '/spegelvattnet', route: '/spegelvattnet' },
-		{ path: '/dashboard/kvallsstugan', route: '/dashboard/kvallsstugan' }
+		{ path: '/dashboard', route: '/dashboard' }
 	];
 
 	it.each(routes)('$route skyddas som HTML och __data.json', async ({ path, route }) => {

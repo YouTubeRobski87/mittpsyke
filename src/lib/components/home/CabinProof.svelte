@@ -1,46 +1,17 @@
 <script lang="ts">
-	// Publik proof-of-product för Kvällstugan. Steg 1 är detsamma som i den
-	// inloggade vyn, men helt statiskt: ingen auth, inget API, ingen sparning.
-	// Det är en bild av produkten byggd av DOM i stället för en skärmdump, så
-	// den skalar och följer temat.
-	//
-	// Två varianter, medvetet åtskilda:
-	//
-	//   scene - landskapet utifrån, utan stegkort. Ligger i heron och bär
-	//           stämning, inte bevis.
-	//   card  - stegkortet plus bildtexten. Ligger i Kvällstugans sektion,
-	//           där interiörbilden redan är sektionens scen.
-	//
-	// Tidigare låg kortet som ett överlägg ovanpå hero-scenen och doldes med
-	// display:none under 1120px, eftersom det annars täckte personen vid elden.
-	// Följden var att varje telefon fick landskapet utan produkt-UI och utan
-	// bildtext - alltså dekor. Uppdelningen tar bort både överlägget och
-	// brytpunkten: scenen är fri i alla bredder, och kortet syns i alla
-	// bredder på den plats där det hör hemma.
-	//
-	// Temavalen kommer från EVENING_THEMES - samma källa som den riktiga
-	// incheckningen - så den publika proofen aldrig kan visa något annat än vad
-	// användaren faktiskt möter. Inget här är klickbart, inget är märkt upp som
-	// en kontroll, och inget är format som en knapp: alternativen läses som en
-	// uppräkning. Vägen till den riktiga incheckningen ligger i Kvällstugans
-	// egen sektion på startsidan, inte inuti exemplet.
-	import { EVENING_THEMES } from '$lib/evening-checkin';
-	// Solnedgångsvarianten av landskapsscenen: samma plats som den inloggade
-	// vyn visar, men med solen lågt över bergen, stugan tänd och en person vid
-	// lägerelden. Den tomma dagvarianten ligger kvar i samma modul.
+	// Hero-scenen på startsidan: landskapet utifrån i solnedgången, med
+	// personen och Balder vid lägerelden. Den bär stämning, inte bevis, och
+	// inget i den är klickbart. (Stegkortet som visade kvällsincheckningens
+	// första fråga avvecklades med Kvällstugan i renodling 2027 fas 2.)
 	import {
 		PROGRESS_CABIN_LAKESIDE_SUNSET_SCENE_FALLBACK,
 		PROGRESS_CABIN_LAKESIDE_SUNSET_SCENE_SRCSET,
 		PROGRESS_COMPANION_BEAR_BACK_SITTING_IMAGE
 	} from '$lib/progressCompanion';
 
-	let {
-		variant = 'card',
-		priority = false
-	}: { variant?: 'scene' | 'card'; priority?: boolean } = $props();
+	let { priority = false }: { priority?: boolean } = $props();
 </script>
 
-{#if variant === 'scene'}
 <figure class="cabin-proof cabin-proof--scene">
 	<div class="cabin-proof-scene">
 		<img
@@ -73,51 +44,13 @@
 		/>
 	</div>
 </figure>
-{:else}
-<figure class="cabin-proof cabin-proof--card">
-	<div class="cabin-proof-card">
-		<!-- Etiketten står först i kortet, så "det här är ett exempel" läses före
-			 frågan och alternativen i stället för efteråt. Här stod tidigare
-			 "Steg 1 av 4" - samma stegräknare som i det riktiga flödet
-			 (EveningCheckinFlow), vilket fick kortet att se ut som ett påbörjat
-			 formulär man förväntades fortsätta i. -->
-		<p class="cabin-proof-meta">
-			<span class="cabin-proof-badge">Exempel</span>
-			<span class="cabin-proof-step">Första frågan</span>
-		</p>
-		<p class="cabin-proof-question">Hur är det ikväll?</p>
-		<ul class="cabin-proof-options">
-			{#each EVENING_THEMES as theme}
-				<li>{theme.label}</li>
-			{/each}
-		</ul>
-	</div>
-
-	<!-- Svarar på besökarens fråga "kan jag använda det här?" direkt vid kortet:
-		 nej, det är ett exempel, och Kvällsincheckningen görs i Kvällstugan. Länken dit står
-		 direkt efter i startsidans sektion, inte inuti exemplet. Ligger i samma
-		 figure som kortet, så kopplingen är explicit i markupen och blir
-		 figurens tillgängliga namn. -->
-	<figcaption class="cabin-proof-caption">
-		Här är det bara ett exempel. Kvällsincheckningen gör du i Kvällstugan.
-	</figcaption>
-</figure>
-{/if}
 
 <style>
-	/* Färger och former är hämtade från EveningCheckinFlow och Kvällstugans
-	   scen, inte från startsidans blå palett - proofen ska se ut som produkten. */
 	.cabin-proof {
 		display: grid;
 		gap: 0.9rem;
 		margin: 0;
 		font-family: var(--font-body);
-	}
-
-	.cabin-proof-caption {
-		color: var(--home-text-muted, rgb(220 225 235 / 0.78));
-		font-size: 0.82rem;
-		line-height: 1.5;
 	}
 
 	.cabin-proof-scene {
@@ -156,84 +89,4 @@
 			drop-shadow(0 0.3rem 0.45rem rgb(28 18 10 / 0.5));
 		pointer-events: none;
 	}
-
-	.cabin-proof-card {
-		padding: clamp(0.9rem, 3vw, 1.25rem);
-		border: 1px solid rgb(237 222 194 / 0.28);
-		border-radius: 1.2rem;
-		background: linear-gradient(145deg, rgb(55 38 29 / 0.96), rgb(28 23 22 / 0.97));
-		box-shadow: 0 18px 42px rgb(22 15 12 / 0.28);
-		color: #f7f3eb;
-	}
-
-	/* Etikett och stegräknare på samma rad: en rad i stället för tre textrader
-	   som alla säger samma sak. */
-	.cabin-proof-meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-		margin: 0 0 0.7rem;
-	}
-
-	/* Lyktans ton, inte en grå systemetikett - den ska kännas som kvällen den
-	   hör till och ändå läsas först. */
-	.cabin-proof-badge {
-		padding: 0.16rem 0.5rem;
-		border-radius: 999px;
-		background: rgb(245 200 120 / 0.18);
-		color: #f7dcae;
-		font-size: 0.7rem;
-		font-weight: 700;
-		letter-spacing: 0.09em;
-		text-transform: uppercase;
-	}
-
-	.cabin-proof-step {
-		color: rgb(235 223 200 / 0.72);
-		font-size: 0.76rem;
-		font-weight: 700;
-		letter-spacing: 0.07em;
-		text-transform: uppercase;
-	}
-
-	.cabin-proof-question {
-		margin: 0 0 0.75rem;
-		font-family: var(--font-heading);
-		font-size: clamp(1.15rem, 2.6vw, 1.4rem);
-		line-height: 1.18;
-	}
-
-	.cabin-proof-options {
-		display: grid;
-		gap: 0.3rem;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		color: rgb(247 243 235 / 0.9);
-	}
-
-	/* Alternativen visades tidigare som ramade rutor med den första markerad -
-	   det läste som knappar med ett redan gjort val, alltså som ett formulär.
-	   Nu är de en uppräkning av vad frågan erbjuder: ingen ram, ingen fylld
-	   yta, inget markerat förval. Prickens ton håller kvällskänslan kvar. */
-	.cabin-proof-options li {
-		position: relative;
-		padding-left: 0.95rem;
-		font-size: 0.88rem;
-		font-weight: 500;
-		line-height: 1.45;
-	}
-
-	.cabin-proof-options li::before {
-		content: '';
-		position: absolute;
-		top: 0.58em;
-		left: 0;
-		width: 0.3rem;
-		height: 0.3rem;
-		border-radius: 50%;
-		background: rgb(245 200 120 / 0.78);
-	}
-
 </style>

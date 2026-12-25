@@ -5,7 +5,7 @@ import Page from './+page.svelte';
 import { dataflowCopy } from '$lib/dataflow-copy';
 
 // P2 för den publika startsidan: färre sektioner, tydligare ordning.
-// Hero -> kärnloop och mönsterexempel -> vad kontot ger -> Kvällstugan -> guider ->
+// Hero -> kärnloop och mönsterexempel -> vad kontot ger -> guider ->
 // trygghet -> avslutande CTA. Kontosektionen ersätter sedan 2026-10-31 de tre
 // sektionerna "Över tid", "Din värld stannar inte här" och "Så ser platsen ut".
 // Testerna läser den renderade sidan, så ordningen och rubrikerna är det
@@ -35,7 +35,6 @@ describe('Startsidans P2-struktur', () => {
 			'Så här kan din återblick se ut efter en månad',
 			'Så fungerar dagboken',
 			'En lugn plats att komma tillbaka till',
-			'Kvällsincheckning',
 			'Guider när du behöver ord',
 			'Vad det här är och inte är',
 			'Börja med en mening',
@@ -49,7 +48,7 @@ describe('Startsidans P2-struktur', () => {
 			body.indexOf('aria-labelledby="account-title"')
 		);
 		expect(body.indexOf('aria-labelledby="account-title"')).toBeLessThan(
-			body.indexOf('aria-labelledby="evening-title"')
+			body.indexOf('aria-labelledby="reading-title"')
 		);
 		expect(account).toContain('Med konto');
 		const places = [...account.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, text]) =>
@@ -57,8 +56,8 @@ describe('Startsidans P2-struktur', () => {
 		);
 		expect(places).toEqual([
 			'Mitt Hem samlar det du har sparat.',
-			'I Kvällstugan gör du Kvällsincheckningen: stäm av kvällen och lägg undan det du inte behöver bära vidare just nu.',
-			'Balder är en lugn följeslagare som finns med i Mitt Hem och Kvällstugan. Ingen streak, ingen prestation — bara en närvaro som följer platsen över tid.',
+			'Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
+			'Balder är en lugn följeslagare som finns med i Mitt Hem. Ingen streak, ingen prestation — bara en närvaro som följer platsen över tid.',
 			'I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.'
 		]);
 		expect(account).toMatch(/class="cta-secondary account-cta" href="\/register"[^>]*>Skapa konto<\/a>/);
@@ -176,7 +175,7 @@ describe('Startsidans P2-struktur', () => {
 		expect(hero).toContain('href="/integritet">Läs mer</a>');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		expect(hero).toContain('cabin-proof--scene');
-		expect(sectionOf('evening-title')).toContain('cabin-proof--card');
+		expect(body).not.toContain('cabin-proof--card');
 	});
 
 	// Integritetstexten (dataflowCopy.anonymousDiary.short) knyts till

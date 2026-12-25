@@ -85,13 +85,13 @@ describe('mobilmenyn för utloggade', () => {
 });
 
 describe('mobilmenyn för inloggade', () => {
-	it('prioriterar Skriv, Återblick och Kvällstugan i kärnordning', () => {
+	it('prioriterar Skriv, Återblick och Översikt i kärnordning', () => {
 		const primary = navList('mobileSignedInPrimaryNavItems');
-		expect(labels(primary)).toEqual(['Skriv', 'Återblick', 'Kvällstugan']);
+		expect(labels(primary)).toEqual(['Skriv', 'Återblick', 'Översikt']);
 		expect(primary.map((item) => item.href)).toEqual([
 			'/dagbok/checkin#skriv-sjalv',
 			'/framsteg',
-			'/dashboard/kvallsstugan'
+			'/dashboard'
 		]);
 	});
 
@@ -107,11 +107,14 @@ describe('mobilmenyn för inloggade', () => {
 		expect(mobileMenu).toMatch(/mobileSignedInSecondaryNavItems as item, index\}[\s\S]*?item === MOBILE_READ_NAV_ITEM[\s\S]*?mobileReadSubNavItems as subItem/);
 	});
 
-	it('Kvällstugan använder den vanliga aktiva route-markeringen', () => {
+	it('Översikt använder den vanliga aktiva route-markeringen', () => {
 		expect(layout).not.toContain('function isMobileActive');
 		const primary = navList('mobileSignedInPrimaryNavItems');
-		const evening = primary.find((item) => item.label === 'Kvällstugan');
-		expect(evening?.href).toBe('/dashboard/kvallsstugan');
+		const overview = primary.find((item) => item.label === 'Översikt');
+		expect(overview?.href).toBe('/dashboard');
+		// Kvällstugans gränssnitt är borttaget (renodling fas 2) och ska
+		// inte finnas kvar som navigationspunkt någonstans i layouten.
+		expect(layout).not.toContain('/dashboard/kvallsstugan');
 	});
 });
 
@@ -190,12 +193,12 @@ describe('desktopnavigeringen', () => {
 		]);
 	});
 
-	it('ordnar inloggade vägar efter Dagbok, Återblick, Kvällstugan och Chatta', () => {
+	it('ordnar inloggade vägar efter Dagbok, Återblick, Översikt och Chatta', () => {
 		expect(labels(navList('signedInPortalNavItems'))).toEqual([
 			'Dagbok',
 			'Återblick',
 			'Mina reflektioner',
-			'Kvällstugan',
+			'Översikt',
 			'Chatta med AI',
 			'Läs',
 			'Inställningar'
@@ -204,7 +207,7 @@ describe('desktopnavigeringen', () => {
 });
 
 describe('inloggade undersidor', () => {
-	it('använder samma kärnordning och samma namn för Kvällstugan', () => {
+	it('använder samma kärnordning och samma namn för Översikt', () => {
 		const tabs = [...portalSubnav.matchAll(/\{ key: '[^']+', label: '([^']+)', href: '([^']+)' \}/g)].map(
 			([, label, href]) => ({ label, href })
 		);
@@ -212,7 +215,7 @@ describe('inloggade undersidor', () => {
 			{ label: 'Dagbok', href: '/dagbok/checkin' },
 			{ label: 'Återblick', href: '/framsteg' },
 			{ label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
-			{ label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
+			{ label: 'Översikt', href: '/dashboard' },
 			{ label: 'Inställningar', href: '/dashboard/installningar' }
 		]);
 	});

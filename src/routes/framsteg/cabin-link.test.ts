@@ -11,19 +11,19 @@ const cabinLink = route.slice(
 );
 
 describe('genvägen via stugan', () => {
-	it('går direkt till Kvällstugan för inloggade och till startsidan för gäster', () => {
-		expect(cabinLink).toContain("href={isAnonymous ? '/' : '/dashboard/kvallsstugan'}");
+	it('går direkt till översikten för inloggade och till startsidan för gäster', () => {
+		expect(cabinLink).toContain("href={isAnonymous ? '/' : '/dashboard'}");
 		// En vanlig <a> räcker: ingen onclick, ingen goto, inget tangentbordshack.
 		expect(cabinLink).not.toMatch(/onclick|on:click|goto\(/);
 		expect(route).toMatch(/<a\s+[^>]*class="progress-cabin-link"/s);
 	});
 
 	it('har ett tydligt accessible name', () => {
-		expect(cabinLink).toContain("aria-label={isAnonymous ? 'Gå till Mitt Hem' : 'Gå in i Kvällstugan'}");
+		expect(cabinLink).toContain("aria-label={isAnonymous ? 'Gå till Mitt Hem' : 'Gå till översikten'}");
 	});
 
 	it('har en synlig ingång även utan att man hittar bildens hotspot', () => {
-		expect(route).toContain('<a class="cabin-entry-link" href="/dashboard/kvallsstugan">Kvällstugan</a>');
+		expect(route).toContain('<a class="cabin-entry-link" href="/dashboard">Översikt</a>');
 		expect(route).toContain('.cabin-entry-link:focus-visible');
 	});
 
@@ -89,9 +89,8 @@ describe('Framstegsscenen runt stuglänken', () => {
 	it('låter inloggade gå in via både stugmotivet och den synliga länken', () => {
 		const scene = route.slice(route.indexOf('class="companion-media"'), route.indexOf('id="progress-panel-mood"'));
 
-		expect(scene).toContain("href={isAnonymous ? '/' : '/dashboard/kvallsstugan'}");
-		expect(scene.match(/href="\/dashboard\/kvallsstugan"/g) ?? []).toHaveLength(1);
-		expect(scene).not.toContain('href="/dashboard"');
-		expect(scene).not.toContain("'/dashboard'");
+		expect(scene).toContain("href={isAnonymous ? '/' : '/dashboard'}");
+		expect(scene.match(/href="\/dashboard"/g) ?? []).toHaveLength(1);
+		expect(scene).not.toContain('/dashboard/kvallsstugan');
 	});
 });

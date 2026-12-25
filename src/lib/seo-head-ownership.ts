@@ -84,8 +84,6 @@ const titleOnlyHead = new Set([
 	'/dashboard',
 	'/dashboard/installningar',
 	'/dashboard/reflektioner',
-	'/dashboard/kvallsstugan',
-	'/dev/sovlage',
 	'/dev/varldsstadier',
 	'/framsteg',
 	'/login',
@@ -95,7 +93,6 @@ const titleOnlyHead = new Set([
 
 const privateRobotsHead = new Set([
 	'/dashboard',
-	'/dashboard/kvallsstugan',
 	'/dagbok/checkin',
 	'/framsteg',
 	'/login',

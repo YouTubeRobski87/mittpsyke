@@ -73,7 +73,7 @@
 				<CompanionAvatar size="xl" decorative />
 				<div>
 					<p>Balder, din följeslagare.</p>
-					<span>En lugn närvaro i Mitt Hem och Kvällstugan, utan krav på prestation.</span>
+					<span>En lugn närvaro i Mitt Hem, utan krav på prestation.</span>
 				</div>
 			</aside>
 		</section>
@@ -120,9 +120,9 @@
 
 				<div class="other-places">
 					<div class="route-grid" aria-label="Fler platser i MittPsyke">
-						<a href="/dashboard/kvallsstugan">
+						<a href="/dashboard">
 							<MoonStar size={19} aria-hidden="true" />
-							<span><strong>Kvällstugan</strong><small>Stäm av kvällen och lägg undan det du inte behöver bära vidare just nu.</small></span>
+							<span><strong>Översikt</strong><small>Dina val samlade på en lugn sida: skriva, samtala eller se tillbaka.</small></span>
 						</a>
 						<a href="/chat">
 							<MessageCircle size={19} aria-hidden="true" />

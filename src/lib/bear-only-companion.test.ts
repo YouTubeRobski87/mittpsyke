@@ -7,8 +7,8 @@ import { getCompanionVisitorAsset, getCompanionVisitorState } from './companionV
 
 // Björnen är MittPsykes enda följeslagare. Räven får bara komma på besök,
 // och varg, hundar och de tidigare SVG-djuren ska inte finnas kvar som val.
-// Platsen heter Kvällstugan och funktionen där inne Kvällsincheckning -
-// namnet Kvällslugn får inte komma tillbaka i något användaren ser.
+// Kvällstugans gränssnitt avvecklades i renodling 2027 fas 2; namnet
+// Kvällslugn får inte komma tillbaka i något användaren ser.
 
 const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -95,21 +95,9 @@ describe('björnen är den enda följeslagaren', () => {
 	});
 });
 
-describe('Kvällstugan och Kvällsincheckning', () => {
-	const evening = read('src/routes/dashboard/kvallsstugan/+page.svelte');
-
-	it('heter Kvällstugan i titel och rubrik', () => {
-		expect(evening).toContain('<title>Kvällstugan – MittPsyke</title>');
-		expect(evening).toContain('<h1 id="evening-title">Kvällstugan</h1>');
-	});
-
-	it('kallar funktionen inne i stugan för Kvällsincheckning', () => {
-		expect(evening).toContain('id="evening-flow-label">Kvällsincheckning</p>');
-		expect(evening).toContain('aria-labelledby="evening-flow-label"');
-	});
-
-	it('behåller den befintliga routen', () => {
-		expect(existsSync(join(ROOT, 'src/routes/dashboard/kvallsstugan/+page.svelte'))).toBe(true);
+describe('namn efter Kvällstugans avveckling', () => {
+	it('har inte kvar Kvällstugans route', () => {
+		expect(existsSync(join(ROOT, 'src/routes/dashboard/kvallsstugan/+page.svelte'))).toBe(false);
 	});
 
 	// Det användarsynliga namnet stavas med ett s: Kvällstugan. Routen

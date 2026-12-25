@@ -40,7 +40,6 @@ describe('legacyPathRedirects - /dashboard är en riktig sida (fas 2)', () => {
 
 	it('rör aldrig underroutes - de faller igenom till resolve() oförändrade', async () => {
 		for (const pathname of [
-			'/dashboard/kvallsstugan',
 			'/dashboard/installningar',
 			'/dashboard/gemenskap',
 			'/dashboardx'
@@ -54,11 +53,15 @@ describe('legacyPathRedirects - /dashboard är en riktig sida (fas 2)', () => {
 	});
 });
 
-describe('legacyPathRedirects - renodling fas 1 (döda ytor)', () => {
+describe('legacyPathRedirects - renodling fas 1 och 2 (döda ytor)', () => {
 	it('redirectar borttagna ytor permanent i stället för 404', async () => {
 		for (const [pathname, location] of [
 			['/editor', '/dagbok'],
-			['/premium', '/']
+			['/premium', '/'],
+			// Kvällstugans gränssnitt är borttaget (fas 2); adressen leder
+			// till den enkla översikten i stället för att bli 404.
+			['/dashboard/kvallsstugan', '/dashboard'],
+			['/dashboard/kvallsstugan/', '/dashboard']
 		] as const) {
 			const resolve = vi.fn(async () => new Response('unused'));
 			await expect(
@@ -133,7 +136,7 @@ describe('cachegräns för personliga svar', () => {
 	}
 
 	it.each([
-		'/', '/dagbok/checkin', '/dashboard/kvallsstugan', '/api/layout-summary',
+		'/', '/dagbok/checkin', '/dashboard', '/api/layout-summary',
 		'/framsteg', '/chat', '/spegelvattnet', '/avregistrera',
 		'/api/chat', '/api/diary/heatmap', '/insikter', '/installningar',
 		'/admin', '/analys', '/skriv'
