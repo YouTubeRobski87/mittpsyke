@@ -1,5 +1,7 @@
 # Kvällstugan – Veranda Asset Spec
 
+> **Arkiverat 2026-12-25.** Kvällstugan är avvecklad och bilderna som nämns här är borttagna ur `static/`. De finns kvar i git-historiken.
+
 ## Status
 
 - V1B.1 asset specification
