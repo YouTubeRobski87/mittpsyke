@@ -1,8 +1,10 @@
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-vi.mock('$env/dynamic/private', () => ({ env: {} }));
+const privateEnv = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+vi.mock('$env/dynamic/private', () => ({ env: privateEnv }));
 vi.mock('$env/dynamic/public', () => ({ env: {} }));
 
 const { deleteAccountContent, ACCOUNT_STORAGE_BUCKETS, FORUM_TABLES } = await import('./account-deletion');
@@ -57,6 +59,35 @@ function fakeClient(options: {
 const USER = '11111111-2222-4333-8444-555555555555';
 
 describe('deleteAccountContent', () => {
+	beforeEach(() => {
+		privateEnv.FUNNEL_USER_REF_SALT = 'test-salt';
+	});
+
+	it('raderar svaren på Återblicks frågekort, som ligger under en pseudonym', async () => {
+		const { client, calls } = fakeClient({});
+		await deleteAccountContent(client, USER);
+
+		// Pseudonymen räknas ut här på nytt, så att en ändrad härledning märks.
+		const userRef = createHmac('sha256', 'test-salt').update(`framsteg_comprehension:v1:${USER}`).digest('hex');
+		expect(calls).toContainEqual({
+			kind: 'delete',
+			target: 'framsteg_comprehension_responses',
+			detail: { column: 'user_ref', value: userRef }
+		});
+	});
+
+	it('avbryter innan något raderas om pseudonymen inte kan härledas', async () => {
+		delete privateEnv.FUNNEL_USER_REF_SALT;
+		const { client, calls } = fakeClient({});
+		await expect(deleteAccountContent(client, USER)).rejects.toThrow(/pseudonym/);
+		expect(calls).toEqual([]);
+	});
+
+	it('stoppar raderingen om frågekortssvaren inte kan tas bort', async () => {
+		const { client } = fakeClient({ failOn: 'delete:framsteg_comprehension_responses' });
+		await expect(deleteAccountContent(client, USER)).rejects.toThrow(/frågekort/);
+	});
+
 	it('raderar sparade chattar, som annars blev kvar efter kontoradering', async () => {
 		const { client, calls } = fakeClient({});
 		await deleteAccountContent(client, USER);
