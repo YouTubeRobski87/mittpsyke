@@ -53,6 +53,20 @@ describe('Framstegs första blick', () => {
 		expect(insightsPanel).toContain('data-testid="low-data-overview"');
 	});
 
+	// Två vakter från #274, som gjorde samma sak som #272.
+	it('håller språket i Mina insikter fritt från prestation och tolkningar', () => {
+		expect(insightsPanel.length).toBeGreaterThan(1000);
+		expect(insightsPanel).not.toMatch(/har vuxit|låst upp|belöning|prestation/i);
+		expect(insightsPanel).not.toMatch(/vi ser att|ditt mående har|beror på/i);
+	});
+
+	it('behåller periodvalen och de tre panelerna', () => {
+		expect(route).toContain('<ProgressPeriodPicker period={selectedPeriod} onSelect={changePeriod} />');
+		for (const panel of ['insights', 'mood', 'development']) {
+			expect(route).toContain(`id="progress-panel-${panel}"`);
+		}
+	});
+
 	it('utgår från texterna i den valda perioden, inte kontots totala antal inlägg', () => {
 		expect(route).toContain('getProgressLowDataCopy(progressAnalysis?.coverage.textEntryCount)');
 		expect(getProgressLowDataCopy(0).heading).toContain('Inga texter');
