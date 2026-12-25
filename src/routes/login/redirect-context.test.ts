@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const loginSource = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 
 describe('redirect-kontext på inloggningen', () => {
-	it('lovar ingen återkomst till Kvällsstugan efter inloggning (fas 2)', () => {
+	it('lovar ingen återkomst till Kvällstugan efter inloggning (fas 2)', () => {
 		expect(loginSource).not.toContain('isEveningCabinRedirect');
 		expect(loginSource).not.toContain('Du kommer tillbaka dit efter inloggningen');
 	});
