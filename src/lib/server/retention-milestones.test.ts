@@ -356,17 +356,15 @@ describe('privacy och failure behavior', () => {
 });
 
 describe('integration och migration', () => {
-	it('alla tre endpoints använder samma helper efter respektive lyckad insert', () => {
+	it('båda endpointsen använder samma helper efter respektive lyckad insert', () => {
 		const diary = readFileSync(join(process.cwd(), 'src/routes/api/diary/create/+server.ts'), 'utf8');
 		const chat = readFileSync(join(process.cwd(), 'src/routes/api/chat/+server.ts'), 'utf8');
-		const evening = readFileSync(join(process.cwd(), 'src/routes/api/evening-checkins/+server.ts'), 'utf8');
 
 		expect(diary.indexOf('await recordMeaningfulReflectionMilestones')).toBeGreaterThan(diary.indexOf(".from('diary')"));
 		expect(chat.indexOf('await recordMeaningfulReflectionMilestones')).toBeGreaterThan(chat.indexOf("from('messages').insert"));
-		expect(evening.indexOf('await recordMeaningfulReflectionMilestones')).toBeGreaterThan(evening.indexOf('saveEveningCheckin'));
 		expect(chat).not.toMatch(/guest[\s\S]{0,500}recordMeaningfulReflectionMilestones/);
 
-		for (const source of [diary, chat, evening]) {
+		for (const source of [diary, chat]) {
 			const call = source.match(/recordMeaningfulReflectionMilestones\(\{([\s\S]*?)\}\)/)?.[1] ?? '';
 			expect(call).toContain('userId: user.id');
 			expect(call).toContain('userCreatedAt: user.created_at');
@@ -374,11 +372,11 @@ describe('integration och migration', () => {
 		}
 		expect(diary).toContain("activityType: 'diary'");
 		expect(chat).toContain("activityType: 'authenticated_chat'");
-		expect(evening).toContain("activityType: 'evening_checkin'");
+		// Kvällsincheckningens skrivväg är borttagen (renodling 2027 fas 2);
+		// historiska 'evening_checkin'-händelser förblir giltiga i rapporten.
 
 		expect(diary).toMatch(/try \{\s*await recordMeaningfulReflectionMilestones[\s\S]*?catch \(retentionError\)/);
 		expect(chat).toMatch(/try \{\s*await recordMeaningfulReflectionMilestones[\s\S]*?catch \(retentionError\)/);
-		expect(evening).toMatch(/try \{\s*await recordMeaningfulReflectionMilestones[\s\S]*?catch \(retentionError\)/);
 	});
 
 	it('migrationen ändrar bara event-checken och bevarar gamla och nya namn', () => {

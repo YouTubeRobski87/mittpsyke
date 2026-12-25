@@ -1,7 +1,7 @@
 // Meditationsinnehåll för Sovläge.
 //
 // Ingenting nytt skrivs här. Övningarna finns redan under /ovningar och är
-// samma texter som evening-next-steps.ts redan pekar på efter incheckningen –
+// samma texter som övningssidorna visar –
 // det här lagret plockar bara ut dem i en form som en playback-adapter kan
 // läsa upp.
 //

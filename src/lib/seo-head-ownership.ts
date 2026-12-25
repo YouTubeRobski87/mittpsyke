@@ -79,8 +79,6 @@ const titleOnlyHead = new Set([
 	'/admin/radar',
 	'/admin/stories',
 	'/aterstall-losenord',
-	'/checkin',
-	'/dagars-avtryck/checkin',
 	'/dashboard',
 	'/dashboard/installningar',
 	'/dashboard/reflektioner',
