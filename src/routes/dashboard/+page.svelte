@@ -1,11 +1,14 @@
 <script lang="ts">
 	import DraftContinuityCard from '$lib/components/DraftContinuityCard.svelte';
+	import SEO from '$lib/components/SEO.svelte';
 </script>
 
 <svelte:head>
 	<title>Mitt MittPsyke | MittPsyke</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
+
+<SEO canonical="https://mittpsyke.se/dashboard" />
 
 <section class="dashboard">
 	<h1>Mitt MittPsyke</h1>

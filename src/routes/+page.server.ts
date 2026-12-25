@@ -46,7 +46,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	return {
 		title: 'Dagbok och reflektionsverktyg för ditt mående',
 		description:
-			'En kravlös digital dagbok för ditt mående. Skriv, gör en kvällsincheckning och se vad som återkommer över tid, utan streaks eller poäng. Inte vård eller akuthjälp.',
+			'En kravlös digital dagbok för ditt mående. Skriv och se vad som återkommer över tid, utan streaks eller poäng. Inte vård eller akuthjälp.',
 		isSignedInHome: false
 	};
 };
