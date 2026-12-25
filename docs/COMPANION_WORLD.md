@@ -1,5 +1,8 @@
 # COMPANION WORLD
 
+> **Archived 2026-12-25.** The living world was removed from `/framsteg`, along with its code. Balder remains as a
+> simple image. The text below is kept as design history.
+
 This document describes the living world behind MittPsyke.
 
 The world should feel alive through small, calm details — not through constant activity.

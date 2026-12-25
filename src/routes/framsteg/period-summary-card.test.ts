@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 const card = read('src/lib/components/progress/PeriodSummaryCard.svelte');
 const route = read('src/routes/framsteg/+page.svelte');
-const insightsPanel = route.slice(route.indexOf('id="progress-panel-insights"'), route.indexOf('id="progress-panel-place"'));
+const insightsPanel = route.slice(route.indexOf('id="progress-panel-insights"'), route.indexOf('id="progress-panel-mood"'));
 
 describe('kortet Det du har skrivit', () => {
 	it('har rubrik, ingress och knapp', () => {

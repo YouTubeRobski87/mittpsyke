@@ -2,11 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPANION, COMPANION_PORTRAIT_IMAGE } from './progressCompanion';
-import { COMPANION_POSES } from './companionPoseManifest';
-import { getCompanionVisitorAsset, getCompanionVisitorState } from './companionVisitor';
 
-// Björnen är MittPsykes enda följeslagare. Räven får bara komma på besök,
-// och varg, hundar och de tidigare SVG-djuren ska inte finnas kvar som val.
+// Björnen är MittPsykes enda följeslagare. Räven, varg, hundar och de tidigare SVG-djuren ska inte finnas kvar.
 // Kvällstugans gränssnitt avvecklades i renodling 2027 fas 2; namnet
 // Kvällslugn får inte komma tillbaka i något användaren ser.
 
@@ -35,19 +32,12 @@ const USER_FACING_FILES = [
 	...sourceFilesWithExtensions('src', /\.(md|html|json)$/),
 	...sourceFilesWithExtensions('static', /\.(html|json|txt|webmanifest|xml)$/)
 ];
-const RETIRED_COMPANION_IDS = ['wolf', 'schafer', 'australisk_shepherd', 'owl', 'rabbit', 'squirrel', 'turtle', 'dino'];
+const RETIRED_COMPANION_IDS = ['fox', 'wolf', 'schafer', 'australisk_shepherd', 'owl', 'rabbit', 'squirrel', 'turtle', 'dino'];
 
 describe('björnen är den enda följeslagaren', () => {
 	it('har björnen Balder som fast följeslagare med ett porträtt på disk', () => {
 		expect(COMPANION).toMatchObject({ id: 'bear', name: 'Balder' });
 		expect(existsSync(join(ROOT, 'static', COMPANION_PORTRAIT_IMAGE))).toBe(true);
-	});
-
-	it('har bara björnposer i manifestet', () => {
-		expect(new Set(COMPANION_POSES.map((pose) => pose.companionId))).toEqual(new Set(['bear']));
-		for (const frame of COMPANION_POSES.flatMap((pose) => pose.frames)) {
-			expect(existsSync(join(ROOT, 'static', frame.src)), frame.src).toBe(true);
-		}
 	});
 
 	it('har inget följeslagarval kvar i appen', () => {
@@ -71,20 +61,6 @@ describe('björnen är den enda följeslagaren', () => {
 				expect(source, `${file} nämner ${id}`).not.toMatch(new RegExp(`['"\`]${id}['"\`-]`));
 			}
 		}
-	});
-
-	it('låter räven bara vara besökare hos björnen', () => {
-		const visit = getCompanionVisitorState(
-			{ mainCompanionId: COMPANION.id, isSleeping: false, sceneAllowsVisitor: true },
-			0,
-			null,
-			() => 0
-		);
-		expect(visit.visitorId).toBe('fox');
-		expect(getCompanionVisitorAsset('bear', 'awake')).toBeNull();
-
-		const foxFiles = SOURCE_FILES.filter((file) => /['"]fox['"]/.test(read(file)));
-		expect(foxFiles).toEqual(['src/lib/companionVisitor.ts']);
 	});
 
 	it('beskriver Balder som enda följeslagare även i Companion World', () => {
