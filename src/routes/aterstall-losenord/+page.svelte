@@ -81,7 +81,7 @@
 		<a
 			href="/dashboard"
 			class="block w-full text-center px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium"
-		>Gå till Mitt Hem</a>
+		>Gå till översikten</a>
 
 	{:else}
 		<h1 class="text-2xl font-bold text-center mb-6">Välj nytt lösenord</h1>

@@ -15,7 +15,8 @@ describe('inloggad startsida', () => {
 		});
 
 		expect(body).toContain('Välkommen tillbaka, Maja');
-		expect(body).toContain('Mitt Hem');
+		expect(body).toContain('Din dagbok');
+		expect(body).not.toContain('Mitt Hem');
 		expect(body).toContain('href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>');
 		expect(body).toContain('Skriv en stund');
 		expect(body).not.toMatch(/\d+ sparade texter/);

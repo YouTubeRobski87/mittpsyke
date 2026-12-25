@@ -55,9 +55,8 @@ describe('Startsidans P2-struktur', () => {
 			text.replace(/\s+/g, ' ').trim()
 		);
 		expect(places).toEqual([
-			'Mitt Hem samlar det du har sparat.',
 			'Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
-			'Balder är en lugn följeslagare som finns med i Mitt Hem. Ingen streak, ingen prestation — bara en närvaro som följer platsen över tid.',
+			'Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak, ingen prestation och inget spel.',
 			'I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.'
 		]);
 		expect(account).toMatch(/class="cta-secondary account-cta" href="\/register"[^>]*>Skapa konto<\/a>/);
