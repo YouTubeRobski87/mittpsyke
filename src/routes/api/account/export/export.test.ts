@@ -1,7 +1,9 @@
+import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ createClient: vi.fn() }));
 const serviceKey = vi.hoisted(() => ({ value: 'service-key' }));
+const userRefSalt = vi.hoisted(() => ({ value: 'test-salt' }));
 
 vi.mock('@supabase/supabase-js', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@supabase/supabase-js')>();
@@ -14,6 +16,9 @@ vi.mock('$env/dynamic/private', () => ({
 		SUPABASE_ANON_KEY: 'anon-key',
 		get SUPABASE_SERVICE_ROLE_KEY() {
 			return serviceKey.value;
+		},
+		get FUNNEL_USER_REF_SALT() {
+			return userRefSalt.value;
 		}
 	}
 }));
@@ -28,6 +33,11 @@ vi.mock('$env/dynamic/public', () => ({
 let GET: typeof import('./+server').GET;
 
 const USER = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'anvandare@example.com', created_at: '2026-01-01T00:00:00.000Z' };
+
+// Räknas ut oberoende av produktionskoden. Ändras härledningen hittar exporten
+// inte längre svar som redan är sparade, och då ska testet falla.
+const comprehensionRef = (userId: string) =>
+	createHmac('sha256', 'test-salt').update(`framsteg_comprehension:v1:${userId}`).digest('hex');
 
 /** Rader per tabell. Fixturen innehåller även en annan användares rad. */
 const TABLE_ROWS: Record<string, Record<string, unknown>[]> = {
@@ -80,6 +90,10 @@ const TABLE_ROWS: Record<string, Record<string, unknown>[]> = {
 	journal_entries: [{ id: 'j1', user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', content: 'Gammal anteckning' }],
 	user_ai_consents: [{ user_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', scope: 'diary', status: 'granted' }, { user_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', scope: 'chat', status: 'granted' }],
 	forum_reports: [{ id: 'fr1', reporter_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', reason: 'spam' }, { id: 'fr2', reporter_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', reason: 'ANNAN' }],
+	framsteg_comprehension_responses: [
+		{ id: 'k1', user_ref: comprehensionRef('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), clarity_answer: 'yes', world_change_answer: 'partial', source: 'framsteg_comprehension', created_at: '2026-10-12T10:00:00.000Z' },
+		{ id: 'k2', user_ref: comprehensionRef('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), clarity_answer: 'no', world_change_answer: 'no', source: 'framsteg_comprehension', created_at: '2026-10-13T10:00:00.000Z' }
+	],
 	messages: [
 		{ id: 'm-1', conversation_id: 'c1', role: 'user', content: 'Hej', created_at: '2026-02-01T00:01:00.000Z' },
 		{ id: 'm-2', conversation_id: 'c2', role: 'user', content: 'ANNAN', created_at: '2026-02-01T00:01:00.000Z' }
@@ -179,7 +193,12 @@ function mockSupabase({ user = USER, authError = null as unknown, ...options }: 
 		from: (table: string) => createBuilder(table, options, key)
 	}));
 	serviceKey.value = options.noServiceKey ? '' : 'service-key';
+	userRefSalt.value = 'test-salt';
 }
+
+/** Värdet en serverläst tabell ska filtreras på: användar-id eller pseudonym. */
+const ownerFilter = (table: string) =>
+	table === 'framsteg_comprehension_responses' ? comprehensionRef(USER.id) : USER.id;
 
 function request(header: string | null = 'Bearer token-123') {
 	return new Request('https://example.com/api/account/export', {
@@ -279,6 +298,7 @@ describe('innehållet', () => {
 		expect(Object.keys(body.data).sort()).toEqual(
 			[
 				'ai_samtycken',
+				'aterblick_fragor',
 				'aldre_anteckningar',
 				'berattelser',
 				'chattar',
@@ -341,15 +361,15 @@ describe('ingen annan användares data', () => {
 		expect(raw).not.toContain('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 	});
 
-	it('läser med användarens token, och service role enbart för de tre avgränsade exportdelarna', async () => {
+	it('läser med användarens token, och service role enbart för de fyra avgränsade exportdelarna', async () => {
 		mockSupabase();
 		await call(request());
 
 		const serviceTables = queries.filter((q) => q.key === 'service-key').map((q) => q.table).sort();
-		expect(serviceTables).toEqual(['forum_reports', 'period_summary_reflections', 'user_ai_consents']);
+		expect(serviceTables).toEqual(['forum_reports', 'framsteg_comprehension_responses', 'period_summary_reflections', 'user_ai_consents']);
 		for (const q of queries.filter((q) => q.key === 'service-key')) {
 			// Varje service-fråga ska vara filtrerad på det verifierade user-id:t
-			expect(q.filters.some(([, value]) => value === USER.id), q.table).toBe(true);
+			expect(q.filters.some(([, value]) => value === ownerFilter(q.table)), q.table).toBe(true);
 		}
 		for (const q of queries.filter((q) => q.key !== 'service-key')) {
 			expect(q.key).toBe('anon-key');
@@ -361,7 +381,7 @@ describe('ingen annan användares data', () => {
 		await call(request());
 
 		for (const q of queries.filter((q) => q.table !== 'messages')) {
-			expect(q.filters, q.table).toContainEqual([expect.any(String), USER.id]);
+			expect(q.filters, q.table).toContainEqual([expect.any(String), ownerFilter(q.table)]);
 		}
 	});
 
@@ -485,7 +505,7 @@ describe('tomma och trasiga lägen', () => {
 		const body = await (await call(request())).json();
 
 		expect(body.fullstandig).toBe(false);
-		expect(body.saknade_delar.map((row: { del: string }) => row.del).sort()).toEqual(['ai_samtycken', 'egna_reflektioner', 'forumrapporter']);
+		expect(body.saknade_delar.map((row: { del: string }) => row.del).sort()).toEqual(['ai_samtycken', 'aterblick_fragor', 'egna_reflektioner', 'forumrapporter']);
 	});
 
 	it('markerar fel i chattar och SMS-inställningar', async () => {
@@ -605,17 +625,17 @@ describe('egna reflektioner efter återkallat hälsosamtycke', () => {
 });
 
 describe('den administrativa kodvägen', () => {
-	it('frågar bara de tre tabellerna, med fasta kolumner och verifierat id som enda filter', async () => {
+	it('frågar bara de fyra tabellerna, med fasta kolumner och verifierad ägare som enda filter', async () => {
 		mockSupabase();
 		await call(new Request('https://example.com/api/account/export?user_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&reporter_id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', {
 			headers: { Authorization: 'Bearer token-123', 'x-user-id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
 		}));
 
 		const service = queries.filter((q) => q.key === 'service-key');
-		expect(service.map((q) => q.table).sort()).toEqual(['forum_reports', 'period_summary_reflections', 'user_ai_consents']);
+		expect(service.map((q) => q.table).sort()).toEqual(['forum_reports', 'framsteg_comprehension_responses', 'period_summary_reflections', 'user_ai_consents']);
 		for (const q of service) {
 			expect(q.filters).toHaveLength(1);
-			expect(q.filters[0][1]).toBe(USER.id);
+			expect(q.filters[0][1]).toBe(ownerFilter(q.table));
 		}
 	});
 
@@ -667,6 +687,26 @@ describe('den administrativa kodvägen', () => {
 		expect(logged).not.toContain('service-key');
 		expect(logged).not.toContain('permission denied');
 		spy.mockRestore();
+	});
+
+	it('svaren på Återblicks tidigare frågekort: bara egna, utan pseudonym eller id', async () => {
+		mockSupabase();
+		const body = await (await call(request())).json();
+
+		expect(body.data.aterblick_fragor).toEqual([
+			{ clarity_answer: 'yes', world_change_answer: 'partial', created_at: '2026-10-12T10:00:00.000Z' }
+		]);
+		expect(JSON.stringify(body)).not.toContain(comprehensionRef(USER.id));
+	});
+
+	it('saknas hemligheten blir delen markerad som saknad, aldrig tom', async () => {
+		mockSupabase();
+		userRefSalt.value = '';
+		const body = await (await call(request())).json();
+
+		expect(body.data.aterblick_fragor).toBeUndefined();
+		expect(body.saknade_delar).toEqual([{ del: 'aterblick_fragor', orsak: 'kunde_inte_hamtas' }]);
+		expect(body.fullstandig).toBe(false);
 	});
 
 	it('serverläsningen kan inte importeras från klientkod', async () => {
