@@ -30,7 +30,7 @@ describe('legacyPathRedirects - /dashboard är en riktig sida (fas 2)', () => {
 		expect(legacyPageRedirects['/dashboard']).toBeUndefined();
 	});
 
-	it('redirectar /hem till dashboarden, inte Kvällsstugan', async () => {
+	it('redirectar /hem till dashboarden, inte Kvällstugan', async () => {
 		const resolve = vi.fn(async () => new Response('unused'));
 		await expect(
 			legacyPathRedirects({ event: requestEvent('/hem'), resolve } as never)
