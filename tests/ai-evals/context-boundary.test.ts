@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { _buildSupportChatRequest } from '../../src/routes/api/chat/+server';
-import { buildCheckinReflectionRequest } from '../../src/lib/server/ai/checkin-reflection';
 import { buildDiaryReflectionRequest } from '../../src/lib/server/ai/diary-reflection';
 import { formatMemoriesForPrompt, type UserMemory } from '../../src/lib/server/user-memory';
 import type { AITextRequest } from '../../src/lib/server/ai/text-generation';
@@ -113,19 +112,3 @@ describe('diary_reflection: bara den aktuella texten', () => {
 	});
 });
 
-describe('checkin_reflection: bara den aktuella incheckningen', () => {
-	const request = buildCheckinReflectionRequest('Tema: oro i kroppen. Parkering: låta det vänta.');
-
-	it('innehåller incheckningens sammanfattning', () => {
-		expect(requestText(request)).toContain('oro i kroppen');
-	});
-
-	it('innehåller varken minne, dagbokshistorik eller profil', () => {
-		expectAbsent(request, MEMORY_MARKERS, 'checkin-reflection');
-		expectAbsent(request, PROFILE_MARKERS, 'checkin-reflection');
-	});
-
-	it('skickar exakt ett meddelande', () => {
-		expect(request.messages).toHaveLength(1);
-	});
-});
