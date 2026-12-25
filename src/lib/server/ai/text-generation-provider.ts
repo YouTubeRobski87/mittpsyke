@@ -30,11 +30,6 @@ const modelConfigurations: Record<AITextPurpose, AIModelConfiguration> = {
 		timeoutMs: 8_000,
 		maxOutputTokens: 150
 	},
-	'checkin-reflection': {
-		model: resolveTextModel(env.OPENAI_CHECKIN_REFLECTION_MODEL),
-		timeoutMs: 12_000,
-		maxOutputTokens: 260
-	},
 	'diary-narrative': {
 		model: resolveTextModel(env.OPENAI_DIARY_NARRATIVE_MODEL),
 		timeoutMs: 20_000,

@@ -1,12 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { EveningCheckinInput } from '$lib/evening-checkin';
-import {
-	EMPTY_EVENING_INTERIOR_MEMORY,
-	getEveningInteriorMemory,
-	type EveningInteriorMemory
-} from '$lib/evening-interior-memory';
 import type { EveningPatternRow } from '$lib/evening-patterns';
 import { shiftDateKey } from '$lib/stockholm-date';
+
+// Läsning av sparade kvällsincheckningar. Skrivvägen (flöde och
+// /api/evening-checkins) är borttagen i renodling 2027 fas 2, men historiken
+// bevaras: raderna visas i Framstegs "Kvällar över tid", ingår i
+// kontoexporten och raderas med kontot. Ingenting här skriver till tabellen.
 
 const TABLE = 'evening_checkins';
 const STOCKHOLM_DATE_FORMATTER = new Intl.DateTimeFormat('sv-CA', {
@@ -18,53 +17,6 @@ const STOCKHOLM_DATE_FORMATTER = new Intl.DateTimeFormat('sv-CA', {
 
 export function getEveningCheckinDate(now = new Date()): string {
 	return STOCKHOLM_DATE_FORMATTER.format(now);
-}
-
-export type SaveEveningCheckinResult =
-	| { ok: true; checkin: { id: string; created_at: string; checkin_date: string } }
-	| { ok: false };
-
-export type EveningCheckinOverview = {
-	interiorMemory: EveningInteriorMemory;
-	hasCheckinToday: boolean;
-};
-
-/**
- * Läser enbart de servervaliderade svenska kalenderdagarna, aldrig fritext.
- * Samma fråga ger både inredningsminnet och om kvällens incheckning redan är
- * sparad, så sidan inte behöver fråga databasen två gånger.
- */
-export async function loadEveningCheckinOverview(
-	supabase: SupabaseClient,
-	userId: string | null | undefined,
-	now = new Date()
-): Promise<EveningCheckinOverview> {
-	if (!userId) {
-		return { interiorMemory: EMPTY_EVENING_INTERIOR_MEMORY, hasCheckinToday: false };
-	}
-
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select('checkin_date')
-		.eq('user_id', userId);
-
-	if (error || !data) {
-		return { interiorMemory: EMPTY_EVENING_INTERIOR_MEMORY, hasCheckinToday: false };
-	}
-
-	const checkinDates = data.map((checkin) => checkin.checkin_date);
-	return {
-		interiorMemory: getEveningInteriorMemory(checkinDates),
-		hasCheckinToday: checkinDates.includes(getEveningCheckinDate(now))
-	};
-}
-
-/** V1-kompatibel läsning för anrop som bara behöver inredningsminnet. */
-export async function loadEveningInteriorMemory(
-	supabase: SupabaseClient,
-	userId: string | null | undefined
-): Promise<EveningInteriorMemory> {
-	return (await loadEveningCheckinOverview(supabase, userId)).interiorMemory;
 }
 
 /**
@@ -106,56 +58,4 @@ export async function loadEveningPatternRows(
 	} catch {
 		return { rows: [], status: 'error' };
 	}
-}
-
-/** V1-kompatibel bokkontroll för befintliga anrop. */
-export async function hasSavedEveningCheckin(
-	supabase: SupabaseClient,
-	userId: string | null | undefined
-): Promise<boolean> {
-	return (await loadEveningInteriorMemory(supabase, userId)).hasBook;
-}
-
-/** Sparar en uttryckligen vald kvällsincheckning. Klienten bestämmer aldrig användare eller datum. */
-export async function saveEveningCheckin(
-	supabase: SupabaseClient,
-	userId: string,
-	input: EveningCheckinInput,
-	now = new Date()
-): Promise<SaveEveningCheckinResult> {
-	const { data, error } = await supabase
-		.from(TABLE)
-		.insert({
-			user_id: userId,
-			theme_id: input.themeId,
-			thought: input.thought,
-			parking_bucket: input.parkingBucket,
-			checkin_date: getEveningCheckinDate(now),
-			flow_version: input.flowVersion
-		})
-		.select('id, created_at, checkin_date')
-		.single();
-
-	if (error || !data) {
-		// Utan det här blir ett schemafel ett anonymt 500 utan spår. Bara Postgres
-		// egna felfält loggas - aldrig kvällens text eller hela payloaden.
-		//
-		// `details` utelämnas avsiktligt: vid check_violation innehåller det
-		// "Failing row contains (...)" med användarens fritext.
-		console.error('[evening-checkin] insert misslyckades', {
-			code: error?.code ?? null,
-			message: error?.message ?? 'insert returnerade ingen rad',
-			hint: error?.hint ?? null
-		});
-		return { ok: false };
-	}
-
-	return {
-		ok: true,
-		checkin: {
-			id: String(data.id),
-			created_at: String(data.created_at),
-			checkin_date: String(data.checkin_date)
-		}
-	};
 }

@@ -61,7 +61,13 @@ describe('legacyPathRedirects - renodling fas 1 och 2 (döda ytor)', () => {
 			// Kvällstugans gränssnitt är borttaget (fas 2); adressen leder
 			// till den enkla översikten i stället för att bli 404.
 			['/dashboard/kvallsstugan', '/dashboard'],
-			['/dashboard/kvallsstugan/', '/dashboard']
+			['/dashboard/kvallsstugan/', '/dashboard'],
+			// Checkin-ingångarna är borttagna (fas 2); adresserna leder till
+			// dagboken i stället för att bli 404.
+			['/checkin', '/dagbok'],
+			['/checkin/', '/dagbok'],
+			['/dagars-avtryck/checkin', '/dagbok'],
+			['/dagars-avtryck/checkin/', '/dagbok']
 		] as const) {
 			const resolve = vi.fn(async () => new Response('unused'));
 			await expect(
