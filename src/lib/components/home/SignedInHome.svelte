@@ -46,7 +46,7 @@
 	<div class="signed-home-inner">
 		<section class="returning" aria-labelledby="signed-home-title">
 			<div class="returning-copy">
-				<p class="eyebrow">Mitt Hem</p>
+				<p class="eyebrow">Din dagbok</p>
 				<h1 id="signed-home-title">{greeting}</h1>
 				<p class="returning-lead">
 					{#if overview.entryCount === 0}
@@ -69,11 +69,11 @@
 				</div>
 			</div>
 
-			<aside class="companion-note" aria-label="Balder, din följeslagare">
+			<aside class="companion-note" aria-label="Balder">
 				<CompanionAvatar size="xl" decorative />
 				<div>
-					<p>Balder, din följeslagare.</p>
-					<span>En lugn närvaro i Mitt Hem, utan krav på prestation.</span>
+					<p>Balder, MittPsykes lugna björn.</p>
+					<span>En stilla bild, utan krav på prestation.</span>
 				</div>
 			</aside>
 		</section>

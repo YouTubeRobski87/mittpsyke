@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8').replace(/\s+/g, ' ');
 
 const SHORT =
-	'Balder är en lugn följeslagare som finns med i Mitt Hem. Ingen streak, ingen prestation — bara en närvaro som följer platsen över tid.';
+	'Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak, ingen prestation och inget spel.';
 
 const PAGES = {
 	home: 'src/routes/+page.svelte',
