@@ -11,7 +11,6 @@ import {
 } from './providers/openai-text-provider';
 import { AITextGenerationError, type AITextProviderRequest, type AITextRequest } from './text-generation-contract';
 import { buildDiaryReflectionRequest } from './diary-reflection';
-import { buildCheckinReflectionRequest } from './checkin-reflection';
 
 // Alla texter är syntetiska. Inget nätverksanrop görs: klienten är en mock.
 
@@ -46,7 +45,6 @@ function sortedJson(value: unknown) {
 
 const productRequests: Array<[string, AITextRequest]> = [
 	['dagboksreflektion', buildDiaryReflectionRequest('Syntetisk testtext om en trött dag.')],
-	['kvällsincheckning', buildCheckinReflectionRequest('Humör: 3 av 5\nEgna ord: Syntetisk testtext.')],
 	[
 		'stödchatt',
 		{
@@ -120,7 +118,7 @@ describe('buildOpenAIChatParams', () => {
 			penalties: false,
 			jsonObject: true
 		};
-		const params = buildOpenAIChatParams(providerRequest(productRequests[2][1], 'synthetic-model'), {
+		const params = buildOpenAIChatParams(providerRequest(productRequests[1][1], 'synthetic-model'), {
 			ok: true,
 			capabilities: restricted
 		});
@@ -132,7 +130,7 @@ describe('buildOpenAIChatParams', () => {
 
 	it('släpper aldrig JSON-läget tyst för en modell som saknar det', () => {
 		const call = () =>
-			buildOpenAIChatParams(providerRequest(productRequests[3][1], 'synthetic-model'), {
+			buildOpenAIChatParams(providerRequest(productRequests[2][1], 'synthetic-model'), {
 				ok: true,
 				capabilities: { reasoning: 'none', temperature: true, penalties: true, jsonObject: false }
 			});
