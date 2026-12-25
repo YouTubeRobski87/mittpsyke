@@ -151,9 +151,13 @@
 	type CompanionTimeOfDay = ProgressCompanionDayState;
 
 	let sceneDate = $state(new Date(untrack(() => data.sceneStartedAt ?? Date.now())));
-	// Julescenen visas i december (Stockholms kalender). Adventskalendern
-	// avvecklades med Kvällstugan i renodling 2027 fas 2; scenen behålls.
-	const isChristmas = $derived(stockholmTodayKey(sceneDate).split('-')[1] === '12');
+	// Julescenen visas 1-24 december (Stockholms kalender), samma fönster
+	// som adventskalendern hade. Adventskalendern avvecklades med
+	// Kvällstugan i renodling 2027 fas 2; scenen behålls.
+	const isChristmas = $derived.by(() => {
+		const [, month, day] = stockholmTodayKey(sceneDate).split('-').map(Number);
+		return month === 12 && day >= 1 && day <= 24;
+	});
 	const season = $derived<ProgressCompanionSeason>(getProgressCompanionSeason(sceneDate));
 	const timeOfDay = $derived<CompanionTimeOfDay>(getProgressCompanionDayState(sceneDate));
 	// Tidsläget styr etikett, scenbild och lokala ambient-toner. Morgon- och
