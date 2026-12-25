@@ -215,11 +215,10 @@ describe('routerna grindas av rätt samtycke', () => {
 		expect(consent).toBeLessThan(generation);
 	});
 
-	it('reflection-routerna behåller sitt eget scope', () => {
-		for (const relative of [
-			'src/routes/api/diary/reflect/+server.ts',
-			'src/routes/api/diary/checkin-reflection/+server.ts'
-		]) {
+	it('reflection-routern behåller sitt eget scope', () => {
+		// Checkin-reflektionen är borttagen (renodling 2027 fas 2); kvar är
+		// dagbokens egen reflektion med samma scope som period-summary.
+		for (const relative of ['src/routes/api/diary/reflect/+server.ts']) {
 			const source = read(relative);
 
 			expect(source, relative).toContain('hasDiaryAiConsent');

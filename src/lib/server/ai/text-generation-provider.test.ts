@@ -10,7 +10,6 @@ vi.mock('./providers/openai-text-provider', () => ({
 const cases = [
 	['support-chat', 'OPENAI_SUPPORT_CHAT_MODEL', 25_000, 500],
 	['diary-reflection', 'OPENAI_DIARY_REFLECTION_MODEL', 8_000, 150],
-	['checkin-reflection', 'OPENAI_CHECKIN_REFLECTION_MODEL', 12_000, 260],
 	['diary-narrative', 'OPENAI_DIARY_NARRATIVE_MODEL', 20_000, 900],
 	['user-memory', 'OPENAI_USER_MEMORY_MODEL', 12_000, 400]
 ] as const;

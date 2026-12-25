@@ -107,14 +107,3 @@ describe('Dagbokseditorn håller frågan skild från användarens egna ord', () 
 	});
 });
 
-describe('Ingen regression i /checkin (den befintliga snabb-incheckningen)', () => {
-	const quickCheckin = readFileSync(join(process.cwd(), 'src/routes/checkin/+page.svelte'), 'utf8');
-
-	it('använder fortfarande fritextprefillen för sina egna, av användaren skrivna, svar', () => {
-		// /checkin samlar bara användarens egna ord (tre korta fält) — det är
-		// alltså rätt att den fortsätter använda writeDiaryCheckinPrefill.
-		expect(quickCheckin).toContain("import { writeDiaryCheckinPrefill } from '$lib/diary-draft';");
-		expect(quickCheckin).toContain('writeDiaryCheckinPrefill(combined);');
-		expect(quickCheckin).not.toContain('writeDiaryPromptHandoff');
-	});
-});
