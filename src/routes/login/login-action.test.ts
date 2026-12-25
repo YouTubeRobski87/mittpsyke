@@ -42,6 +42,16 @@ describe('inloggningsåtgärden efter runtime-uppdatering', () => {
 		expect(signInWithPassword).toHaveBeenCalledOnce();
 	});
 
+	it('förklarar att adressen måste bekräftas när Supabase svarar så', async () => {
+		const error = Object.assign(new Error('Email not confirmed'), { code: 'email_not_confirmed' });
+		const { event } = loginEvent('synthetic@example.invalid', 'fixture-password', error);
+		const result = await loginAction(event);
+		expect(result).toMatchObject({
+			status: 401,
+			data: { error: 'Bekräfta din e-postadress först. Öppna länken i mejlet vi skickade.' }
+		});
+	});
+
 	it('behåller 303 och avvisar ett externt redirectmål efter lyckad mockad login', async () => {
 		const { event, signInWithPassword } = loginEvent(
 			'synthetic@example.invalid', 'fixture-password', null, 'https://example.invalid/elsewhere'
