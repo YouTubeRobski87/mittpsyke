@@ -103,11 +103,9 @@ Den är ingen maskot som uppträder. Rörelsen ska alltid vara lågmäld.
 
 ### Besökare
 
-**Räven förekommer bara som besökare.** Den kan ibland komma förbi och sitta en stund nära björnen, vaken eller sovande, och sedan gå igen. Den är aldrig en följeslagare, går inte att välja och får aldrig ta björnens plats.
+**Beslut 2026-12-25: det finns inga besökare.** Räven och andra djur är borttagna. Balder är en enkel visuell figur, utan relationsnivåer eller annan spelmekanik.
 
-Nya djur läggs inte till som följeslagare. Om fler djur någon gång ska synas i världen är de besökare på samma villkor som räven.
-
-Teknisk riktning finns i `docs/COMPANION_SYSTEM.md`. Där produktbeslutet ovan och den tekniska dokumentationen skiljer sig åt gäller produktbeslutet.
+`docs/COMPANION_SYSTEM.md` är ett arkiverat förslag och ingen riktning.
 
 ## Kvällstugan
 
@@ -119,6 +117,8 @@ Funktionen där inne heter **Kvällsincheckning**: en kort, frivillig inchecknin
 Det finns inga andra namn för samma plats eller funktion. Namnet **Kvällslugn** ska inte användas.
 
 ## Världens lager
+
+> **Beslut 2026-12-25:** Min plats är borttagen ur Återblick, tillsammans med stugscenen, världsstadierna och landskapet som växte. Lager 1 och 3 till 7 samt "En levande värld" nedan är historik, inte aktuell riktning. Återblick är en lugn reflektionsyta.
 
 ### Lager 1: Platsen
 

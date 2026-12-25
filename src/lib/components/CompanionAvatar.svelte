@@ -7,13 +7,11 @@
 		size = 'md',
 		label = null,
 		decorative = false,
-		animated = true,
 		class: className = ''
 	}: {
 		size?: CompanionAvatarSize;
 		label?: string | null;
 		decorative?: boolean;
-		animated?: boolean;
 		class?: string;
 	} = $props();
 
@@ -25,7 +23,7 @@
 	const showPortrait = $derived(!portraitFailed);
 
 	const classes = $derived(
-		`companion-avatar companion-avatar-${size} ${showPortrait ? 'companion-avatar-portrait' : ''} ${animated ? 'companion-avatar-animated' : ''} ${className}`
+		`companion-avatar companion-avatar-${size} ${showPortrait ? 'companion-avatar-portrait' : ''} ${className}`
 			.replace(/\s+/g, ' ')
 			.trim()
 	);
@@ -55,7 +53,7 @@
 		<circle class="avatar-sky" cx="48" cy="48" r="48" />
 		<path class="avatar-ground" d="M8 74 C22 63 37 62 48 69 C61 77 77 72 88 62 L88 96 H8 Z" />
 
-		<g class="companion-breath">
+		<g>
 			<circle class="ear-round" cx="32" cy="37" r="10" />
 			<circle class="ear-round" cx="64" cy="37" r="10" />
 			<ellipse class="body" cx="48" cy="62" rx="27" ry="25" />
@@ -64,8 +62,8 @@
 			<ellipse class="muzzle" cx="48" cy="52" rx="12" ry="8" />
 
 			<g class="eyes">
-				<ellipse class="eye blink" cx="40" cy="42" rx="2.1" ry="2.8" />
-				<ellipse class="eye blink" cx="56" cy="42" rx="2.1" ry="2.8" />
+				<ellipse class="eye" cx="40" cy="42" rx="2.1" ry="2.8" />
+				<ellipse class="eye" cx="56" cy="42" rx="2.1" ry="2.8" />
 			</g>
 
 			<path class="mouth" d="M42 52 C45 55 51 55 54 52" />
@@ -95,7 +93,6 @@
 		flex-shrink: 0;
 		background: linear-gradient(180deg, var(--companion-sky-top), var(--companion-sky-bottom));
 		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.58);
-		transition: transform 180ms ease, filter 180ms ease;
 	}
 
 	.companion-avatar-xs {
@@ -143,12 +140,6 @@
 		object-position: center bottom;
 	}
 
-	.companion-avatar:hover {
-		transform: translateY(-1px) scale(1.025);
-		filter: saturate(1.04) brightness(1.01);
-	}
-
-
 	svg {
 		width: 100%;
 		height: 100%;
@@ -162,10 +153,6 @@
 	.avatar-ground {
 		fill: var(--companion-ground);
 		opacity: 0.82;
-	}
-
-	.companion-breath {
-		transform-origin: 48px 58px;
 	}
 
 	.body,
@@ -199,51 +186,5 @@
 
 	.eye {
 		fill: #2f2a24;
-		transform-origin: center;
-	}
-
-	.companion-avatar-animated .companion-breath {
-		animation: companion-avatar-breathe 5.8s ease-in-out infinite;
-	}
-
-	.companion-avatar-animated .blink {
-		animation: companion-avatar-blink 7.5s ease-in-out infinite;
-	}
-
-	.companion-avatar-animated .blink:nth-child(2) {
-		animation-delay: 0.08s;
-	}
-
-	@keyframes companion-avatar-breathe {
-		0%,
-		100% {
-			transform: translateY(0) scale(1);
-		}
-		50% {
-			transform: translateY(0.65px) scale(1.012);
-		}
-	}
-
-	@keyframes companion-avatar-blink {
-		0%,
-		92%,
-		100% {
-			transform: scaleY(1);
-		}
-		94%,
-		96% {
-			transform: scaleY(0.08);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.companion-avatar,
-		.companion-avatar:hover,
-		.companion-breath,
-		.blink {
-			animation: none !important;
-			transition: none !important;
-			transform: none !important;
-		}
 	}
 </style>

@@ -82,7 +82,6 @@ const titleOnlyHead = new Set([
 	'/dashboard',
 	'/dashboard/installningar',
 	'/dashboard/reflektioner',
-	'/dev/varldsstadier',
 	'/framsteg',
 	'/login',
 	'/notiser',

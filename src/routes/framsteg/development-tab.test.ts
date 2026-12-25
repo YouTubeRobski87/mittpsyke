@@ -15,17 +15,23 @@ function panel(id: string): string {
 describe('Min utveckling', () => {
 	const development = panel('development');
 
-	it('innehåller bara veckan, kvällarna och begriplighetsfrågan', () => {
+	it('innehåller bara veckan och kvällarna', () => {
 		expect(development).toContain('data-testid="week-summary"');
 		expect(development).toContain('data-testid="evening-patterns"');
-		expect(development).toContain('<FramstegComprehensionCard');
+		expect(development).not.toContain('Comprehension');
 		expect(development).not.toContain('helpfulReminders()');
 		expect(development).not.toContain('data-testid="support-suggestions"');
 		expect(development).not.toContain('creative');
 	});
 
+	it('är aldrig tom för den som inte har gett samtycke', () => {
+		expect(development).toContain('{#if !emptyProgress && !hasSensitiveDataConsent}');
+		expect(development).toContain('data-testid="development-consent"');
+		expect(development).toContain('Du kan göra det under Mina insikter.');
+	});
+
 	it('säger lugnt när det inte finns något att jämföra, utan krav', () => {
-		expect(development).toContain('{#if emptyProgress || showLowDataOverview}');
+		expect(development).toContain('{:else if emptyProgress || showLowDataOverview}');
 		expect(development).toContain('data-testid="development-empty"');
 		expect(development).toContain('Det finns inget du behöver hinna med.');
 		expect(development).not.toMatch(/påminnelser och sparade stunder/);

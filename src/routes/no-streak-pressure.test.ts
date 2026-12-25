@@ -114,8 +114,8 @@ describe('Framsteg efter ändringen', () => {
 });
 
 describe('underliggande data behålls', () => {
-	it('Framsteg hämtar fortfarande streak-endpointen', () => {
-		expect(framstegPage).toContain("fetch('/api/diary/streak'");
+	it('Framsteg hämtar inte längre streaken', () => {
+		expect(framstegPage).not.toContain('/api/diary/streak');
 	});
 
 	it('streak-endpointen är orörd och svarar med samma fält', () => {

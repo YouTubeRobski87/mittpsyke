@@ -1,5 +1,7 @@
 # Räv och rådjur: vänlagrets tillgångar
 
+> **Arkiverat 2026-12-25.** Relationsnivåerna och vänlagret är borttagna. Texten nedan är historik.
+
 Relationssystemet och rådjurets visuella lager är aktiva. `CompanionFriend.svelte`
 renderar ingenting alls så länge någon av dessa gäller: flaggan är `false`, steget
 är under 2, följeslagaren saknar vänpar, eller bilden inte går att ladda.

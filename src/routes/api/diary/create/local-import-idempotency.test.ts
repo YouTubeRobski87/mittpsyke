@@ -9,15 +9,10 @@ import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consen
 
 const mocks = vi.hoisted(() => ({
 	createClient: vi.fn(),
-	recordCurrentCompanionPresence: vi.fn(),
 	recordDiaryFunnelEvents: vi.fn()
 }));
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }));
-
-vi.mock('$lib/server/companion-presence', () => ({
-	recordCurrentCompanionPresence: mocks.recordCurrentCompanionPresence
-}));
 
 vi.mock('$lib/server/funnel-events', () => ({
 	recordDiaryFunnelEvents: mocks.recordDiaryFunnelEvents
@@ -129,7 +124,6 @@ async function post(body: Record<string, unknown>) {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	mocks.recordCurrentCompanionPresence.mockResolvedValue(true);
 	mocks.recordDiaryFunnelEvents.mockResolvedValue([]);
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -162,7 +156,6 @@ describe('POST /api/diary/create — idempotent import via local_import_id', () 
 		const original = await post({ text: 'Avbruten kväll', local_import_id: 'local-xyz' });
 		const originalBody = (await original.json()) as { diary?: { id: string } };
 		mocks.recordDiaryFunnelEvents.mockClear();
-		mocks.recordCurrentCompanionPresence.mockClear();
 
 		// Importflödet körs om (t.ex. vid nästa sidladdning) med samma lokala id.
 		const retry = await post({ text: 'Avbruten kväll', local_import_id: 'local-xyz' });
@@ -174,7 +167,6 @@ describe('POST /api/diary/create — idempotent import via local_import_id', () 
 		expect(table.rows).toHaveLength(1);
 		// Ingen ny rad skapades, så inget AI/analys/analytics ska triggas om.
 		expect(mocks.recordDiaryFunnelEvents).not.toHaveBeenCalled();
-		expect(mocks.recordCurrentCompanionPresence).not.toHaveBeenCalled();
 	});
 
 	it('vanliga manuella inlägg utan local_import_id blockeras inte av det unika indexet', async () => {
