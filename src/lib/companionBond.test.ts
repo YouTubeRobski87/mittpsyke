@@ -4,11 +4,6 @@ import {
 	getCompanionBond,
 	getCompanionBondLevel
 } from './companionBond';
-import {
-	GROWTH_POINTS_PER_COMPANION_REFLECTION,
-	getGardenGrowthPoints,
-	getGrowthLevel
-} from './worldScene';
 
 describe('getCompanionBond', () => {
 	it('ökar med ett steg per besvarad dag', () => {
@@ -60,41 +55,5 @@ describe('getCompanionBondLevel', () => {
 		expect(getCompanionBondLevel(-4)).toBe(0);
 		expect(getCompanionBondLevel(Number.NaN)).toBe(0);
 		expect(getCompanionBondLevel(undefined)).toBe(0);
-	});
-});
-
-describe('getGardenGrowthPoints', () => {
-	it('låter ett svar väga ett halvt steg mot en dagboksanteckning', () => {
-		expect(getGardenGrowthPoints(0, 0)).toBe(0);
-		expect(getGardenGrowthPoints(0, 1)).toBe(GROWTH_POINTS_PER_COMPANION_REFLECTION);
-		expect(getGardenGrowthPoints(4, 2)).toBe(5);
-	});
-
-	it('ger trädgården progression av ett svar, men aldrig av hoppa över', () => {
-		// Hoppa över ökar inte antalet besvarade dagar - underlaget står stilla.
-		const beforeAnswer = getGardenGrowthPoints(5, 1);
-		const afterSkip = getGardenGrowthPoints(5, 1);
-		const afterAnswer = getGardenGrowthPoints(5, 2);
-		expect(afterSkip).toBe(beforeAnswer);
-		expect(afterAnswer).toBeGreaterThan(beforeAnswer);
-	});
-
-	it('kan lyfta trädgården till nästa växtnivå', () => {
-		// 5 anteckningar ligger strax under nivå 2 (tröskeln är 6).
-		expect(getGrowthLevel(getGardenGrowthPoints(5, 0))).toBe(1);
-		expect(getGrowthLevel(getGardenGrowthPoints(5, 2))).toBe(2);
-	});
-
-	it('sänker aldrig underlaget vid frånvaro eller trasig indata', () => {
-		expect(getGardenGrowthPoints(-3, -8)).toBe(0);
-		expect(getGardenGrowthPoints(Number.NaN, Number.NaN)).toBe(0);
-		expect(getGardenGrowthPoints(7, undefined)).toBe(7);
-		expect(getGardenGrowthPoints(7)).toBe(7);
-	});
-
-	it('lämnar den befintliga trädgårdsmodellen oförändrad utan reflektioner', () => {
-		for (const entries of [0, 1, 5, 6, 15, 16, 30, 31, 90]) {
-			expect(getGrowthLevel(getGardenGrowthPoints(entries, 0))).toBe(getGrowthLevel(entries));
-		}
 	});
 });

@@ -13,20 +13,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { PROGRESS_LOAD_ERROR_MESSAGE } from '$lib/load-state';
 import { loadDiaryEntryCount, loadDiaryEntryCountResult } from '$lib/server/diary-entry-count';
 
-vi.mock('$lib/server/companion-presence', () => ({
-	getCompanionRelationshipStageForUser: async () => 0
-}));
-vi.mock('$lib/server/companion-daily-question', () => ({
-	loadCompanionDailyState: async () => null
-}));
-vi.mock('$lib/server/diary-activity-days', () => ({
-	loadDiaryActivityDays: async () => ({})
-}));
 vi.mock('$lib/server/evening-checkin', () => ({
 	loadEveningPatternRows: async () => ({ rows: [], status: 'complete' })
-}));
-vi.mock('$lib/server/world-progress', () => ({
-	syncWorldProgress: async () => null
 }));
 
 const { load } = await import('./+page.server');

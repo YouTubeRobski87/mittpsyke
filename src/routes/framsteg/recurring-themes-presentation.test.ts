@@ -154,7 +154,7 @@ describe('kortets dataflöde', () => {
 
 describe('Framstegs ordning med egna ord först', () => {
 	const main = route.slice(route.indexOf('id="progress-panel-insights"'));
-	const insights = main.slice(0, main.indexOf('id="progress-panel-place"'));
+	const insights = main.slice(0, main.indexOf('id="progress-panel-mood"'));
 
 	it('samlar hjälpsamma mönster och återkommande teman under Mina insikter', () => {
 		expect(insights).toContain('<LighterDaysCard');

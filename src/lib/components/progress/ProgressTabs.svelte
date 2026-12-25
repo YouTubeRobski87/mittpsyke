@@ -1,5 +1,5 @@
 <script lang="ts">
-	export type ProgressTab = 'place' | 'insights' | 'mood' | 'development';
+	export type ProgressTab = 'insights' | 'mood' | 'development';
 
 	let {
 		active,
@@ -10,7 +10,6 @@
 	} = $props();
 
 	const tabs = [
-		{ id: 'place', label: 'Min plats' },
 		{ id: 'insights', label: 'Mina insikter' },
 		{ id: 'mood', label: 'Humör och mönster' },
 		{ id: 'development', label: 'Min utveckling' }
@@ -51,9 +50,11 @@
 </div>
 
 <style>
+	/* Tre flikar: staplade på smal skärm så hela etiketten får plats, i rad
+	   när bredden räcker. */
 	.progress-tabs {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.5rem;
 	}
 
@@ -81,7 +82,7 @@
 
 	@media (min-width: 640px) {
 		.progress-tabs {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 </style>

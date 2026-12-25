@@ -19,9 +19,10 @@ const PAGES = {
 	home: 'src/routes/+page.svelte',
 	about: 'src/routes/om-mittpsyke/+page.svelte',
 	signedInHome: 'src/lib/components/home/SignedInHome.svelte',
-	cabinProof: 'src/lib/components/home/CabinProof.svelte',
-	progress: 'src/routes/framsteg/+page.svelte'
+	cabinProof: 'src/lib/components/home/CabinProof.svelte'
 } as const;
+// Återblick presenterar inte längre Balder i text. Där står han som en
+// dekorativ bild intill rubriken, utan egen copy att granska.
 
 /** Synlig text och alt-texter där Balder nämns, utan kommentarer och skript. */
 function balderCopy(path: string): string[] {
@@ -71,6 +72,6 @@ describe('det Balder-copyn aldrig får säga', () => {
 
 	it('hittar faktiskt Balder-copy att granska', () => {
 		const total = Object.values(PAGES).flatMap(balderCopy);
-		expect(total.length).toBeGreaterThanOrEqual(8);
+		expect(total.length).toBeGreaterThanOrEqual(6);
 	});
 });

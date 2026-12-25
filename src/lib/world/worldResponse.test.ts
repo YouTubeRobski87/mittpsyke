@@ -6,7 +6,6 @@ import {
 	shouldTriggerWorldResponse,
 	type WorldResponseTrigger
 } from './worldResponse';
-import { getGardenGrowthPoints, getGrowthLevel } from '$lib/worldScene';
 
 function trigger(overrides: Partial<WorldResponseTrigger> = {}): WorldResponseTrigger {
 	return {
@@ -56,24 +55,5 @@ describe('tider', () => {
 		expect(WORLD_RESPONSE_DURATION_MS).toBeGreaterThanOrEqual(1_000);
 		expect(WORLD_RESPONSE_DURATION_MS).toBeLessThanOrEqual(2_000);
 		expect(WORLD_RESPONSE_DELAY_MS).toBeLessThanOrEqual(300);
-	});
-});
-
-describe('världens svar och trädgården', () => {
-	it('påverkar inte tillväxtunderlaget - responsen är rent kosmetisk', () => {
-		const before = getGardenGrowthPoints(12, 1);
-		// Oavsett om världen svarar eller inte är underlaget detsamma: modulen
-		// matar ingenting in i trädgården.
-		expect(shouldTriggerWorldResponse(trigger())).toBe(true);
-		expect(getGardenGrowthPoints(12, 1)).toBe(before);
-		expect(getGrowthLevel(getGardenGrowthPoints(12, 1))).toBe(getGrowthLevel(before));
-	});
-
-	it('lämnar trösklarna orörda', () => {
-		expect(getGrowthLevel(0)).toBe(0);
-		expect(getGrowthLevel(1)).toBe(1);
-		expect(getGrowthLevel(6)).toBe(2);
-		expect(getGrowthLevel(16)).toBe(3);
-		expect(getGrowthLevel(31)).toBe(4);
 	});
 });

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-	defaultProgressTab,
+	DEFAULT_PROGRESS_TAB,
 	progressHref,
 	progressReturnHref,
 	readProgressPeriod,
@@ -16,12 +16,14 @@ describe('readProgressTab', () => {
 		expect(readProgressTab(params('tab=insights'))).toBe('insights');
 		expect(readProgressTab(params('tab=mood'))).toBe('mood');
 		expect(readProgressTab(params('tab=development'))).toBe('development');
-		expect(readProgressTab(params('tab=place'))).toBe('place');
 	});
 
 	it('ger null för saknad eller okänd flik', () => {
 		expect(readProgressTab(params(''))).toBeNull();
 		expect(readProgressTab(params('tab=admin'))).toBeNull();
+		// Min plats är borttagen. En gammal länk eller ett bokmärke med den
+		// fliken ska öppna standardvyn, inte en tom panel.
+		expect(readProgressTab(params('tab=place'))).toBeNull();
 		expect(readProgressTab(null)).toBeNull();
 	});
 });
@@ -43,36 +45,27 @@ describe('readProgressPeriod', () => {
 });
 
 describe('progressHref', () => {
-	it('utelämnar standardvärdena så att /framsteg betyder Min plats och 30 dagar', () => {
-		expect(progressHref('place', 30)).toBe('/framsteg');
+	it('utelämnar standardvärdena så att /framsteg betyder Mina insikter och 30 dagar', () => {
+		expect(progressHref('insights', 30)).toBe('/framsteg');
 	});
 
 	it('skriver flik och period när de skiljer sig från standard', () => {
-		expect(progressHref('insights', 30)).toBe('/framsteg?tab=insights');
-		expect(progressHref('place', 90)).toBe('/framsteg?period=90');
-		expect(progressHref('insights', 180)).toBe('/framsteg?tab=insights&period=180');
-	});
-
-	it('utgår från gästens standardflik när den skickas med', () => {
-		const guestDefault = defaultProgressTab(true);
-		expect(progressHref('insights', 30, guestDefault)).toBe('/framsteg');
-		// En gäst som väljer Min plats måste få fliken i adressen, annars skulle
-		// /framsteg öppna exemplet igen vid omladdning eller bakåt.
-		expect(progressHref('place', 30, guestDefault)).toBe('/framsteg?tab=place');
+		expect(progressHref('mood', 30)).toBe('/framsteg?tab=mood');
+		expect(progressHref('insights', 90)).toBe('/framsteg?period=90');
+		expect(progressHref('development', 180)).toBe('/framsteg?tab=development&period=180');
 	});
 });
 
-describe('defaultProgressTab', () => {
-	it('öppnar Mina insikter (exemplet) för gäster och Min plats för inloggade', () => {
-		expect(defaultProgressTab(true)).toBe('insights');
-		expect(defaultProgressTab(false)).toBe('place');
+describe('DEFAULT_PROGRESS_TAB', () => {
+	it('är Mina insikter, samma vy för gäst och inloggad', () => {
+		expect(DEFAULT_PROGRESS_TAB).toBe('insights');
 	});
 });
 
 describe('progressReturnHref', () => {
 	it('återskapar flik och period från Framstegs adress', () => {
-		expect(progressReturnHref(new URL('https://mittpsyke.se/framsteg?tab=insights&period=90'))).toBe(
-			'/framsteg?tab=insights&period=90'
+		expect(progressReturnHref(new URL('https://mittpsyke.se/framsteg?tab=mood&period=90'))).toBe(
+			'/framsteg?tab=mood&period=90'
 		);
 		expect(progressReturnHref(new URL('https://mittpsyke.se/framsteg?tab=development'))).toBe(
 			'/framsteg?tab=development'

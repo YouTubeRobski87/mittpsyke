@@ -5,7 +5,6 @@ import {
 	recordReturnContextSessionSeen
 } from './returnContext';
 import { getCompanionBond } from './companionBond';
-import { getGardenGrowthPoints } from './worldScene';
 
 class MemoryStorage implements Storage {
 	private store = new Map<string, string>();
@@ -47,11 +46,9 @@ describe('getReturnContext', () => {
 		expect(hasSeenReturnContextInSession(storage)).toBe(true);
 	});
 
-	it('leaves garden and bond untouched after a longer return', () => {
+	it('leaves the bond untouched after a longer return', () => {
 		const bondBeforeReturn = getCompanionBond(6);
-		const gardenBeforeReturn = getGardenGrowthPoints(8, 2);
 		expect(contextAt(new Date('2026-08-01T12:00:00Z'))).toBe('longer_return');
 		expect(getCompanionBond(6)).toBe(bondBeforeReturn);
-		expect(getGardenGrowthPoints(8, 2)).toBe(gardenBeforeReturn);
 	});
 });
