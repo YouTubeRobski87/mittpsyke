@@ -97,6 +97,14 @@
 		</div>
 	{/if}
 
+	{#if form?.confirmEmail}
+		<div role="status" class="mb-6 rounded-lg border border-black/12 dark:border-white/12 p-4 text-sm space-y-2">
+			<p class="font-medium">Kontrollera din e-post</p>
+			<p>Vi har skickat en länk till din adress. Öppna den för att bekräfta kontot. Titta även i skräpposten.</p>
+			<p>Har du redan ett konto med adressen kommer inget nytt mejl. <a href={loginHref} class="underline">Logga in här</a>.</p>
+		</div>
+	{/if}
+
 	<form
 		method="POST"
 		novalidate
