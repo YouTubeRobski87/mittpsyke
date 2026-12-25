@@ -144,13 +144,6 @@ export const GET: RequestHandler = () => {
 			priority: '0.5'
 		},
 		{
-			path: '/premium',
-			lastmod: getContentLastmod(
-				['src/routes/premium/+page.svelte', 'src/routes/premium/+page.ts']),
-			changefreq: 'monthly',
-			priority: '0.5'
-		},
-		{
 			path: '/feedback',
 			lastmod: getContentLastmod(
 				['src/routes/feedback/+page.svelte', 'src/routes/feedback/+page.server.ts']),

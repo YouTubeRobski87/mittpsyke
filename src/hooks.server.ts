@@ -73,7 +73,14 @@ export const legacyPageRedirects: Record<string, string> = {
 	'/b': '/chat/nedstamdhet',
 	'/e': '/chat/trauma',
 	// Vanlig gissning på villkorssidan. Villkoren finns på /kontakt-och-villkor.
-	'/villkor': '/kontakt-och-villkor'
+	'/villkor': '/kontakt-och-villkor',
+	// Renodling 2027 fas 1: döda ytor tas bort som routes, men adresserna
+	// behålls som permanenta redirects så bokmärken/indexerade träffar
+	// aldrig blir 404. Editorn var en avstängd platshållare, premium en
+	// intressesida utan betalning. (/dagars-avtryck/checkin är en levande
+	// guidad incheckning och hör till fas 2, inte hit.)
+	'/editor': '/dagbok',
+	'/premium': '/'
 }
 
 function getLegacyGuideRedirectTarget(pathname: string): string | null {

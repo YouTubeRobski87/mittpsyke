@@ -54,6 +54,21 @@ describe('legacyPathRedirects - /dashboard är en riktig sida (fas 2)', () => {
 	});
 });
 
+describe('legacyPathRedirects - renodling fas 1 (döda ytor)', () => {
+	it('redirectar borttagna ytor permanent i stället för 404', async () => {
+		for (const [pathname, location] of [
+			['/editor', '/dagbok'],
+			['/premium', '/']
+		] as const) {
+			const resolve = vi.fn(async () => new Response('unused'));
+			await expect(
+				legacyPathRedirects({ event: requestEvent(pathname), resolve } as never)
+			).rejects.toMatchObject({ status: 301, location });
+			expect(resolve, pathname).not.toHaveBeenCalled();
+		}
+	});
+});
+
 describe('legacyPathRedirects - /villkor', () => {
 	it('redirectar /villkor och /villkor/ permanent till /kontakt-och-villkor', async () => {
 		for (const pathname of ['/villkor', '/villkor/']) {
