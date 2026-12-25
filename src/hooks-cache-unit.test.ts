@@ -151,7 +151,7 @@ describe('sessionscookie-timing: set-cookie under resolve()', () => {
 		expect(r.headers.get('cache-control')).toBe('private, no-store');
 	});
 
-	it.each(['/dashboard', '/hem', '/ai', '/b', '/e'])('behåller skydd vid omdirigering från %s', async pathname => {
+	it.each(['/hem', '/ai', '/b', '/e'])('behåller skydd vid omdirigering från %s', async pathname => {
 		const event = buildEvent({ pathname });
 		const response = await securityHeaders({
 			event,

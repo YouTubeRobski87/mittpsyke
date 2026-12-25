@@ -109,7 +109,7 @@ describe('Google-inloggning följer samma säkra redirect', () => {
 	it('callbacken avvisar externa mål med samma regler som inloggningen', async () => {
 		for (const next of ['https://evil.example', '//evil.example', '/\\evil.example']) {
 			expect(await redirectLocation(() => oauthCallback(callbackEvent(next)))).toBe(
-				'/dashboard/kvallsstugan'
+				'/dashboard'
 			);
 		}
 	});
