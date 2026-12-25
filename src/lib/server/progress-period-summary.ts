@@ -16,7 +16,6 @@
 
 import { resolveDeterministicRiskGuard } from '$lib/ai/crisis-guard';
 import { containsSensitiveContentPhrase } from '$lib/ai/crisis-keywords';
-import { CHECKIN_REFLECTION_HEADING } from '$lib/checkin-diary-content';
 import { diaryEntryHref } from '$lib/diary-entry-link';
 import {
 	MAX_PERIOD_SUMMARY_ENTRIES,
@@ -79,8 +78,16 @@ export function trimEntryText(text: string, maxWords = MAX_PERIOD_SUMMARY_ENTRY_
 }
 
 /**
- * Tar bort MittPsykes reflektion ur en guidad incheckning. Den sparas alltid
- * sist under en fast rubrik, så allt från rubriken och framåt är AI-text.
+ * Rubriken den avvecklade guidade incheckningens AI-reflektion sparades
+ * under i dagboken. Historiska inlägg bär den fortfarande, så den måste
+ * kännas igen här även om ingången är borttagen.
+ */
+const CHECKIN_REFLECTION_HEADING = 'MittPsyke-reflektion:';
+
+/**
+ * Tar bort MittPsykes reflektion ur en historisk guidad incheckning. Den
+ * sparades alltid sist under en fast rubrik, så allt från rubriken och
+ * framåt är AI-text.
  */
 export function stripCheckinReflection(text: string): string {
 	const lines = text.split('\n');

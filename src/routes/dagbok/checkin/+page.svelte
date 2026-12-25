@@ -1617,22 +1617,6 @@
 								Börja skriva
 							</button>
 						</div>
-						<!-- Guidad incheckning är ett frivilligt alternativ till att skriva fritt.
-						     Den ligger som en lugnare andra rad så att "Skriv fritt" förblir
-						     sidans primära handling. Destinationen är den befintliga routen. -->
-						<div class="diary-start-primary diary-start-guided">
-							<svg class="diary-start-icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-							<span class="diary-start-text">
-								<span class="diary-start-title">Guidad incheckning</span>
-								<span class="diary-start-copy">Sex lugna steg för att sätta ord på hur du mår just nu.</span>
-							</span>
-							<a
-								href="/dagars-avtryck/checkin"
-								class="auth-button diary-start-button diary-start-guided-button"
-							>
-								Starta incheckning
-							</a>
-						</div>
 						<div class="diary-start-secondary">
 							<span>Behöver du inspiration?</span>
 							<button
@@ -2443,33 +2427,6 @@
 
 	/* Sekundär rad: samma rutnät som primärvalet, men dämpad ram och ingen fylld
 	   knapp så att den inte konkurrerar med "Börja skriva". */
-	.diary-start-guided {
-		margin-top: 0.85rem;
-		border-color: rgba(191, 219, 254, 0.18);
-		background: rgba(15, 23, 42, 0.16);
-	}
-
-	.diary-start-guided-button {
-		border-color: var(--primary-border-soft);
-		background: hsl(var(--surface));
-		color: hsl(var(--foreground));
-	}
-
-	:global(.dark) .diary-start-guided-button {
-		border-color: rgba(191, 219, 254, 0.42);
-		background: rgba(15, 23, 42, 0.42);
-		color: hsl(210 40% 96%);
-	}
-
-	.diary-start-guided-button:hover {
-		border-color: var(--primary);
-		background: var(--primary-soft);
-	}
-
-	:global(.dark) .diary-start-guided-button:hover {
-		border-color: rgba(191, 219, 254, 0.62);
-		background: rgba(15, 23, 42, 0.58);
-	}
 
 	.diary-start-secondary {
 		display: flex;
@@ -2552,11 +2509,6 @@
 		background: rgba(15, 23, 42, 0.2);
 	}
 
-	/* Behöver egen regel eftersom .diary-paths--signed-in .diary-start-primary
-	   har högre specificitet än .diary-start-guided. */
-	.diary-paths--signed-in .diary-start-guided {
-		margin-top: 0.9rem;
-	}
 
 	.diary-paths--signed-in .diary-start-icon {
 		display: block;
@@ -3790,9 +3742,6 @@
 			padding: 0.95rem;
 		}
 
-		.diary-paths--signed-in .diary-start-guided {
-			margin-top: 0.7rem;
-		}
 
 		.diary-paths--signed-in .diary-start-secondary {
 			align-items: flex-start;

@@ -1,7 +1,7 @@
 /*
  * Canonical copy för dagens fråga.
  *
- * Ligger klient-säkert (inte under $lib/server) eftersom checkin-sidan behöver
+ * Ligger klient-säkert (inte under $lib/server) eftersom dagbokssidan behöver
  * visa den i sin ConsentGate. Servermodulen daily-question-ai-consent
  * återexporterar den, så det finns fortfarande exakt en källa.
  *

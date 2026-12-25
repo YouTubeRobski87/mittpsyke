@@ -77,10 +77,17 @@ export const legacyPageRedirects: Record<string, string> = {
 	// Renodling 2027 fas 1: döda ytor tas bort som routes, men adresserna
 	// behålls som permanenta redirects så bokmärken/indexerade träffar
 	// aldrig blir 404. Editorn var en avstängd platshållare, premium en
-	// intressesida utan betalning. (/dagars-avtryck/checkin är en levande
-	// guidad incheckning och hör till fas 2, inte hit.)
+	// intressesida utan betalning.
 	'/editor': '/dagbok',
 	'/premium': '/',
+	// Renodling 2027 fas 2 PR 2: checkin-ingångarna är borttagna. Adresserna
+	// behålls som permanenta redirects till dagboken (/dagbok skickar
+	// inloggade vidare till sin dagbok), så bokmärken aldrig blir 404.
+	// Dagboken på /dagbok/checkin är kvar - det är inläggslistan, inte ett
+	// checkin-flöde. Sparade kvällsincheckningar bevaras i databasen, i
+	// kontoexporten och i Framstegs historik.
+	'/checkin': '/dagbok',
+	'/dagars-avtryck/checkin': '/dagbok',
 	// Renodling 2027 fas 2: Kvällstugans gränssnitt är borttaget. Adressen
 	// behålls som permanent redirect till den enkla översikten, så
 	// bokmärken och gamla länkar aldrig blir 404. Sparade

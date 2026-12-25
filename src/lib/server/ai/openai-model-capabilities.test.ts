@@ -11,7 +11,6 @@ import {
 } from './providers/openai-text-provider';
 import { AITextGenerationError, type AITextProviderRequest, type AITextRequest } from './text-generation-contract';
 import { buildDiaryReflectionRequest } from './diary-reflection';
-import { buildCheckinReflectionRequest } from './checkin-reflection';
 
 // Alla texter är syntetiska. Inget nätverksanrop görs: klienten är en mock.
 
@@ -46,7 +45,6 @@ function sortedJson(value: unknown) {
 
 const productRequests: Array<[string, AITextRequest]> = [
 	['dagboksreflektion', buildDiaryReflectionRequest('Syntetisk testtext om en trött dag.')],
-	['kvällsincheckning', buildCheckinReflectionRequest('Humör: 3 av 5\nEgna ord: Syntetisk testtext.')],
 	[
 		'stödchatt',
 		{

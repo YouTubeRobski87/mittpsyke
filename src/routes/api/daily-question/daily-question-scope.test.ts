@@ -215,11 +215,8 @@ describe('routerna grindas av rätt samtycke', () => {
 		expect(consent).toBeLessThan(generation);
 	});
 
-	it('reflection-routerna behåller sitt eget scope', () => {
-		for (const relative of [
-			'src/routes/api/diary/reflect/+server.ts',
-			'src/routes/api/diary/checkin-reflection/+server.ts'
-		]) {
+	it('reflection-routen behåller sitt eget scope', () => {
+		for (const relative of ['src/routes/api/diary/reflect/+server.ts']) {
 			const source = read(relative);
 
 			expect(source, relative).toContain('hasDiaryAiConsent');

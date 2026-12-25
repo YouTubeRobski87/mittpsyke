@@ -7,11 +7,11 @@ import {
 	EVENING_THEMES
 } from './evening-checkin';
 
-/* Appens värden och databasens CHECK-villkor är två separata sanningar, och när
-   de glider isär går allt igenom valideringen men faller på INSERT med SQLSTATE
-   23514. Det hände live när 'feeling_okay' och den lugna parkeringen lades till
-   utan migration. Testerna nedan läser den faktiska migrationskatalogen, så ett
-   nytt värde utan matchande migration fäller bygget i stället för sparandet. */
+/* Appens historiska värden och databasens CHECK-villkor är två separata
+   sanningar. Inget skriver längre till evening_checkins (checkin-ingångarna
+   avvecklades i renodling 2027 fas 2), men sparade rader ska förbli giltiga
+   och läsbara i historik och export. Testerna nedan läser den faktiska
+   migrationskatalogen, så ett värde utan matchande migration fäller bygget. */
 
 const MIGRATIONS_DIRECTORY = join(process.cwd(), 'supabase/migrations');
 
@@ -30,7 +30,7 @@ function latestAllowedValues(column: string): string[] {
 	return [...(matches.at(-1)?.[1].matchAll(/'([^']+)'/g) ?? [])].map((match) => match[1]);
 }
 
-describe('Databasens CHECK-villkor känner till alla värden appen kan spara', () => {
+describe('Databasens CHECK-villkor känner till alla historiska värden', () => {
 	it('tillåter varje tema i EVENING_THEMES', () => {
 		const allowed = latestAllowedValues('theme_id');
 

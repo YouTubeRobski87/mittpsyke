@@ -35,7 +35,9 @@ export const DIARY_DRAFT_SAVED_AT_KEY = 'mittpsyke_guest_entry_saved_at';
  */
 const DIARY_DRAFT_HANDOFF_KEY = 'mittpsyke_diary_draft_handoff';
 
-/** Engångsöverlämning till den inloggade dagbokseditorn, utan URL-läckage. */
+/** Äldre engångsöverlämning från den avvecklade snabbincheckningen. Inget
+ * skriver längre hit (renodling 2027 fas 2); nyckeln läses och rensas en
+ * sista gång av dagboken, så en redan lämnad text inte blir liggande. */
 const DIARY_CHECKIN_PREFILL_KEY = 'mittpsyke_diary_checkin_prefill';
 
 /**
@@ -166,23 +168,7 @@ export function consumeDiaryDraftHandoff(): string {
 	}
 }
 
-/**
- * Lämnar över personlig text till dagbokseditorn utan query string, historik
- * eller referrer. Värdet är flikbundet och konsumeras en gång.
- */
-export function writeDiaryCheckinPrefill(
-	text: string,
-	storage: SessionStorageLike | null = browser ? window.sessionStorage : null
-) {
-	const trimmed = text.trim();
-	if (!trimmed || !storage) return;
-	try {
-		storage.setItem(DIARY_CHECKIN_PREFILL_KEY, trimmed);
-	} catch {
-		// Om sessionStorage saknas navigerar användaren vidare utan prefill.
-	}
-}
-
+/** Läser och rensar en äldre checkin-prefill en sista gång. Se nyckeln ovan. */
 export function consumeDiaryCheckinPrefill(
 	storage: SessionStorageLike | null = browser ? window.sessionStorage : null
 ): string {

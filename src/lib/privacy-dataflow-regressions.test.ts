@@ -14,7 +14,6 @@ import {
 import {
 	consumeDiaryCheckinPrefill,
 	consumeDiaryPromptHandoff,
-	writeDiaryCheckinPrefill,
 	writeDiaryPromptHandoff
 } from './diary-draft';
 
@@ -30,9 +29,11 @@ function memoryStorage() {
 }
 
 describe('privacy-safe navigation and analytics', () => {
-	it('hands diary prefill over once without a URL', () => {
+	it('hands a legacy diary prefill over once without a URL, then clears it', () => {
+		// Snabbincheckningen som skrev prefillen är avvecklad; en redan
+		// lämnad text ska ändå nå dagboken en gång och sedan vara borta.
 		const storage = memoryStorage();
-		writeDiaryCheckinPrefill('  Ofarlig testtext  ', storage);
+		storage.setItem('mittpsyke_diary_checkin_prefill', '  Ofarlig testtext  ');
 		expect(consumeDiaryCheckinPrefill(storage)).toBe('Ofarlig testtext');
 		expect(consumeDiaryCheckinPrefill(storage)).toBe('');
 	});
@@ -357,11 +358,7 @@ describe('privacy-safe navigation and analytics', () => {
 	});
 
 	it('does not build sensitive prefill query strings in active routes', () => {
-		for (const path of [
-			'../routes/checkin/+page.svelte',
-			'../routes/dagars-avtryck/checkin/+page.svelte',
-			'../routes/spegelvattnet/+page.svelte'
-		]) {
+		for (const path of ['../routes/spegelvattnet/+page.svelte']) {
 			expect(projectFile(path)).not.toMatch(/checkin\?prefill=/);
 		}
 	});

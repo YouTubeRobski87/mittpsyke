@@ -247,8 +247,9 @@
 		<p class="opacity-80 leading-relaxed mb-3">
 			För att förstå om människor börjar använda tjänsten och återkommer över tid kan servern
 			registrera pseudonymiserade användningshändelser för användare med konto som omfattas av mätningen.
-			En händelse skapas först efter att ett dagboksinlägg, ett verkligt användarmeddelande i en inloggad
-			chatt eller en kvällsincheckning faktiskt har sparats. Mätningen visar den första meningsfulla
+			En händelse skapas först efter att ett dagboksinlägg eller ett verkligt användarmeddelande i en
+			inloggad chatt faktiskt har sparats. (Tidigare kunde även en sparad kvällsincheckning skapa
+			en händelse; den funktionen är avvecklad, men äldre händelser finns kvar.) Mätningen visar den första meningsfulla
 			användningen och om användaren återkommer ungefär vecka 1 och vecka 4.
 		</p>
 		<p class="opacity-80 leading-relaxed mb-3">

@@ -108,13 +108,12 @@ describe('målsidorna bär innehållet de tog över', () => {
 	});
 
 	it('länkar inte längre till Kvällstugan från kvällssidorna', () => {
-		// Renodling 2027 fas 2: Kvällstugans gränssnitt är borttaget, så
-		// guidernas kvällsblock med CTA dit är också borttaget. Flaggorna
-		// i innehållsdatat behålls tills checkin-ingångarna avvecklas.
-		const flagged = guides.filter((guide) => guide.eveningSupport);
-		expect(flagged.map((guide) => `${guide.pillarSlug}/${guide.slug}`).sort()).toEqual(
-			[...EVENING_CLUSTER_GUIDES].sort()
-		);
+		// Renodling 2027 fas 2: Kvällstugans gränssnitt och checkin-ingångarna
+		// är borttagna, så guidernas kvällsblock med CTA dit och
+		// eveningSupport-flaggorna i innehållsdatat är också borttagna.
+		// Kvällsklustrets guider finns kvar som innehåll.
+		const keys = guides.map((guide) => `${guide.pillarSlug}/${guide.slug}`);
+		for (const key of EVENING_CLUSTER_GUIDES) expect(keys).toContain(key);
 
 		const page = readFileSync(
 			join(process.cwd(), 'src/routes/guider/[pillar]/[guide]/+page.svelte'),

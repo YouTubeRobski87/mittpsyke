@@ -35,8 +35,6 @@ export type Guide = {
 	sources?: SourceItem[];
 	reviewStatus?: 'unverified';
 	content?: string;
-	/** Kvälls- och nattguider som visar en lågmäld länk till Kvällstugan. */
-	eveningSupport?: boolean;
 };
 
 /** Guiderna i kvällsklustret, i den ordning de svarar på olika frågor. */
@@ -1315,7 +1313,6 @@ Vid akut fara, ring <a href="tel:112">112</a>. Sök hjälp i vården om du har t
 	{
 		pillarSlug: 'angest',
 		slug: 'angest-pa-kvallen',
-		eveningSupport: true,
 		nextStepTool: '4-7-8-andning',
 		title: 'Kvällsångest – varför får jag ångest på kvällen?',
 		description:
@@ -1449,7 +1446,6 @@ När det snurrar mycket på kvällen kan det hjälpa att skriva av sig. Börja l
 	{
 		pillarSlug: 'angest',
 		slug: 'hjalp-vid-oro-pa-kvallen',
-		eveningSupport: true,
 		nextStepTool: '4-7-8-andning',
 		// Repositionerad: den här sidan svarar bara på "vad gör jag just nu?".
 		// Förklaringen av varför kvällen blir svårare bor på pelarsidan
@@ -1516,7 +1512,6 @@ Om oron börjar påverka sömnen regelbundet är det ett tecken på att du fört
 	{
 		pillarSlug: 'angest',
 		slug: 'vaknar-med-angest',
-		eveningSupport: true,
 		nextStepTool: 'grounding-5-4-3-2-1',
 		title: 'Vaknar med ångest på natten – varför händer det?',
 		description:
@@ -2295,7 +2290,6 @@ Du behöver inte ha nått botten för att det ska vara okej att be om hjälp.`,
 	{
 		pillarSlug: 'sovproblem',
 		slug: 'svart-att-somna-angest',
-		eveningSupport: true,
 		nextStepTool: '4-7-8-andning',
 		title: 'Svårt att somna av ångest – när oron tar sig in i sängkammaren',
 		description: 'Om kopplingen mellan ångest och sömnsvårigheter och hur du kan göra det lättare att somna.',
@@ -3598,7 +3592,6 @@ Relaterade guider: <a href="/guider/panikattack/ta-dig-igenom-en-panikattack">ta
 	{
 		pillarSlug: 'panikattack',
 		slug: 'panikattacker-pa-natten',
-		eveningSupport: true,
 		nextStepTool: 'body-scan',
 		title: 'Panikattacker på natten – varför händer det och vad du kan göra',
 		description:
@@ -3786,7 +3779,6 @@ Relaterade guider: <a href="/guider/depression">/guider/depression</a>
 	{
 		pillarSlug: 'overtankande',
 		slug: 'sluta-overtanka-pa-kvallen',
-		eveningSupport: true,
 		nextStepTool: 'dagens-avslut-reflektion',
 		title: 'Sluta övertänka på kvällen – tips för lugna kvällar',
 		description:

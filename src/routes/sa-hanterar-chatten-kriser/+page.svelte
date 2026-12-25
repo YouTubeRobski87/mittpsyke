@@ -10,7 +10,7 @@
 	//   ordningen i chatten routes/api/chat/+server.ts (spärr före lagring,
 	//                      rate limit och AI-anrop)
 	//   stödpanelerna      $lib/ai/safety.ts, ChatWindow.svelte
-	//   dagboken           routes/api/diary/{reflect,checkin-reflection,insights/period-summary}
+	//   dagboken           routes/api/diary/{reflect,insights/period-summary}
 	//   chatthistoriken    ChatWindow.svelte (persistHistory: localStorage och
 	//                      chat_history för inloggade, inget för gäster)
 	// Ändras spärren ska sidan ändras i samma PR. Se crisis-page.test.ts.
@@ -154,7 +154,7 @@
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Samma spärr i dagboken</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Spärren körs också innan dagboken ber AI:n om en reflektion på ett inlägg eller en incheckning.
+		Spärren körs också innan dagboken ber AI:n om en reflektion på ett inlägg.
 		Vid en träff skickas texten inte till AI:n, och du får samma säkerhetssvar. Sammanfattningar av
 		dina insikter skapas inte alls om underlaget innehåller krisformuleringar.
 	</p>

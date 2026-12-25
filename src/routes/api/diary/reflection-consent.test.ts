@@ -23,7 +23,6 @@ vi.mock('$lib/server/ai/text-generation', async (importOriginal) => {
 });
 
 import { POST as reflectPost } from './reflect/+server';
-import { POST as checkinReflectionPost } from './checkin-reflection/+server';
 
 function reflectRequest(headers: HeadersInit = {}) {
 	return new Request('http://localhost/api/diary/reflect', {
@@ -32,14 +31,6 @@ function reflectRequest(headers: HeadersInit = {}) {
 		body: JSON.stringify({
 			text: 'Jag har haft en lång dag och känner mig både trött och orolig för veckan som kommer.'
 		})
-	});
-}
-
-function checkinRequest(headers: HeadersInit = {}) {
-	return new Request('http://localhost/api/diary/checkin-reflection', {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', authorization: 'Bearer access-token', ...headers },
-		body: JSON.stringify({ selectedMoods: ['orolig'], moodFreeText: 'Det känns tungt i dag.' })
 	});
 }
 
@@ -63,17 +54,6 @@ function reflectEvent(metadata: unknown = {}, headers: HeadersInit = {}) {
 	} as unknown as Parameters<typeof reflectPost>[0];
 }
 
-function checkinClient(metadata: unknown = {}) {
-	return {
-		auth: {
-			getUser: vi.fn().mockResolvedValue({
-				data: { user: authenticatedUser(metadata) },
-				error: null
-			})
-		}
-	};
-}
-
 describe('server-owned diary AI consent', () => {
 	beforeEach(() => {
 		mocks.createServiceClient.mockReset();
@@ -81,52 +61,25 @@ describe('server-owned diary AI consent', () => {
 		mocks.generateAIText.mockReset();
 		mocks.hasDiaryAiConsent.mockReset();
 		mocks.createServiceClient.mockReturnValue({});
-		mocks.createTokenClient.mockReturnValue(checkinClient());
 		mocks.generateAIText.mockResolvedValue({ text: 'Ta ett lugnt andetag.' });
 		mocks.hasDiaryAiConsent.mockResolvedValue(true);
 	});
 
-	it('allows both diary AI endpoints only after the shared server consent check succeeds', async () => {
+	it('allows the diary AI endpoint only after the shared server consent check succeeds', async () => {
 		const reflectResponse = await reflectPost(reflectEvent());
-		const checkinResponse = await checkinReflectionPost({
-			request: checkinRequest()
-		} as unknown as Parameters<typeof checkinReflectionPost>[0]);
 
 		expect(reflectResponse.status).toBe(200);
-		expect(checkinResponse.status).toBe(200);
-		expect(mocks.hasDiaryAiConsent).toHaveBeenCalledTimes(6);
-		expect(mocks.hasDiaryAiConsent).toHaveBeenNthCalledWith(1, {}, 'user-1');
-		for (let call = 2; call <= 6; call++) {
-			expect(mocks.hasDiaryAiConsent).toHaveBeenNthCalledWith(call, {}, 'user-1');
+		expect(mocks.hasDiaryAiConsent).toHaveBeenCalled();
+		for (const call of mocks.hasDiaryAiConsent.mock.calls) {
+			expect(call).toEqual([{}, 'user-1']);
 		}
-		expect(mocks.generateAIText).toHaveBeenCalledTimes(2);
-	});
-
-	it('blocks model start if check-in consent disappears after initial validation', async () => {
-		mocks.hasDiaryAiConsent.mockResolvedValueOnce(true).mockResolvedValue(false);
-		const response = await checkinReflectionPost({
-			request: checkinRequest()
-		} as Parameters<typeof checkinReflectionPost>[0]);
-
-		expect(response.status).toBe(403);
-		expect(mocks.generateAIText).not.toHaveBeenCalled();
+		expect(mocks.generateAIText).toHaveBeenCalledTimes(1);
 	});
 
 	it('blocks a request with no server row before any provider call', async () => {
 		mocks.hasDiaryAiConsent.mockResolvedValue(false);
 
 		const response = await reflectPost(reflectEvent());
-
-		expect(response.status).toBe(403);
-		expect(mocks.generateAIText).not.toHaveBeenCalled();
-	});
-
-	it('blocks a consent header alone before any provider call', async () => {
-		mocks.hasDiaryAiConsent.mockResolvedValue(false);
-
-		const response = await checkinReflectionPost({
-			request: checkinRequest({ 'x-mittpsyke-sensitive-consent': '2026-04-29' })
-		} as unknown as Parameters<typeof checkinReflectionPost>[0]);
 
 		expect(response.status).toBe(403);
 		expect(mocks.generateAIText).not.toHaveBeenCalled();
@@ -145,17 +98,6 @@ describe('server-owned diary AI consent', () => {
 				}
 			})
 		);
-
-		expect(response.status).toBe(403);
-		expect(mocks.generateAIText).not.toHaveBeenCalled();
-	});
-
-	it('blocks revoked consent before either endpoint can call the provider', async () => {
-		mocks.hasDiaryAiConsent.mockResolvedValue(false);
-
-		const response = await checkinReflectionPost({
-			request: checkinRequest()
-		} as unknown as Parameters<typeof checkinReflectionPost>[0]);
 
 		expect(response.status).toBe(403);
 		expect(mocks.generateAIText).not.toHaveBeenCalled();

@@ -97,7 +97,7 @@ describe('integritetspolicyn speglar faktisk databehandling', () => {
 		expect(policyText).toContain('användare med konto som omfattas av mätningen');
 		expect(policyText).toContain('ett dagboksinlägg');
 		expect(policyText).toContain('ett verkligt användarmeddelande i en inloggad chatt');
-		expect(policyText).toContain('en kvällsincheckning faktiskt har sparats');
+		expect(policyText).toContain('Tidigare kunde även en sparad kvällsincheckning skapa');
 		expect(policyText).toMatch(/börjar använda tjänsten och återkommer över tid/);
 		expect(policyText).toMatch(/första meningsfulla användningen.*ungefär vecka 1 och vecka 4/);
 		expect(policyText).toContain('Mätningen börjar när funktionen aktiveras');
