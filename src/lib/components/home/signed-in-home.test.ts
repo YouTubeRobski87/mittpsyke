@@ -56,7 +56,7 @@ describe('inloggad startsida', () => {
 		// Ny användare: en lugn rad om vad som blir möjligt, utan krav och utan länk dit än.
 		expect(body).toContain('Det finns inget att hålla igång.');
 		expect(body).not.toContain('#senaste-inlagg');
-		expect(body).not.toContain('href="/framsteg?tab=insights"');
+		expect(body).not.toContain('Utforska din återblick');
 	});
 
 	it('leder direkt till Det du har skrivit när det finns nog att skriva om', () => {
@@ -71,7 +71,7 @@ describe('inloggad startsida', () => {
 		expect(enough).toContain('href="/framsteg"');
 
 		const almost = render5(MIN_PERIOD_SUMMARY_ENTRIES - 1);
-		expect(almost).not.toContain('href="/framsteg?tab=insights"');
+		expect(almost).not.toContain('Utforska din återblick');
 		expect(almost).toContain('Läs dina anteckningar');
 	});
 

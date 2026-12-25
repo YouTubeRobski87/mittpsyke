@@ -5,10 +5,6 @@
 
 North Star är vår kompass för världen vi bygger.
 
-> **Beslut 2026-12-25:** Återblick (`/framsteg`) har ingen värld längre. Fliken Min plats, stugmiljön,
-> världsstadierna, besökarna och relationsnivåerna är borttagna. Balder finns kvar där som en enkel bild.
-> Det som står nedan om världens lager och tillväxt gäller inte Återblick.
-
 MittPsyke är inte bara en app. Det är en lugn plats som alltid finns kvar. När användaren återvänder känns platsen bekant, följeslagaren känner igen dem och världen har förändrats lite - precis som de själva.
 
 AI, dagbok, forum och Growth Garden är inte separata funktioner. De är olika sätt att vårda samma plats.
@@ -107,9 +103,7 @@ Den är ingen maskot som uppträder. Rörelsen ska alltid vara lågmäld.
 
 ### Besökare
 
-**Räven förekommer bara som besökare.** Den kan ibland komma förbi och sitta en stund nära björnen, vaken eller sovande, och sedan gå igen. Den är aldrig en följeslagare, går inte att välja och får aldrig ta björnens plats.
-
-Nya djur läggs inte till som följeslagare. Om fler djur någon gång ska synas i världen är de besökare på samma villkor som räven.
+**Beslut 2026-12-25: det finns inga besökare.** Räven och andra djur är borttagna. Balder är en enkel visuell figur, utan relationsnivåer eller annan spelmekanik.
 
 Teknisk riktning finns i `docs/COMPANION_SYSTEM.md`. Där produktbeslutet ovan och den tekniska dokumentationen skiljer sig åt gäller produktbeslutet.
 
@@ -123,6 +117,8 @@ Funktionen där inne heter **Kvällsincheckning**: en kort, frivillig inchecknin
 Det finns inga andra namn för samma plats eller funktion. Namnet **Kvällslugn** ska inte användas.
 
 ## Världens lager
+
+> **Beslut 2026-12-25:** Min plats är borttagen ur Återblick, tillsammans med stugscenen, världsstadierna och landskapet som växte. Lager 1 och 3 till 7 samt "En levande värld" nedan är historik, inte aktuell riktning. Återblick är en lugn reflektionsyta.
 
 ### Lager 1: Platsen
 

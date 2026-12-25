@@ -1,7 +1,8 @@
 # COMPANION WORLD
 
-> **Archived 2026-12-25.** The living world was removed from `/framsteg`, along with its code. Balder remains as a
-> simple image. The text below is kept as design history.
+> **Arkiverat 2026-12-25.** Den levande världen är borttagen ur produkten: scener,
+> världsstadier, besökare och relationsnivåer. Balder finns kvar som en enkel bild.
+> Texten nedan är historik.
 
 This document describes the living world behind MittPsyke.
 
@@ -30,9 +31,7 @@ He is warm, safe, grounded and a little philosophical. He may sit for long
 stretches, blink slowly, shift his weight, look toward the lake or sleep at
 night, but should never demand attention or perform like a mascot.
 
-Other animals may appear only as temporary visitors. The fox, birds and any
-future animals may pass through or rest briefly, but they never replace Balder,
-become selectable or gain a companion relationship.
+No other animals or visitors.
 
 Technical direction: `docs/COMPANION_SYSTEM.md`.
 

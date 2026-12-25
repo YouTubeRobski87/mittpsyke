@@ -155,7 +155,6 @@
 		helpfulReminderAccount?: { id: string; reminders: HelpfulReminderState[] | null };
 	}
 
-
 	// ── Theme ──
 
 	let profileTheme = $state<keyof typeof THEMES>(getCachedTheme());
@@ -180,8 +179,8 @@
 		: evening?.status === 'limited' ? 'Alla kvällar kunde inte hämtas. Därför visas ingen jämförelse.' : '');
 	let selectedTab = $state<ProgressTab | null>(null);
 	// Flik och period läses ur adressen (?tab=, ?period=) så att valet finns kvar
-	// när användaren går till en anteckning och tillbaka. Utan flik visas
-	// Mina insikter, både för inloggade och gäster.
+	// när användaren går till en anteckning och tillbaka. Utan flik, eller med
+	// en flik som inte finns längre (?tab=place), visas Mina insikter.
 	const linkedTab = $derived(readProgressTab(page.url.searchParams));
 	const activeTab: ProgressTab = $derived(selectedTab ?? linkedTab ?? DEFAULT_PROGRESS_TAB);
 	// untrack: bara startvärdet. Senare navigeringar synkas i afterNavigate nedan.
@@ -352,7 +351,6 @@
 		return browser ? window.localStorage : null;
 	}
 
-
 	function respondToSuggestion(suggestion: SupportSuggestion, response: SupportResponse) {
 		supportPreferences = recordSupportResponse(supportStorage(), suggestion.kind, response);
 		supportResponses = { ...supportResponses, [suggestion.id]: response };
@@ -362,7 +360,6 @@
 		supportRotation += 1;
 		supportResponses = {};
 	}
-
 
 	function chooseSupportTopic(topic: string) {
 		supportSelectedTopic = topic;
@@ -440,6 +437,7 @@
 				return;
 			}
 			hasSensitiveDataConsent = hasHealthConsentInMetadata(user.user_metadata);
+			// Utan samtycke hämtas ingen tidslinje alls.
 			const moodTimelineRes = hasSensitiveDataConsent
 				? await fetch('/api/diary/stats-timeline', {
 						signal,
@@ -450,9 +448,9 @@
 						}
 					})
 				: null;
-			const moodTimeline = moodTimelineRes?.ok
-				? ((await moodTimelineRes.json()) as MoodTimelineResponse | null)
-				: null;
+			const moodTimeline = (moodTimelineRes?.ok
+				? await moodTimelineRes.json()
+				: null) as MoodTimelineResponse | null;
 
 			if (check !== healthConsentCheck) return;
 			if (moodTimelineRes && [401, 403, 503].includes(moodTimelineRes.status)) {
@@ -489,21 +487,27 @@
 		// Enbart om vyn öppnades och om besökaren var inloggad. Ingen dagboksdata.
 		trackProgressViewOpened({ signed_in: !isAnonymous });
 		supportPreferences = readSupportPreferences(supportStorage());
-		localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
-		insightsVisible = true;
-
 		if (isAnonymous) {
 			progressLoaded = true;
+			insightsVisible = true;
+			if (browser) {
+				localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
+			}
 			return;
 		}
 
 		void loadProgressData();
-		return watchDiaryAccess(clearInsights, loadProgressData, () => {
+		if (browser) {
+			localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
+		}
+		insightsVisible = true;
+
+		const stopWatching = watchDiaryAccess(clearInsights, loadProgressData, () => {
 			clearInsights();
 			progressError = 'Du behöver vara inloggad för att öppna Återblick.';
 		});
+		return stopWatching;
 	});
-
 
 	$effect(() => {
 		if (hasSensitiveDataConsent && insightsVisible) {
@@ -633,6 +637,7 @@
 	<title>Återblick | MittPsyke</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
+
 {#snippet helpfulReminders()}
 	{#if !isAnonymous && data.helpfulReminderAccount}
 		<section class="card reflection-card" aria-labelledby="helpful-reminders-heading">
@@ -655,11 +660,11 @@
 				<p>
 					{isAnonymous
 						? 'Se ett exempel på hur teman kan återkomma. Din egen återblick kräver konto och bygger på anteckningar du sparar.'
-						: 'Se vad som återkommer i dina sparade anteckningar, i din egen takt.'}
+						: 'Se vad som återkommer i det du har skrivit. Du avgör själv vad det betyder.'}
 				</p>
 			</div>
-			<!-- Balder är bara en bild här: ingen rörelse, inga nivåer, ingen räkning. -->
-			<CompanionAvatar class="framsteg-balder" size="xl" animated={false} decorative />
+			<!-- Balder är bara en bild här. Han påverkas inte av aktivitet, tid eller mående. -->
+			<CompanionAvatar size="xl" class="aterblick-balder" decorative />
 		</header>
 	</div>
 
@@ -704,14 +709,23 @@
 					tabindex="0"
 					hidden={activeTab !== 'insights'}
 				>
+					<!-- Egna ord först. Tidskurvor och siffror kommer längre ner. -->
+					{#if !emptyProgress && showLowDataOverview && progressAnalysis}
+						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
+							<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
+							<p class="reflection-copy">{lowDataCopy.description}</p>
+							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
+							{#if entryCount > 0}
+								<a class="auth-button" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
+							{/if}
+						</section>
+					{/if}
+					{#if showRecurringThemes && progressAnalysis}
+						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
+							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
+						</section>
+					{/if}
 					{#if !isAnonymous && !emptyProgress}
-						{#if hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
-							<section class="card reflection-card" aria-labelledby="observations-title">
-								{#key progressAnalysis}
-									<PeriodObservations comparison={progressAnalysis.comparison ?? null} windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
-								{/key}
-							</section>
-						{/if}
 						{#if hasSensitiveDataConsent}
 							<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
 								{#key data.helpfulReminderAccount?.id}
@@ -762,29 +776,17 @@
 							/>
 						</section>
 					{/if}
-					{#if !emptyProgress && showLowDataOverview && progressAnalysis}
-						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
-							<div class="card-header">
-								<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
-							</div>
-							<p class="reflection-copy">{lowDataCopy.description}</p>
-							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
-							{#if entryCount > 0}
-								<a class="auth-button" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
-							{/if}
-						</section>
-					{/if}
-					{#if showRecurringThemes && progressAnalysis}
-						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
-							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
+					{#if !isAnonymous && !emptyProgress && hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
+						<section class="card reflection-card" aria-labelledby="observations-title">
+							{#key progressAnalysis}
+								<PeriodObservations comparison={progressAnalysis.comparison ?? null} windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
+							{/key}
 						</section>
 					{/if}
 					<!-- Förslag och egen lista ligger här, under lättare dagar, inte i Min utveckling. -->
 					{#if !isAnonymous && !emptyProgress && showSupportCard}
 						<section class="card reflection-card support-card" aria-labelledby="support-heading" data-testid="support-suggestions">
-							<div class="card-header">
-								<h2 id="support-heading">Kanske värt att prova</h2>
-							</div>
+							<h2 id="support-heading">Kanske värt att prova</h2>
 							<p class="analysis-intro">{SUPPORT_INTRO_COPY}</p>
 
 							{#if insightsLoading}
@@ -888,9 +890,7 @@
 						<p class="reflection-copy">Det finns ännu för lite underlag för att visa humör och mönster under den valda perioden.</p>
 					{:else}
 						<section class="card recent-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="mood-history-heading" data-testid="mood-history">
-							<div class="card-header">
-								<h2 id="mood-history-heading">Senaste tiden</h2>
-							</div>
+							<h2 id="mood-history-heading">Senaste tiden</h2>
 							<p class="recent-intro">Här syns bara de humörvärden du själv har satt i dagboken. Välj en punkt för att se den i sitt sammanhang.</p>
 							{#if timelineNotice}
 								<p class="reflection-copy">{timelineNotice}</p>
@@ -920,9 +920,7 @@
 						</section>
 
 						<section class="card reflection-card analysis-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="analysis-heading" data-testid="mood-analysis">
-							<div class="card-header">
-								<h2 id="analysis-heading">Humör och mönster över tid</h2>
-							</div>
+							<h2 id="analysis-heading">Humör och mönster över tid</h2>
 							<p class="analysis-intro">Samband som går att räkna fram ur dina egna registreringar.</p>
 							{#if progressAnalysis?.lowConfidence && !progressAnalysis.coverage.truncated && !insightsLoading && !insightsError && (isAnonymous || hasSensitiveDataConsent)}
 								<p class="analysis-low-confidence" data-testid="analysis-low-confidence">
@@ -1049,9 +1047,7 @@
 							<!-- Med för lite underlag säger kortet bara att det inte räcker,
 							     så då visas det inte alls. -->
 							<section class="card week-summary-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="week-summary-heading" data-testid="week-summary">
-								<div class="card-header">
-									<h2 id="week-summary-heading">Den senaste veckan</h2>
-								</div>
+								<h2 id="week-summary-heading">Den senaste veckan</h2>
 								<p class="week-summary-lead">{weekSummary.summary}</p>
 								{#if weekSummary.comparisonText}
 									<p class="week-summary-comparison">{weekSummary.comparisonText}</p>
@@ -1068,9 +1064,7 @@
 								     tanken användaren skrev och aldrig ihopvägd med dagbokens humör -
 								     en kväll har inget siffervärde för mående (se evening-patterns.ts). -->
 								<section class="card reflection-card evening-patterns-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="evening-patterns-heading" data-testid="evening-patterns">
-									<div class="card-header">
-										<h2 id="evening-patterns-heading">Kvällar över tid</h2>
-									</div>
+									<h2 id="evening-patterns-heading">Kvällar över tid</h2>
 									<p class="reflection-copy">{eveningNotice || eveningPatterns.intro}</p>
 									{#if eveningPatterns.observations.length > 0}
 										{#each eveningPatterns.observations as observation (observation.id)}
@@ -1139,7 +1133,8 @@
 	}
 
 	.framsteg-shell {
-		width: min(var(--portal-max), 100%);
+		/* En läsbar kolumn i stället för portalens fulla bredd. */
+		width: min(48rem, 100%);
 		max-width: none;
 	}
 
@@ -1148,19 +1143,12 @@
 	}
 
 	.framsteg-page .auth-hero {
-		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 1.5rem;
 		padding: 0.25rem 0;
 	}
 
-	.framsteg-page .auth-hero > div {
-		min-width: 0;
-	}
-
-	.framsteg-page :global(.framsteg-balder) {
-		--companion-avatar-size: clamp(3.5rem, 12vw, 6rem);
+	.auth-hero :global(.aterblick-balder) {
+		--companion-avatar-size: 5rem;
 	}
 
 	.framsteg-page .auth-eyebrow {
@@ -1172,8 +1160,6 @@
 		text-transform: uppercase;
 		color: var(--color-dashboard-text-muted);
 	}
-
-
 
 	.reflection-card {
 		display: grid;
@@ -1212,8 +1198,6 @@
 		color: hsl(var(--foreground));
 		font-size: 0.95rem;
 	}
-
-
 
 	.analysis-intro {
 		color: hsl(var(--muted-foreground));
@@ -1335,7 +1319,6 @@
 	   halvåret går att överblicka utan att detaljtexten läses. 8rem är valt så
 	   att två ryms i bredd även på 390px-skärmar; med 9rem föll de ned till fyra
 	   staplade rader. */
-
 
 	@media (max-width: 620px) {
 		.analysis-long-period {
@@ -1661,11 +1644,11 @@
 	}
 
 
-
 	@media (max-width: 980px) {
 		.framsteg-page {
 			padding: 24px 22px 20px;
 		}
+
 	}
 
 	.loading-state, .error-state { text-align: center; padding: 2rem 1rem; font-size: 1.05rem; }
@@ -1678,15 +1661,22 @@
 	.progress-tab-panel :global(.lighter-days) {
 		background: hsl(var(--surface));
 		border-radius: var(--radius-card);
-		padding: 2.5rem;
+		padding: 1.75rem;
 		margin: 0;
-		border: 1px solid var(--color-dashboard-border);
-		box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-		transition: border-color 160ms ease, box-shadow 160ms ease;
+		border: 1px solid hsl(var(--border));
 	}
-	.card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-color: color-mix(in srgb, var(--color-dashboard-border) 76%, var(--primary) 24%); }
-	.card-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.3rem; }
-	.card-header h2 { font-size: 1.45rem; margin: 0; color: hsl(var(--foreground)); }
+	/* Samma rubrik på alla kort, även de som ligger i egna komponenter. */
+	.progress-tab-panel :global(h2) {
+		color: hsl(var(--foreground));
+		font-size: 1.3rem;
+		line-height: 1.3;
+	}
+
+	.card > h2 { margin: 0 0 0.6rem; }
+	.reflection-card > h2 { margin: 0; }
+	.low-data-overview { display: grid; gap: 0.6rem; }
+	.low-data-overview > h2 { margin: 0; }
+	.low-data-overview .auth-button { justify-self: start; }
 
 	/* ── Din senaste tid ── */
 	.recent-card { min-width: 0; }
@@ -1707,7 +1697,6 @@
 		line-height: 1.6;
 	}
 
-
 	/* Empty state */
 	.empty-state { text-align: center; padding: 3rem 2rem; background: var(--theme-bg, hsl(var(--surface-soft))); border: 1px dashed var(--color-dashboard-border); }
 	.empty-state h2 { margin-top: 0; color: hsl(var(--foreground)); }
@@ -1725,8 +1714,9 @@
 
 		.card,
 		.progress-tab-panel :global(.personal-reflection-card),
-		.progress-tab-panel :global(.lighter-days) { padding: 1.5rem; }
-		#progress-panel-insights :global(.lighter-days) { padding: min(1.5rem, 5vw); }
-		.card-header { flex-direction: column; align-items: flex-start; }
+		.progress-tab-panel :global(.lighter-days) { padding: 1.25rem; }
+		.progress-tab-panel :global(h2) { font-size: 1.2rem; }
+		.auth-hero :global(.aterblick-balder) { --companion-avatar-size: 3.25rem; }
+		#progress-panel-insights :global(.lighter-days) { padding: min(1.25rem, 5vw); }
 	}
 </style>

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPANION, COMPANION_PORTRAIT_IMAGE } from './progressCompanion';
 
-// Björnen är MittPsykes enda följeslagare. Räven, varg, hundar och de tidigare SVG-djuren ska inte finnas kvar.
+// Björnen är MittPsykes enda följeslagare och en enkel bild. Inga djur
+// kommer på besök, och räv, varg, hundar och de tidigare SVG-djuren ska inte finnas kvar som val.
 // Kvällstugans gränssnitt avvecklades i renodling 2027 fas 2; namnet
 // Kvällslugn får inte komma tillbaka i något användaren ser.
 
@@ -54,7 +55,7 @@ describe('björnen är den enda följeslagaren', () => {
 		}
 	});
 
-	it('refererar inte till varg, hundar eller de gamla SVG-djuren i källkoden', () => {
+	it('refererar inte till räv, varg, hundar eller de gamla SVG-djuren i källkoden', () => {
 		for (const file of SOURCE_FILES) {
 			const source = read(file);
 			for (const id of RETIRED_COMPANION_IDS) {
@@ -66,7 +67,7 @@ describe('björnen är den enda följeslagaren', () => {
 	it('beskriver Balder som enda följeslagare även i Companion World', () => {
 		const companionWorld = read('docs/COMPANION_WORLD.md');
 		expect(companionWorld).toContain("Balder, the bear, is MittPsyke's only companion.");
-		expect(companionWorld).toContain('Other animals may appear only as temporary visitors.');
+		expect(companionWorld).toContain('No other animals or visitors.');
 		expect(companionWorld).not.toMatch(/There is no single companion|Choosing a companion/i);
 	});
 });

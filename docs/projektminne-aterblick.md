@@ -1,5 +1,15 @@
 # Projektminne för Återblick
 
+## Min plats borttagen (2026-12-25)
+
+**Produktbeslut** – Återblick är en lugn reflektionsyta med tre flikar: Mina insikter (standard), Humör och mönster, Min utveckling. Perioderna 30 dagar, 3 månader och 6 månader är kvar. Stugmiljö, världsstadier, växande landskap, besökare och relationsnivåer är borttagna. Balder visas som en dekorativ bild i sidhuvudet.
+
+**Data** – Ingen tabell, migration eller sparad rad är ändrad. `companion_presence_weeks`, `companion_daily_answers` och `user_metadata.world_progress` ligger kvar. Exporten är oförändrad. Sidan läser och skriver inte längre något av detta, och den hämtar inte längre streak, milstolpar eller aktivitetskarta. Endpointsen finns kvar.
+
+**Länkar** – `/framsteg` öppnar Mina insikter. Gamla länkar med `?tab=place` gör samma sak.
+
+**Uppföljning** – Veckonärvaron och de oanvända scenbilderna hanteras i egna PR:er. Frågekortet om vad världen förändras av är borttaget. Gamla svar ligger kvar.
+
 ## Det känns igen
 
 **Plats** – Återblick → Insikter → Det som ofta fanns med under lättare dagar.

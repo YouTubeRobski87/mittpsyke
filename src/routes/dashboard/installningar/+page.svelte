@@ -730,7 +730,7 @@
 			<p class="field-hint">Välj tema, mål och vilket kort du vill se på startsidan. Du kan ändra när du vill.</p>
 
 			<div class="companion-profile-card">
-				<CompanionAvatar size="xl" decorative animated={false} />
+				<CompanionAvatar size="xl" decorative />
 				<div class="companion-profile-copy">
 					<strong>{COMPANION.name}</strong>
 					<span>Finns kvar i din värld och möter dig när du återvänder.</span>
