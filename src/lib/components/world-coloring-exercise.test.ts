@@ -33,7 +33,7 @@ describe('Måla i världen', () => {
 		expect(body).toContain('Du behöver inte göra det fint, färdigt eller perfekt.');
 		expect(body).toContain('Välj motiv');
 		expect(body).toContain('Blomman');
-		expect(body).toContain('Kvällstugan');
+		expect(body).toContain('Stugan');
 		expect(body).toContain('Lövet');
 		expect(body).toContain('role="group"');
 		expect(body).toContain('aria-live="polite"');
@@ -50,7 +50,7 @@ describe('Måla i världen', () => {
 
 		expect(body).not.toContain('Välj en färg och börja där du vill');
 		expect(body).toContain('Blomman');
-		expect(body).toContain('Kvällstugan');
+		expect(body).toContain('Stugan');
 		expect(body).toContain('Lövet');
 	});
 
@@ -114,12 +114,12 @@ describe('Måla i världen', () => {
 		expect(state.history.flower).toHaveLength(1);
 	});
 
-	it('ger Kvällstugan klick- och tangentbordsstyrda motivdelar', () => {
+	it('ger stugan klick- och tangentbordsstyrda motivdelar', () => {
 		const cabinSource = componentSource
 			.split('<!-- Cabin motif -->')[1]
 			.split('<!-- End cabin motif -->')[0];
 
-		expect(cabinSource).toContain('Kvällstugan och månen att färglägga');
+		expect(cabinSource).toContain('Stugan och månen att färglägga');
 		expect(cabinSource.match(/class="paintable"/g)).toHaveLength(8);
 		expect(cabinSource.match(/role="button"/g)).toHaveLength(8);
 		expect(cabinSource.match(/tabindex="0"/g)).toHaveLength(8);

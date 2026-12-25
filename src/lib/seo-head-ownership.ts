@@ -52,6 +52,7 @@ const pageSocialText = new Set([
 	'/integritet',
 	'/om-skaparen',
 	'/redaktionell-metod',
+	'/sa-fungerar-mittpsyke',
 	'/sa-hanterar-chatten-kriser',
 	'/tillganglighet'
 ]);
@@ -71,7 +72,6 @@ const descriptionHead = new Set([
 	'/kontakt',
 	'/kontakt-och-villkor',
 	'/sa-arbetar-vi-med-innehall',
-	'/sa-fungerar-mittpsyke',
 ]);
 
 const titleOnlyHead = new Set([

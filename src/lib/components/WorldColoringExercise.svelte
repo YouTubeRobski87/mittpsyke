@@ -119,7 +119,7 @@
 
 	const motifNames: Record<MotifId, string> = {
 		flower: 'Blomman',
-		cabin: 'Kvällstugan',
+		cabin: 'Stugan',
 		leaf: 'Lövet'
 	};
 
@@ -239,7 +239,7 @@
 		{:else if selectedMotif === 'cabin'}
 			<!-- Cabin motif -->
 			<svg viewBox="0 0 360 280" role="group" aria-labelledby="cabin-title cabin-description">
-				<title id="cabin-title">Kvällstugan och månen att färglägga</title>
+				<title id="cabin-title">Stugan och månen att färglägga</title>
 				<desc id="cabin-description">Välj en färg och använd stugans och naturens delar som knappar. Du kan också nå dem med tabbtangenten.</desc>
 
 				<rect class="evening-sky" x="16" y="14" width="328" height="248" rx="28" />

@@ -106,7 +106,7 @@
 				<article class="part">
 					<h3>Dagboken</h3>
 					<p>
-						Där du skriver, kort eller långt. Det du sparar samlas i Mitt Hem och är underlaget när
+						Där du skriver, kort eller långt. Det du sparar finns kvar i din dagbok och är underlaget när
 						Återblick visar vad som återkommer.
 					</p>
 				</article>
@@ -120,8 +120,8 @@
 				<article class="part">
 					<h3>Balder</h3>
 					<p>
-						Balder är MittPsykes enda följeslagare. Han finns med i Mitt Hem som en
-						lugn närvaro som följer tiden, årstiden och platsen. Han är ingen mätare på hur du mår och
+						Balder är MittPsykes enda följeslagare. Han är en liten, stilla bild i Återblick och
+						påverkas inte av tid eller närvaro. Han är ingen mätare på hur du mår och
 						inget spel att klara av.
 					</p>
 				</article>
