@@ -1,21 +1,34 @@
 # NORTH STAR
 
-> Vi bygger inte funktioner.
-> Vi bygger en plats människor vill återvända till.
+> MittPsyke hjälper människor att förstå sina tankar och sitt mående.
+> Färre funktioner. Högre kvalitet. Alltid den lugnaste lösningen.
 
-North Star är vår kompass för världen vi bygger.
+North Star är vår kompass för ton och grundprinciper.
 
-MittPsyke är inte bara en app. Det är en lugn plats som alltid finns kvar. När användaren återvänder känns platsen bekant, följeslagaren känner igen dem och världen har förändrats lite - precis som de själva.
+Produktomfattning, navigation och design för 2027 beskrivs i
+[MittPsyke 2027 – Produktspecifikation](MITTPSYKE-2027-PRODUKTSPECIFIKATION.md). Vid motstridighet
+gäller specifikationen för omfattning, navigation och design, och North Star för ton och
+grundprinciper.
 
-AI, dagbok, forum och Growth Garden är inte separata funktioner. De är olika sätt att vårda samma plats.
+## Vad MittPsyke är
+
+MittPsyke är en lugn, professionell och lättbegriplig tjänst för dagbok, samtalsstöd med AI och
+personlig reflektion. Den har fyra huvudingångar: **Min dagbok**, **Samtalsstöd med AI**,
+**Återblick** och **Hitta stöd**.
+
+MittPsyke är inte ett spel, ett prestationssystem eller en virtuell värld. MittPsyke är inte vård,
+diagnos, behandling eller akuthjälp.
+
+> **Beslut 2026-12-25:** Spelvärlden är avvecklad: Mitt Hem, Kvällstugan med Kvällsincheckning, Min plats,
+> världsstadier, föränderliga landskap och årstider som mekanik, besökare och relationsnivåer,
+> veckonärvaro, belöningar och upplåsningar. Den tidigare beskrivningen av MittPsyke som "en plats"
+> med en levande värld finns i git-historiken och är inte längre riktning.
 
 ## Grundkänsla
 
-Världen ska kännas trygg, levande, varm, stillsam, personlig och naturlig.
+Tjänsten ska kännas trygg, varm, stillsam, personlig och tydlig.
 
-Användaren ska känna att platsen fortsätter existera även när ingenting aktivt händer.
-
-Målet är inte en plats full av ständig aktivitet, utan en värld som känns levande genom små, lugna detaljer.
+Användaren ska kunna komma tillbaka när det passar, utan krav och utan att något har gått förlorat.
 
 ## Den viktigaste principen
 
@@ -23,39 +36,23 @@ Om två lösningar är lika bra tekniskt väljer vi alltid den lugnaste.
 
 Det betyder oftast mindre animation, mindre brus, mer luft, färre färger, enklare copy, tydligare hierarki och mjukare övergångar.
 
-Vi frågar inte bara: "Vad ska hända här?"
-
-Vi frågar: "Vad får platsen att kännas levande och trygg?"
-
 ## Verktyget tjänar tillståndet
 
 Verktyget ska tjäna användarens tillstånd, inte jaga användarens uppmärksamhet.
 
-Det gäller hela MittPsyke, inte bara världen:
-
 - AI:n ska hjälpa, inte imponera. Fullständig princip: `docs/AI_GUIDELINES.md`.
 - Dagboken ska bjuda in, inte pressa användaren att skriva mer än hen vill.
 - Statistik ska hjälpa användaren förstå, inte få hen att prestera.
-- Världen ska påminna om att användaren varit där, inte kräva att hen kommer tillbaka.
 
 Beslutstest inför varje ny idé:
 
 > Passar detta MittPsyke för att det hjälper användaren – eller för att det fångar mer uppmärksamhet?
 
-## Living World är ett sekundärt lager
+## Dagboken och reflektionen är primära
 
-Dagboken och användarens egen reflektion är primära. Living World finns för att
-stödja reflektionen efteråt, skapa lugn och kontinuitet och visa varsamma spår
-av återkomst.
-
-Världen får inte konkurrera med skrivandet, kännas som gamification eller skapa
-känslan att användaren skriver för att låsa upp visuella belöningar. Förändringar
-i världen ska vara lågmälda nog att kunna upptäckas utan att bli ett mål i sig.
-
-Praktiskt beslutstest:
-
-> Om en förändring gör att användaren tänker mer på scenen än på sin egen
-> reflektion ska den tonas ner, flyttas eller tas bort.
+Användarens egna ord är kärnan. Återblick visar vad som återkommer i det användaren själv har
+valt att spara, i lugna och begripliga vyer. Ingenting i tjänsten ska få användaren att skriva för
+att låsa upp något.
 
 ### Live-röstsamtal och minne
 
@@ -67,125 +64,22 @@ Sammanfattningen ska återge det användaren faktiskt uttryckte. Röstläge och 
 
 Arkitektur, datagränser och leveransordning finns i [Live-röstsamtal](LIVE_VOICE_ARCHITECTURE.md). Principen införs där som plan; dagens diktering i textchatten är inte ett separat live-läge.
 
-## Platsen kommer först
-
-Användaren återvänder alltid till samma plats.
-
-Den förändras långsamt.
-
-Den börjar aldrig om.
-
-MittPsyke ska kännas som ett hem, inte som ett kontrollsystem, ett spelgränssnitt eller en klinisk portal.
-
-## Följeslagaren är identiteten
-
-Profilbilden är följeslagaren.
-
-Inte en bokstav.
-
-Inte en selfie.
-
-Inte en generisk AI-avatar.
-
-Följeslagaren ska inte alltid prata eller kräva uppmärksamhet. Ibland sitter den bara vid sjön och tittar ut över vattnet.
-
-Närvaron ska kännas som sällskap utan krav.
-
 ## Balder
 
-**Balder, björnen, är MittPsykes enda följeslagare.**
+**Balder, björnen, är MittPsykes varumärkesfigur.**
 
-Det finns inget val av följeslagare. Alla som använder MittPsyke möter samma björn, i samma värld. Det gör platsen enkel att känna igen och lätt att återvända till.
+Balder är en liten, statisk figur. Han visas diskret bredvid rubriken i Återblick och ingen
+annanstans i den inloggade tjänsten. Han påverkas inte av tid, årstid, närvaro eller mående, och
+det finns inga relationsnivåer, besökare eller annan spelmekanik kopplad till honom.
 
-Björnen är varm, trygg, jordnära och lite småfilosofisk. Den sitter länge, rör sig sparsamt och utstrålar trygghet. Den kan blinka långsamt, flytta vikten, titta upp mot himlen eller sova när natten kommer.
+`docs/COMPANION_SYSTEM.md`, `docs/COMPANION_WORLD.md` och `docs/COMPANION_FRIEND_ASSETS.md` är
+arkiverade förslag och ingen riktning.
 
-Den är ingen maskot som uppträder. Rörelsen ska alltid vara lågmäld.
+## Akutstöd
 
-### Besökare
-
-**Beslut 2026-12-25: det finns inga besökare.** Räven och andra djur är borttagna. Balder är en enkel visuell figur, utan relationsnivåer eller annan spelmekanik.
-
-`docs/COMPANION_SYSTEM.md` är ett arkiverat förslag och ingen riktning.
-
-## Kvällstugan
-
-Platsen där dagen landar heter **Kvällstugan**, på routen `/dashboard/kvallsstugan`. Det är samma
-plats som **Mitt Hem** — inte en andra plats man navigerar till, utan hemmet sett i sin kvällsform.
-
-Funktionen där inne heter **Kvällsincheckning**: en kort, frivillig incheckning när dagen är slut.
-
-Det finns inga andra namn för samma plats eller funktion. Namnet **Kvällslugn** ska inte användas.
-
-## Världens lager
-
-> **Beslut 2026-12-25:** Min plats är borttagen ur Återblick, tillsammans med stugscenen, världsstadierna och landskapet som växte. Lager 1 och 3 till 7 samt "En levande värld" nedan är historik, inte aktuell riktning. Återblick är en lugn reflektionsyta.
-
-### Lager 1: Platsen
-
-Grunden förändras nästan aldrig: samma glänta, samma träd, samma stig och samma berg i bakgrunden.
-
-Det är hem.
-
-### Lager 2: Följeslagaren
-
-Följeslagaren gör platsen personlig.
-
-Den kan flytta sig lite, vila, sitta vid stugan eller titta mot sjön.
-
-### Lager 3: Årstider
-
-Årstider sker automatiskt.
-
-Vår, sommar, höst och vinter ska märkas utan att användaren behöver göra något.
-
-### Lager 4: Tid på dygnet
-
-Ljus och stämning följer dagen: soluppgång, dagsljus, gyllene kväll och stjärnhimmel.
-
-Användaren behöver knappt märka varför platsen känns levande.
-
-### Lager 5: Din resa
-
-Growth Garden ska inte vara en separat funktion. Den ska vara motorn bakom hela världen.
-
-När användaren skriver, återvänder eller tar hand om sig själv påverkar det platsen långsamt.
-
-Inte XP.
-
-Inte nivåer.
-
-Inte prestation.
-
-Bara små tecken: ett grässtrå, några blommor, en sten, ett träd som vuxit lite.
-
-### Lager 6: Väder
-
-Väder kan finnas ibland: regn, solsken, dimma eller lite vind.
-
-Det behöver inte påverka något. Det gör bara världen levande.
-
-### Lager 7: Små händelser
-
-Små händelser ska vara sällsynta: en fågel långt bort, en fjäril som flyger förbi, ett löv som faller, små ringar på sjön.
-
-Inga belöningar. Bara liv.
-
-## En levande värld
-
-Små rörelser ska ge världen liv:
-
-- mjuka rörelser i vattnet
-- gräs som rör sig i vinden
-- löv som faller ibland
-- små ringar på sjön
-- fåglar långt bort
-- skiftningar i ljuset
-- dimma på morgonen
-- varm glöd på kvällen
-
-Ingenting får skrika efter uppmärksamhet.
-
-Allt ska kännas som om naturen bara fortsätter medan användaren är borta.
+Akut hjälp ska alltid vara nåbar med ett klick, oberoende av AI, inloggning och menyer.
+Hänvisningen är tydlig men inte alarmistisk: 112 vid akut fara, Mind Självmordslinjen 90101,
+1177 för vårdråd och Stödlinjer.se för vidare stöd.
 
 ## Ingen skuld
 
@@ -203,29 +97,9 @@ Inte:
 
 ## Inga belöningar
 
-MittPsyke belönar inte.
+MittPsyke belönar inte. Det finns inga poäng, nivåer, upplåsningar eller milstolpar.
 
-MittPsyke uppmärksammar.
-
-Inte:
-
-> +50 XP
-
-Utan:
-
-> En ny blomma har slagit ut.
-
-Framsteg ska upptäckas, inte annonseras.
-
-Vi berättar inte för användaren att något vuxit. Vi låter användaren upptäcka det.
-
-Inte:
-
-> Ny blomma upplåst.
-
-Utan känslan:
-
-> Var det verkligen blommor här sist?
+Insikter ska hjälpa användaren förstå, inte annonseras som prestationer.
 
 ## Vad vi vill undvika
 
@@ -233,50 +107,33 @@ Utan känslan:
 - stressiga rörelser
 - för mycket text
 - konstanta notifieringar
-- figurer som alltid kräver svar
-- en värld som känns som ett spelgränssnitt
+- figurer som kräver uppmärksamhet
+- spelgränssnitt och virtuella världar
 - skuldskapande streaks
 - röda badges och "du har missat"-signaler
+- dekorativa landskapsbilder och dubblerade navigationsval
 
 ## Visuell riktning
 
-Gränssnittet ska kännas som en lugn fristad, inte som ett traditionellt verktyg eller en klinisk hälsoplattform.
+Gränssnittet ska kännas som en lugn fristad, inte som ett kontrollsystem eller en klinisk portal.
 
-Designen ska bygga på:
+Designen bygger på:
 
-- varmvit och mjuk bakgrund
+- mörk marinblå bakgrund och mjuka blå kort
 - mycket luft mellan elementen
-- tydlig men lågmäld sidonavigering
 - stora rundade kort
-- mjuka pastelltoner
-- varma naturtoner
-- naturinspirerade detaljer
-- låg visuell belastning
-- lugn typografi
-- följeslagaren som central trygg punkt
+- diskreta linjeikoner
+- lugn typografi och tydlig hierarki
 - korta, vänliga texter
-- naturmotiv som känns levande och verkliga
+- låg visuell belastning
+- tillgänglighet enligt WCAG 2.2 AA, som alltid går före exakt bildlikhet
 
-Funktionerna ska vara tydliga, men sidan får aldrig kännas som ett kontrollsystem.
+## Visuella referenser
 
-## Visual references
+Före UI-arbete på inloggade ytor:
 
-Before changing UI, inspect:
+1. `docs/design/min-sida-koncept.png` – primär referens, med de bindande undantag som står i
+   produktspecifikationen (avsnitt 5).
+2. `docs/DESIGN_SYSTEM.md` – befintliga designtokens.
 
-- `docs/references/README.md`
-- every image inside `docs/references/`
-
-Priority order:
-
-1. `docs/references/00-design-system.png`
-2. `docs/references/02-home-vision-bear.png`
-3. `docs/references/03-companion-world-reference.png`
-4. `docs/references/04-hero-bear-scene.png`
-
-`00-design-system.png` is the strongest source of truth for interface work. `docs/references/MittHem.png`
-and `docs/references/01-dashboard-current-target.png` are legacy history for the old `/dashboard`
-page's layout, despite the former's filename — not targets for current Mitt Hem/Kvällstugan work.
-For that, look at the shipped route (`src/routes/dashboard/kvallsstugan/`). See
-`docs/references/README.md` for details.
-
-Referenserna 3–5 visar björnen, som också är MittPsykes enda följeslagare. Läs dem som referens för världen, bildutsnittet och stämningen.
+Bilderna i `docs/references/` visar den avvecklade spelvärlden och är historik, inte mål.

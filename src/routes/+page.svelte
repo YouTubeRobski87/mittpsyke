@@ -17,7 +17,7 @@
 	// från startsidan som skrivytan, utan en förklarande mellanvy.
 	const ANONYMOUS_CHAT_DESTINATION = '/chat';
 	// Avslutande CTA:ns sekundära väg. Registreringen tar med gästens utkast
-	// (readDiaryDraft i /register) och Mitt Hem erbjuder "Fortsätt skriva".
+	// (readDiaryDraft i /register) och översikten erbjuder "Fortsätt skriva".
 	const REGISTER_DESTINATION = '/register';
 	// Integritetspolicyn beskriver både anonymt läge och vad som sparas med
 	// konto, och är den länk som tidigare låg i Bakom-sektionen.
@@ -150,11 +150,10 @@
 				<!-- Platserna beskrivs med samma korta formuleringar som i resten av
 					 produkten (balder-copy.test.ts). -->
 				<ul class="account-places" role="list">
-					<li>Mitt Hem samlar det du har sparat.</li>
 					<li>Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
 					<li>
-						Balder är en lugn följeslagare som finns med i Mitt Hem. Ingen streak,
-						ingen prestation — bara en närvaro som följer platsen över tid.
+						Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak,
+						ingen prestation och inget spel.
 					</li>
 					<li>I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.</li>
 				</ul>

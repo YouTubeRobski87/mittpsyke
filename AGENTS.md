@@ -13,7 +13,7 @@ MittPsyke är en svensk mental-wellbeing-plattform där användare kan få AI-ba
 - Undvik hårda/kliniska formuleringar om de inte krävs.
 - Bygg mobil först; desktop ska vara en tydlig förlängning.
 - Design ska kännas psykiskt trygg: tydlig struktur, god läsbarhet, inga stressande element.
-- Följ `docs/NORTH_STAR.md`: vi bygger en plats människor vill återvända till, inte ett kontrollsystem.
+- Följ `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md` (gemensam produktreferens för omfattning, navigation och design) och `docs/NORTH_STAR.md` (ton och grundprinciper). MittPsyke är inte ett spel, ett prestationssystem eller en virtuell värld.
 - Om två lösningar är lika bra tekniskt, välj alltid den lugnaste.
 - Undvik skuldskapande språk som brutna streaks, röda badges, "du missade" och prestationstänk.
 
