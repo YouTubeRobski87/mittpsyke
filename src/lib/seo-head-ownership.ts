@@ -86,7 +86,6 @@ const titleOnlyHead = new Set([
 	'/dashboard/kvallsstugan',
 	'/dev/sovlage',
 	'/dev/varldsstadier',
-	'/editor',
 	'/framsteg',
 	'/login',
 	'/notiser',
