@@ -95,7 +95,7 @@ describe('samtyckesgrinden', () => {
 		expect(source).toContain('title="Innan du chattar med AI"');
 		expect(source).toContain('serviceLabel="MittPsyke och OpenAI"');
 		expect(source).toContain('att MittPsyke och OpenAI behandlar meddelanden jag väljer att skicka i chatten');
-		expect(source).toContain('att chatten sparar ett kort AI-minne när jag är inloggad');
+		expect(source).toContain('att chatten får spara ett kort AI-minne när jag är inloggad och minnet är på');
 		expect(source).toContain('memoryHref="/integritet#ai-minne"');
 		expect(source).toContain('showEmergencyGuidance');
 	});

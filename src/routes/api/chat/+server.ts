@@ -799,10 +799,6 @@ export const POST: RequestHandler = async (event) => {
 						}))
 					: promptHistory;
 
-			// Hämta relevanta minnen och väv in dem i systemprompten för kontinuitet.
-			const memories = await loadUserMemories(authClient, user.id);
-			const memoryBlock = formatMemoriesForPrompt(memories);
-
 			// Frivillig extra kontext från dagbok/mål – kräver att användaren both
 			// slagit på inställningen och redan lämnat samtycke för känsliga uppgifter.
 			const userMetadata = (user.user_metadata ?? {}) as Record<string, unknown>;
@@ -814,6 +810,11 @@ export const POST: RequestHandler = async (event) => {
 						getActivePersonalGoals(userMetadata)
 					)
 				: '';
+
+			if (!(await hasCurrentConsent())) return consentRequired();
+			// Hämta relevanta minnen och väv in dem i systemprompten för kontinuitet.
+			const memories = await loadUserMemories(authClient, user.id);
+			const memoryBlock = formatMemoriesForPrompt(memories);
 
 			const generationRequest = _buildSupportChatRequest({
 				category,
@@ -830,7 +831,6 @@ export const POST: RequestHandler = async (event) => {
 				contextSource,
 				messages: completionMessages
 			});
-			if (!(await hasCurrentConsent())) return consentRequired();
 			let reply: string;
 			try {
 				const result = await generateAIText({ ...generationRequest, maxRetries: 0 });
@@ -875,8 +875,8 @@ export const POST: RequestHandler = async (event) => {
 					userId: user.id,
 					history: memoryHistory,
 					hasCurrentConsent
-				}).catch((err) =>
-					console.error('[chat] bakgrundsuppdatering av minne misslyckades', err)
+				}).catch(() =>
+					console.error('[chat] bakgrundsuppdatering av minne misslyckades')
 				);
 			}
 

@@ -198,8 +198,10 @@
 				följer bara med som bakgrund till chatten i dina kommande samtal.</li>
 			<li><strong>Var det lagras.</strong> I Supabase inom EU (Frankfurt), bara åtkomligt för ditt konto.</li>
 			<li><strong>Export och radering.</strong> Minnet ingår som ”sparade teman” i din dataexport och raderas när
-				du raderar kontot. Det finns i dag ingen knapp för att radera enbart minnet. Vill du det, mejla
-				<a href={PUBLIC_CONTACT_MAILTO} class="underline hover:no-underline">{PUBLIC_CONTACT_EMAIL}</a>.</li>
+				du raderar kontot. Du kan även radera enbart minnet under
+				<a href="/dashboard/installningar#din-data" class="underline hover:no-underline">Integritet och data</a>.
+				Då sparas inga nya teman för kontot, även om du ger nytt AI-samtycke. Vi behåller en markering
+				om ditt val tills kontot raderas. Din chatthistorik finns kvar.</li>
 		</ul>
 	</section>
 

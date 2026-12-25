@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
 	import CompanionAvatar from '$lib/components/CompanionAvatar.svelte';
+	import ChatMemoryControl from '$lib/components/ChatMemoryControl.svelte';
 	import { supabase } from '$lib/supabase';
 	import {
 		getSensitiveConsentRecord,
@@ -22,6 +23,7 @@
 	import { COMPANION } from '$lib/progressCompanion';
 
 	let loading = $state(true);
+	let memoryOwner = $state('');
 	let accountEmail = $state('');
 
 	// Display name
@@ -209,6 +211,7 @@
 			if (!alive) return;
 
 			// Load display name and personalization from user metadata
+			memoryOwner = session.user.id;
 			accountEmail = session.user.email ?? '';
 			const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
 			displayName = typeof meta.display_name === 'string' ? meta.display_name : '';
@@ -836,7 +839,11 @@
 		</section>
 
 		<section id="din-data" class="auth-panel section-block">
-			<h2>Din data</h2>
+			<h2>Integritet och data</h2>
+			{#if memoryOwner}
+				{#key memoryOwner}<ChatMemoryControl ownerId={memoryOwner} />{/key}
+			{/if}
+			<h3>Din data</h3>
 			<p class="field-hint">
 				Du bestämmer själv över din data. Här kan du begära en kopia av det du sparat hos oss
 				(dataportabilitet) eller läsa mer om hur uppgifter hanteras.

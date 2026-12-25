@@ -34,9 +34,10 @@ describe('integritetspolicyn speglar faktisk databehandling', () => {
 		// Exporten innehåller minnet under namnet som policyn använder.
 		expect(exporter).toContain("key: 'sparade_teman', table: 'user_memories'");
 		expect(policyText).toContain('sparade teman');
-		// Det finns ingen knapp för att radera enbart minnet, och policyn lovar ingen.
-		expect(policyText).toContain('ingen knapp för att radera enbart minnet');
-		expect(read('../dashboard/installningar/+page.svelte')).not.toMatch(/user_memories|raderaMinne|deleteMemor/i);
+		expect(policyText).toContain('radera enbart minnet');
+		expect(policy).toContain('/dashboard/installningar#din-data');
+		expect(read('../dashboard/installningar/+page.svelte')).toContain('<ChatMemoryControl ownerId={memoryOwner}');
+		expect(read('../../lib/components/ChatMemoryControl.svelte')).toContain("rpc('forget_chat_memory'");
 	});
 
 	it('beskriver dikteringen försiktigt och utan att påstå en viss leverantör', () => {
@@ -200,7 +201,7 @@ describe('integritetspolicyn speglar faktisk databehandling', () => {
 		const gate = read('../../lib/components/ConsentGate.svelte');
 
 		expect(chatWindow).toContain('memoryHref="/integritet#ai-minne"');
-		expect(chatWindow).toMatch(/confirmationLabel="[^"]*sparar ett kort AI-minne när jag är inloggad\."/);
+		expect(chatWindow).toMatch(/confirmationLabel="[^"]*får spara ett kort AI-minne när jag är inloggad och minnet är på\."/);
 		expect(gate).toMatch(/\{#if memoryHref\}[\s\S]*?högst tio teman[\s\S]*?href=\{memoryHref\}/);
 		expect(policy).toContain('id="ai-minne"');
 	});
