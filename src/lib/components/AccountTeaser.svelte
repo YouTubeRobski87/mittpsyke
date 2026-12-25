@@ -42,7 +42,7 @@
 
 <section class="account-teaser" class:account-teaser--overlay={isOverlay} aria-labelledby={titleId}>
 	<div class="teaser-copy">
-		<p class="eyebrow">När du vill spara platsen</p>
+		<p class="eyebrow">{variant === 'progress' ? 'När du vill spara' : 'När du vill spara platsen'}</p>
 		<h2 id={titleId}>{title}</h2>
 		<p>{description}</p>
 	</div>
