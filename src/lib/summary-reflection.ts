@@ -11,4 +11,9 @@ export type SummaryIdentity = {
 	last_date: string;
 };
 
-export type SavedReflection = SummaryIdentity & { content: string };
+export type ReflectionContext = { ai_summary: string; ai_question: string | null };
+export type SavedReflection = SummaryIdentity & {
+	content: string;
+	ai_summary: string | null;
+	ai_question: string | null;
+};

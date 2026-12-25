@@ -31,9 +31,31 @@ describe('sitemap.xml', () => {
 			expect(replaceRedirectedSitemapPath(source)).toBe(target);
 			expect(paths).not.toContain(new URL(source, urls[0]).pathname);
 		}
+		// Indexerbara kontaktsidor ska finnas i sitemap.
+		expect(paths).toEqual(expect.arrayContaining(['/kontakt', '/kontakt-och-villkor']));
 		expect(paths).not.toContain('/blogg/ta-forsta-hjalpsamma-steget-i-lugn-takt');
 		expect(paths.some((path) => /^\/(login|register|dashboard|portal|api|sok)(\/|$)/.test(path))).toBe(false);
 	});
+	it('har bara giltiga lastmod-datum och utelämnar dem hellre än att gissa', async () => {
+		const response = await GET({} as never);
+		const doc = new JSDOM(await response.text(), { contentType: 'application/xml' }).window.document;
+		const today = new Date().toISOString().slice(0, 10);
+		const entries = [...doc.querySelectorAll('url')];
+		expect(entries.length).toBeGreaterThan(100);
+		for (const entry of entries) {
+			const nodes = entry.querySelectorAll('lastmod');
+			expect(nodes.length).toBeLessThanOrEqual(1);
+			if (nodes.length === 1) {
+				const value = nodes[0].textContent!;
+				expect(value, entry.querySelector('loc')!.textContent!).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+				expect(value <= today).toBe(true);
+			}
+		}
+		// Hårdkodade datum utan koppling till innehållet får inte komma tillbaka.
+		const blogTopics = entries.filter((entry) => /\/blogg\/amne\/[^/]+$/.test(entry.querySelector('loc')!.textContent!));
+		expect(blogTopics.length).toBeGreaterThan(0);
+		expect(blogTopics.every((entry) => entry.querySelector('lastmod') === null)).toBe(true);
+	}, 60000);
 	it('svarar 503 och no-store när en godkänd artikel saknas i den lokala katalogen', async () => {
 		const expected = manifest.records.find((row) => row.outcome === 'published')!;
 		catalog.validate.mockReturnValueOnce(validateArticleFiles().filter((file) => !file.path.endsWith(expected.file!)));

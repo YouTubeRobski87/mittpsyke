@@ -12,7 +12,7 @@ vi.mock('$lib/server/contact-mail', async (importOriginal) => ({
 import { actions } from './+page.server';
 
 let address = 0;
-const call = (fields: Record<string, string>, ip = String(++address)) =>
+const call = (fields: Record<string, string>, ip = `198.51.100.${++address}`) =>
 	actions.default({
 		request: new Request('https://mittpsyke.se/kontakt', {
 			method: 'POST', body: new URLSearchParams(fields)
@@ -40,8 +40,8 @@ describe('kontaktformuläret', () => {
 
 	it('stoppar botfält och begränsar upprepade försök', async () => {
 		expect(await call({ ...valid, website: 'bot.example' })).toMatchObject({ status: 400 });
-		for (let n = 0; n < 5; n++) expect(await call(valid, 'repeat')).toMatchObject({ sent: true });
-		expect(await call(valid, 'repeat')).toMatchObject({ status: 429 });
+		for (let n = 0; n < 5; n++) expect(await call(valid, '203.0.113.7')).toMatchObject({ sent: true });
+		expect(await call(valid, '203.0.113.7')).toMatchObject({ status: 429 });
 		expect(mail.send).toHaveBeenCalledTimes(5);
 	});
 

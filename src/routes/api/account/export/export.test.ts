@@ -553,8 +553,8 @@ describe('egna reflektioner efter återkallat hälsosamtycke', () => {
 				emptyAll: table === 'period_summary_reflections' && key !== 'service-key',
 				maxRows: 1,
 				extraRows: { period_summary_reflections: [
-					{ user_id: USER.id, summary_id: 's2', content: 'Eget svar' },
-					{ user_id: other, summary_id: 's1', content: 'Annans svar' }
+					{ user_id: USER.id, summary_id: 's2', content: 'Eget svar', ai_summary: 'Min återblick', ai_question: 'Min fråga?' },
+					{ user_id: other, summary_id: 's1', content: 'Annans svar', ai_summary: 'Annan återblick' }
 				] }
 			}, key)
 		}));
@@ -565,9 +565,10 @@ describe('egna reflektioner efter återkallat hälsosamtycke', () => {
 		expect(body.fullstandig).toBe(true);
 		expect(body.data.egna_reflektioner).toEqual([
 			{ summary_id: 's1', content: 'Min testtext' },
-			{ summary_id: 's2', content: 'Eget svar' }
+			{ summary_id: 's2', content: 'Eget svar', ai_summary: 'Min återblick', ai_question: 'Min fråga?' }
 		]);
 		expect(JSON.stringify(body)).not.toContain('Annans svar');
+		expect(JSON.stringify(body)).not.toContain('Annan återblick');
 		const reads = queries.filter(q => q.table === 'period_summary_reflections');
 		expect(reads).toHaveLength(2);
 		for (const read of reads) {

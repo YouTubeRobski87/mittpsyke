@@ -8,9 +8,9 @@
 // via scripts/test-export-isolation.sh. Får aldrig pekas mot produktion.
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { schemaFiles } from '../support/schema';
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 vi.mock('$env/dynamic/public', () => ({ env: {} }));
@@ -58,30 +58,6 @@ function asServiceRole(sql: string): string {
 
 function rowsJson(raw: string): Record<string, unknown>[] {
 	return raw ? (JSON.parse(raw) as Record<string, unknown>[] | null) ?? [] : [];
-}
-
-// Ordningen spelar roll: tabeller som andra filer refererar till skapas först.
-// radar.sql och content_embeddings kräver tillägg (pg_net, vector) som inte
-// finns lokalt och rör inte exporten. migrate_journal_entries_to_diary.sql
-// är en engångsflytt av data, inte schema, och förutsätter kolumner som den
-// hostade journal_entries saknar.
-function schemaFiles(): string[] {
-	const base = readdirSync(join(ROOT, 'supabase'))
-		.filter((name) => name.endsWith('.sql'))
-		.filter((name) => !['radar.sql', 'diary.sql', 'admin_system.sql', 'community_posts.sql', 'migrate_journal_entries_to_diary.sql'].includes(name))
-		.sort()
-		.map((name) => join(ROOT, 'supabase', name));
-	const migrations = readdirSync(join(ROOT, 'supabase/migrations'))
-		.filter((name) => name.endsWith('.sql') && !name.includes('content_embeddings'))
-		.sort()
-		.map((name) => join(ROOT, 'supabase/migrations', name));
-	return [
-		join(ROOT, 'supabase/diary.sql'),
-		join(ROOT, 'supabase/admin_system.sql'),
-		join(ROOT, 'supabase/community_posts.sql'),
-		...base,
-		...migrations
-	];
 }
 
 describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {

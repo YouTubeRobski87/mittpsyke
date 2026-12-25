@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { env } = vi.hoisted(() => ({ env: {} as Record<string, string | undefined> }));
@@ -28,8 +29,8 @@ describe('frivilligt modellval per syfte', () => {
 		env.OPENAI_CHAT_MODEL = 'shared-test-model';
 		expect((await configuration())(purpose)).toEqual({ model: 'shared-test-model', timeoutMs, maxOutputTokens });
 	});
-	it.each(cases)('%s behåller den befintliga standarden', async (purpose) => {
-		expect((await configuration())(purpose).model).toBe('gpt-4o-mini');
+	it.each(cases)('%s använder reservmodellen när inget är valt', async (purpose) => {
+		expect((await configuration())(purpose).model).toBe('gpt-5.4');
 	});
 	it.each(cases)('%s syftesval påverkar bara det syftet', async (purpose, key, timeoutMs, maxOutputTokens) => {
 		env.OPENAI_CHAT_MODEL = 'shared-test-model';
@@ -42,6 +43,15 @@ describe('frivilligt modellval per syfte', () => {
 		env.OPENAI_CHAT_MODEL = 'shared-test-model';
 		env[key] = '   ';
 		expect((await configuration())(purpose).model).toBe('shared-test-model');
+	});
+	it('reservmodellen är godkänd och stängs inte 14 januari 2027', async () => {
+		const { DEFAULT_OPENAI_TEXT_MODEL, validateOpenAITextModel } = await import('./providers/openai-model-capabilities');
+		expect(validateOpenAITextModel(DEFAULT_OPENAI_TEXT_MODEL).ok).toBe(true);
+		expect(DEFAULT_OPENAI_TEXT_MODEL).not.toContain('gpt-4o-mini');
+	});
+	it('granskningen av berättelser har samma reservmodell', () => {
+		const source = readFileSync('src/routes/api/stories/submit/+server.ts', 'utf8');
+		expect(source).toContain('env.OPENAI_CHAT_MODEL || DEFAULT_OPENAI_TEXT_MODEL');
 	});
 	it('behåller konfigurationsfelen', async () => {
 		env.OPENAI_CHAT_MODEL = '   ';

@@ -2,23 +2,30 @@
 	import { onMount, tick } from 'svelte';
 	import { supabase } from '$lib/supabase';
 	import { HEALTH_CONSENT_STORAGE_KEY, hasHealthConsentInMetadata, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
-	import { REFLECTION_FETCH_LIMIT, REFLECTION_LIMIT, REFLECTION_PAGE_SIZE, type SavedReflection, type SummaryIdentity } from '$lib/summary-reflection';
+	import { REFLECTION_FETCH_LIMIT, REFLECTION_LIMIT, REFLECTION_PAGE_SIZE, type SavedReflection, type SummaryIdentity, type ReflectionContext } from '$lib/summary-reflection';
 
-	let { accountId, current, library = false }: {
+	let { accountId, current, context, library = false }: {
 		accountId: string;
 		current?: SummaryIdentity;
+		context?: ReflectionContext;
 		library?: boolean;
 	} = $props();
 	const endpoint = '/api/diary/insights/reflections';
 	const dateTime = new Intl.DateTimeFormat('sv-SE', {
-		dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Europe/Stockholm'
+		dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Stockholm'
 	});
+	const day = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'long', timeZone: 'UTC' });
+	const interval = (item: SummaryIdentity) =>
+		day.formatRange(new Date(item.first_date), new Date(item.last_date));
+	let saveContext = $state(false);
+	let forget = $state(false);
 	let items = $state<SavedReflection[]>([]);
 	let query = $state('');
 	let visible = $state(REFLECTION_PAGE_SIZE);
 	const needle = $derived(query.trim().toLocaleLowerCase('sv-SE'));
 	const matches = $derived(needle
-		? items.filter(item => item.content.toLocaleLowerCase('sv-SE').includes(needle))
+		? items.filter(item => [item.content, item.ai_summary, item.ai_question]
+			.some(text => text?.toLocaleLowerCase('sv-SE').includes(needle)))
 		: items);
 	let selected = $state<SavedReflection | null>(null);
 	let draft = $state('');
@@ -43,7 +50,7 @@
 		visible = REFLECTION_PAGE_SIZE;
 		selected = null;
 		draft = message = '';
-		editing = confirming = open = more = false;
+		saveContext = forget = editing = confirming = open = more = false;
 	}
 
 	onMount(() => {
@@ -77,7 +84,13 @@
 		fetchingPages = method === 'GET';
 		message = '';
 		const content = draft.trim();
-		const body = method === 'POST' ? { ...current, content }
+		const body = method === 'POST' ? {
+			...current, content,
+			...(saveContext && context ? { context: {
+				save: true, ai_summary: context.ai_summary, ai_question: context.ai_question
+			} } : {})
+		}
+			: method === 'PATCH' && forget ? { summary_id: selected?.summary_id, remove_context: true }
 			: method === 'PATCH' ? { summary_id: selected?.summary_id, content }
 			: method === 'DELETE' ? { summary_id: selected?.summary_id } : undefined;
 		try {
@@ -122,9 +135,9 @@
 				} else {
 					selected = data;
 					items = items.map(item => item.summary_id === data.summary_id ? data : item);
-					message = 'Reflektionen är sparad.';
+					message = forget ? 'AI-sammanhanget är raderat. Ditt svar finns kvar.' : 'Reflektionen är sparad.';
 				}
-				editing = confirming = false;
+				saveContext = forget = editing = confirming = false;
 				draft = '';
 				// Spara-knappen försvinner. Flytta fokus till svaret eller det tomma fältet.
 				await tick();
@@ -145,7 +158,9 @@
 	}
 
 	async function returnToList() {
+		query = '';
 		selected = null;
+		forget = false;
 		message = '';
 		await tick();
 		(library ? search : toggle)?.focus();
@@ -183,7 +198,7 @@
 			{#each (library ? matches.slice(0, visible) : items) as item (item.summary_id)}
 				<button class="auth-button entry" onclick={async () => { selected = item; message = ''; await tick(); savedText?.focus(); }} disabled={!!pending}>
 					Återblick {dateTime.format(new Date(item.generated_at))}
-					<span>{item.first_date} – {item.last_date}</span>
+					<span>{interval(item)}</span>
 					{#if library}<span class="excerpt">{item.content.slice(0, 100)}{item.content.length > 100 ? '…' : ''}</span>{/if}
 				</button>
 			{/each}
@@ -198,15 +213,38 @@
 	{/if}
 
 	{#if current || selected}
-		<h4 id="own-reflection">Min egen reflektion</h4>
 		{#if !current && selected}
-			<p>Återblick {dateTime.format(new Date(selected.generated_at))} · {selected.first_date} – {selected.last_date}</p>
+			{#if !editing && !confirming && !forget}
+				<button class="auth-button" onclick={returnToList}>Tillbaka till alla reflektioner</button>
+			{/if}
+			<p>Återblick {dateTime.format(new Date(selected.generated_at))}</p>
+			<p>Anteckningar från {interval(selected)}</p>
+			{#if selected.ai_summary}
+				<details>
+					<summary>AI:s återblick</summary>
+					<p class="text">{selected.ai_summary}</p>
+				</details>
+				{#if selected.ai_question}
+					<h3>Reflektionsfrågan</h3>
+					<p>{selected.ai_question}</p>
+				{/if}
+			{:else}
+				<p>AI-återblicken och reflektionsfrågan finns inte sparade med det här svaret.</p>
+			{/if}
 		{/if}
+		<svelte:element this={current ? 'h4' : 'h3'} id="own-reflection">Min egen reflektion</svelte:element>
 		{#if !selected || editing}
-			<p id="reflection-help">Frivilligt. Bara din egen text sparas med återblickens datum och tid. Den skickas inte till AI.</p>
+			<p id="reflection-help">Ditt svar sparas med återblickens datum, tid och period. Det skickas inte till AI.</p>
 			<textarea aria-labelledby="own-reflection" aria-describedby="reflection-help" bind:this={input}
 				bind:value={draft} rows="4" maxlength={REFLECTION_LIMIT} placeholder="Skriv dina egna tankar här..."
 				readonly={!!pending} autocomplete="off" spellcheck="false"></textarea>
+			{#if !selected && current && context}
+				<label class="choice">
+					<input type="checkbox" bind:checked={saveContext} disabled={!!pending} aria-describedby="context-help" />
+					Spara även AI-återblicken och reflektionsfrågan tillsammans med mitt svar.
+				</label>
+				<p id="context-help">Utan kryss sparas bara ditt svar och datumen. Med kryss sparas också AI-texten och frågan om den finns. Citat, möjliga dagboksutdrag och länkar till dagboken utelämnas.</p>
+			{/if}
 			<div class="actions">
 				<button class="auth-button primary" disabled={!!pending || !draft.trim()}
 					onclick={() => send(selected ? 'PATCH' : 'POST')}>Spara reflektion</button>
@@ -216,8 +254,14 @@
 			</div>
 		{:else}
 			<p class="text" bind:this={savedText} tabindex="-1">{selected.content}</p>
-			{#if confirming}
-				<p>Vill du radera reflektionen? Det går inte att ångra.</p>
+			{#if forget}
+				<p>Radera den sparade AI-återblicken och frågan? Ditt svar finns kvar. Det går inte att ångra.</p>
+				<div class="actions">
+					<button class="auth-button" disabled={!!pending} onclick={() => forget = false}>Avbryt</button>
+					<button class="auth-button" disabled={!!pending} onclick={() => send('PATCH')}>Ja, radera sammanhanget</button>
+				</div>
+			{:else if confirming}
+				<p>Vill du radera reflektionen{selected.ai_summary ? ' och det sparade AI-sammanhanget' : ''}? Det går inte att ångra.</p>
 				<div class="actions">
 					<button class="auth-button" disabled={!!pending} onclick={() => confirming = false}>Avbryt</button>
 					<button class="auth-button" disabled={!!pending} onclick={() => send('DELETE')}>Ja, radera</button>
@@ -226,14 +270,14 @@
 				<div class="actions">
 					<button class="auth-button" onclick={edit}>Redigera</button>
 					<button class="auth-button" onclick={() => { confirming = true; message = ''; }}>Radera</button>
-					{#if !current}
-						<button class="auth-button" onclick={returnToList}>Till listan</button>
+					{#if selected.ai_summary}
+						<button class="auth-button" onclick={() => { forget = true; message = ''; }}>Radera AI-sammanhang</button>
 					{/if}
 				</div>
 			{/if}
 		{/if}
 	{/if}
-	{#if current && selected && !editing && !confirming}
+	{#if current && selected && !editing && !confirming && !forget}
 		<a href="/dashboard/reflektioner">Visa alla mina reflektioner</a>
 	{/if}
 	<p role="status">{pending
@@ -243,7 +287,7 @@
 
 <style>
 	.reflections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; min-width: 0; }
-	h4, p { margin: 0; overflow-wrap: anywhere; }
+	h3, h4, p { margin: 0; overflow-wrap: anywhere; }
 	p:empty { display: none; }
 	.text {
 		white-space: pre-wrap;
@@ -256,7 +300,11 @@
 	a { text-decoration: underline; padding-block: 0.6rem; }
 	.excerpt { font-weight: 400; overflow-wrap: anywhere; }
 	textarea { resize: vertical; }
-	input, textarea {
+	summary { cursor: pointer; font-weight: 600; padding-block: 0.75rem; }
+	.choice { display: flex; gap: 0.7rem; align-items: flex-start; line-height: 1.5; cursor: pointer; }
+	.choice input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 0.15rem; }
+	#context-help { font-size: 0.94rem; color: hsl(var(--muted-foreground)); }
+	input[type="search"], textarea {
 		box-sizing: border-box;
 		width: 100%;
 		min-width: 0;

@@ -54,9 +54,11 @@ describe('kortet Det du har skrivit', () => {
 		for (const field of ['preview = null', 'result = null', 'confirmed = false', 'omitted = []']) expect(reset).toContain(field);
 	});
 
-	it('sparar aldrig resultatet', () => {
+	it('sparar aldrig resultatet automatiskt', () => {
 		expect(card).not.toMatch(/localStorage\.setItem|sessionStorage\.setItem/);
-		expect(card).toContain('Texten sparas inte.');
+		expect(card).toContain('AI-texten sparas inte automatiskt.');
+		expect(card).toContain('AI-texten sparas bara om du väljer det när du sparar ditt svar.');
+		expect(card).toContain('context={result.context}');
 	});
 
 	it('visar löptext med hänvisningar som länkar till originalanteckningen', () => {

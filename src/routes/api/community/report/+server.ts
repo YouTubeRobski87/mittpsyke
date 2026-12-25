@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import type { RequestHandler } from './$types';
+import { resolveClientAddress, UNKNOWN_CLIENT_ADDRESS } from '$lib/server/client-address';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REPORT_REASONS = ['Olämpligt innehåll', 'Skadligt eller störande', 'Annat'] as const;
@@ -33,15 +34,6 @@ function isMissingTableError(
 	);
 }
 
-function getReporterIp(request: Request): string | null {
-	const forwardedFor = request.headers.get('x-forwarded-for');
-	const realIp = request.headers.get('x-real-ip');
-	const connectingIp = request.headers.get('cf-connecting-ip');
-	const raw = forwardedFor || realIp || connectingIp;
-	if (!raw) return null;
-	const firstIp = raw.split(',')[0]?.trim() ?? '';
-	return firstIp.length > 0 ? firstIp.slice(0, 120) : null;
-}
 
 function validateBody(input: unknown): { ok: true; data: ReportBody } | { ok: false; error: string } {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -75,7 +67,8 @@ function validateBody(input: unknown): { ok: true; data: ReportBody } | { ok: fa
 	};
 }
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async (event) => {
+	const { request } = event;
 	let parsedBody: unknown;
 	try {
 		parsedBody = await request.json();
@@ -101,7 +94,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		auth: { autoRefreshToken: false, persistSession: false }
 	});
 
-	const reporterIp = getReporterIp(request);
+	const resolvedReporterIp = resolveClientAddress(event);
+	const reporterIp = resolvedReporterIp === UNKNOWN_CLIENT_ADDRESS ? null : resolvedReporterIp;
 	const { error } = await supabase.from('reports').insert({
 		content_id: validated.data.contentId,
 		content_type: validated.data.contentType,

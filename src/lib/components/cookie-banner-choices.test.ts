@@ -59,7 +59,7 @@ type FakeScript = {
 	addEventListener: () => void;
 };
 
-function installFakeBrowser() {
+function installFakeBrowser(privateSession = false) {
 	const store = new Map<string, string>();
 	const appended: FakeScript[] = [];
 	const events: string[] = [];
@@ -76,6 +76,7 @@ function installFakeBrowser() {
 		}
 	} as unknown as Window & { dataLayer?: unknown[] };
 	const fakeDocument = {
+		documentElement: { hasAttribute: (name: string) => name === 'data-private-session' && privateSession },
 		cookie: '',
 		title: 'MittPsyke',
 		referrer: '',
@@ -153,6 +154,20 @@ describe('ingen analys laddas före samtycke', () => {
 			'default',
 			{ analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }
 		]);
+	});
+
+	it('blockerar båda verktygen på publik sida med servermarkerad session utan läsbar cookie', async () => {
+		const { appended, fakeWindow } = installFakeBrowser(true);
+		const consent = await import('$lib/consent');
+		const analytics = await import('$lib/analytics');
+		consent.grantAnalyticsConsent();
+		expect(analytics.ANALYTICS_ENABLED).toBe(true);
+		expect(document.cookie).toBe('');
+		expect(await analytics.initializeAnalytics()).toBe(false);
+		analytics.trackPageView(new URL(fakeWindow.location.href));
+		analytics.trackEvent('chat_started');
+		expect(appended).toEqual([]);
+		expect(fakeWindow.dataLayer ?? []).toEqual([]);
 	});
 
 	it('laddar inte Rampify på chattens ämnessida, inte ens med samtycke', async () => {
