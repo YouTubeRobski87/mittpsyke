@@ -2,7 +2,7 @@
 
 Användning (från repots rot):
 
-    python scripts/scene-relight.py              # alla faser
+    python scripts/scene-relight.py              # dag, den enda variant som används
     python scripts/scene-relight.py night        # bara natt
     python scripts/scene-relight.py morning      # bara morgon
     python scripts/scene-relight.py day          # bara dag
@@ -330,7 +330,9 @@ def main(phases: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    requested = sys.argv[1:] or list(PHASES)
+    # Bara dagvarianten används. Övriga faser skrivs på begäran och ska då inte
+    # checkas in utan att något använder dem.
+    requested = sys.argv[1:] or ["day"]
     unknown = [phase for phase in requested if phase not in PHASES]
     if unknown:
         sys.exit(f"okänd fas: {', '.join(unknown)} (välj bland {', '.join(PHASES)})")
