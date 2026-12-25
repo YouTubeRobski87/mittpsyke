@@ -4,11 +4,10 @@ MittPsyke ska kännas varmt, tryggt, enkelt och premium — aldrig kliniskt, str
 
 Always inspect:
 
-1. `docs/references/00-design-system.png`
-2. For Mitt Hem/Kvällstugan work, the shipped route itself (`src/routes/dashboard/kvallsstugan/`) —
-   `docs/references/MittHem.png` and `docs/references/01-dashboard-current-target.png` are legacy
-   history for the old `/dashboard` page (see "Dashboard rules" below and
-   `docs/references/README.md`), not current targets, despite the filename of the former.
+1. `docs/design/min-sida-koncept.png` – primary reference for signed-in surfaces, with the binding
+   exceptions in `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md`, section 5.
+2. `docs/references/00-design-system.png` for general visual language. The other images in
+   `docs/references/` show the retired game world (Mitt Hem/Kvällstugan) and are history only.
 
 ## Core feeling
 
@@ -65,13 +64,12 @@ Avoid:
 
 ## Dashboard rules
 
-“Mitt Hem” is Kvällstugan (`/dashboard/kvallsstugan`), not the legacy `/dashboard` route. The legacy
-route still exists technically but is no longer linked to as a normal destination — do not reintroduce
-copy, links or navigation that present `/dashboard` itself as the user’s home, room or primary portal.
+> **Decision 2026-12-25:** Mitt Hem and Kvällstugan are retired. `/dashboard` is **Min sida**, the
+> signed-in start page, with four equal navigation cards: Min dagbok, Samtalsstöd med AI, Återblick,
+> Hitta stöd. `/dashboard/kvallsstugan` redirects to `/dashboard`. Full specification:
+> `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md`, sections 4–6.
 
-Mitt Hem should be the emotional center of the product.
-
-The hero scene is the soul of the page. Do not reduce it to a decorative banner.
+Min sida has no hero scene, no landscape imagery, no Balder and no duplicated navigation.
 
 ## Sidebar
 
@@ -87,7 +85,6 @@ Rules:
 
 - no horizontal scroll
 - cards stack cleanly
-- hero remains emotionally strong
 - text stays readable
 - no overcrowding
 - navigation remains usable

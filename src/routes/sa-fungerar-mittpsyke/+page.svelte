@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
+	import SocialText from '$lib/components/SocialText.svelte';
 	import { dataflowCopy } from '$lib/dataflow-copy';
 	import InBrief from '$lib/components/InBrief.svelte';
 	import { positioningCopy } from '$lib/positioning-copy';
@@ -13,12 +14,16 @@
 </script>
 
 <SEO canonical="https://mittpsyke.se/sa-fungerar-mittpsyke" />
+<SocialText
+	title="Så fungerar MittPsyke"
+	description="Skriv, spara det du vill och se vad som återkommer. Om dagboken, översikten, Återblick och den valfria AI-chatten. Inte vård."
+/>
 
 <svelte:head>
 	<title>Så fungerar MittPsyke | Skriv och se vad som återkommer</title>
 	<meta
 		name="description"
-		content="MittPsyke är en kravlös digital dagbok och ett reflektionsverktyg: skriv, spara det du vill och se vad som återkommer. Om dagboken, översikten, Balder och den valfria AI-chatten."
+		content="MittPsyke är en kravlös digital dagbok och ett reflektionsverktyg: skriv, spara det du vill och se vad som återkommer. Om dagboken, översikten, Återblick och den valfria AI-chatten."
 	/>
 </svelte:head>
 
@@ -78,7 +83,7 @@
 			<h3>Översikten</h3>
 			<p>
 				När du loggar in landar du på översikten. Där samlas dina val på en lugn sida: skriva i
-				dagboken, chatta med AI-samtalsstödet, läsa dina reflektioner, se Framsteg eller hitta
+				dagboken, chatta med AI-samtalsstödet, läsa dina reflektioner, se Återblick eller hitta
 				stödresurser och guider. Där finns också vägen vidare till en människa via Stödlinjer.se.
 			</p>
 		</div>
@@ -86,10 +91,9 @@
 		<div class="how-part">
 			<h3>Balder, din följeslagare</h3>
 			<p>
-				Balder är MittPsykes enda följeslagare. Han finns med i Mitt Hem så att
-				platsen känns bekant när du kommer tillbaka. Han påverkas inte av hur du mår, och det finns
-				ingen streak och inget att prestera – han är bara en lugn närvaro som följer tiden, årstiden
-				och platsen tillsammans med dig.
+				Balder är MittPsykes enda följeslagare. Han finns som en liten, stilla bild i Återblick.
+				Han påverkas inte av hur du mår eller hur ofta du skriver, och det finns ingen streak och
+				inget att prestera.
 			</p>
 		</div>
 
