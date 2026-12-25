@@ -556,10 +556,14 @@ it.each([
 		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 
-		// Kvällstugans CTA på startsidan är borttagen (renodling fas 2);
-		// den gamla adressen redirectar till översikten.
+		// Kvällstugans CTA på startsidan är borttagen (renodling fas 2).
+		// Den gamla adressen redirectar till översikten, som i sin tur
+		// skickar utloggade till inloggningen med översikten som mål.
 		await page.goto('/dashboard/kvallsstugan');
-		await page.waitForURL(url => url.pathname === '/dashboard', { waitUntil: 'commit', timeout: 30000 });
+		await page.waitForURL(
+			url => url.pathname === '/login' && url.searchParams.get('redirect') === '/dashboard',
+			{ waitUntil: 'commit', timeout: 30000 }
+		);
 	} finally {
 		await browser.close();
 	}
