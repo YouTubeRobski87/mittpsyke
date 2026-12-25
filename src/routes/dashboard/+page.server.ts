@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 // Renodling 2027 fas 2, steg 1: den enkla dashboarden är standardmål efter
-// inloggning/registrering/e-postbekräftelse i stället för Kvällsstugan.
+// inloggning/registrering/e-postbekräftelse i stället för Kvällstugan.
 // Samma inloggningsgate som övriga dashboard-sidor; inga data läses här,
 // så sidan varken exponerar eller kräver samtycke för hälsodata.
 export const load: PageServerLoad = async ({ locals }) => {
