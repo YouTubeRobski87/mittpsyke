@@ -7,13 +7,13 @@
 		href: string;
 	}
 
-	// Kärnnyttan kommer först. Översikten är den enkla dashboarden
-	// (/dashboard) som ersatte Kvällstugan i renodling 2027 fas 2.
+	// Kärnnyttan kommer först. Min sida är dashboarden (/dashboard)
+	// som ersatte Kvällstugan i renodling 2027 fas 2.
 	const tabs: TabItem[] = [
 		{ key: 'dagbok', label: 'Dagbok', href: '/dagbok/checkin' },
 		{ key: 'framsteg', label: 'Återblick', href: '/framsteg' },
 		{ key: 'reflektioner', label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
-		{ key: 'hem', label: 'Översikt', href: '/dashboard' },
+		{ key: 'hem', label: 'Min sida', href: '/dashboard' },
 		{ key: 'installningar', label: 'Inställningar', href: '/dashboard/installningar' }
 	];
 

@@ -2,38 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { isRedirect } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { load } from './+page.server';
-import { getCurrentMonthlyWord } from '$lib/data/manadens-ord';
 
 type TestUser = { id: string; is_anonymous?: boolean } | null;
-type HomeData = {
-	title: string;
-	isSignedInHome: boolean;
-	homeOverview?: {
-		displayName: string | null;
-		entryCount: number | null;
-		monthlyWord?: string | null;
-	};
-};
+type HomeData = { title: string };
 
-function eventFor(user: TestUser, path = 'http://localhost/', countError = false) {
+function eventFor(user: TestUser, path = 'http://localhost/', authError: unknown = null) {
 	return {
 		url: new URL(path),
 		locals: {
 			supabase: {
-				auth: { getUser: async () => ({ data: { user }, error: null }) },
-				from: () => ({
-					select: () => ({
-						eq: async () => ({ count: 3, error: countError ? { code: 'TEST' } : null })
-					})
-				})
+				auth: { getUser: async () => ({ data: { user }, error: authError }) }
 			} as unknown as SupabaseClient
 		}
 	} as unknown as Parameters<typeof load>[0];
 }
 
 /** Kör startsidans serverladdare med den angivna sessionen. */
-async function runLoad(user: TestUser, path?: string): Promise<HomeData> {
-	return (await load(eventFor(user, path))) as HomeData;
+async function runLoad(user: TestUser, path?: string, authError: unknown = null): Promise<HomeData> {
+	return (await load(eventFor(user, path, authError))) as HomeData;
+}
+
+/** Fångar omdirigeringen som laddaren kastar, eller null om den inte kastar. */
+async function redirectFor(user: TestUser, path?: string): Promise<{ status: number; location: string } | null> {
+	try {
+		await runLoad(user, path);
+		return null;
+	} catch (error) {
+		if (!isRedirect(error)) throw error;
+		return { status: error.status, location: error.location };
+	}
 }
 
 const signedIn: TestUser = { id: 'user-1', is_anonymous: false };
@@ -42,34 +39,35 @@ const guest: TestUser = { id: 'guest-1', is_anonymous: true };
 describe('Startsidan för inloggade', () => {
 	it('visar den publika startsidan för den som inte är inloggad', async () => {
 		const data = await runLoad(null);
-
 		expect(data.title).toBe('Dagbok och reflektionsverktyg för ditt mående');
-		expect(data.isSignedInHome).toBe(false);
 	});
 
-	it('visar översikten för inloggade utan att redirecta till Mitt Hem', async () => {
-		const data = await runLoad(signedIn);
-
-		expect(data.isSignedInHome).toBe(true);
-		expect(data.title).toBe('Start');
-		expect(data.homeOverview).toEqual({
-			displayName: null,
-			entryCount: 3,
-			monthlyWord: getCurrentMonthlyWord()?.word ?? null
-		});
-	});
-
-	it('skiljer en misslyckad hämtning från noll anteckningar', async () => {
-		const data = (await load(eventFor(signedIn, undefined, true))) as HomeData;
-		expect(data.homeOverview?.entryCount).toBeNull();
+	it('skickar inloggade till Min sida med en tillfällig omdirigering', async () => {
+		// Beslut 2026-12-25: sessionsberoende och tillfällig, aldrig 301/308.
+		expect(await redirectFor(signedIn)).toEqual({ status: 302, location: '/dashboard' });
 	});
 
 	it('låter gäster utan konto vara kvar på startsidan', async () => {
 		// "Skriv först, utan konto" vänder sig till just de här sessionerna.
+		expect(await redirectFor(guest)).toBeNull();
 		const data = await runLoad(guest);
-
 		expect(data.title).toBe('Dagbok och reflektionsverktyg för ditt mående');
-		expect(data.isSignedInHome).toBe(false);
+	});
+
+	it('visar den publika startsidan när sessionen har gått ut', async () => {
+		// En utgången session ger ingen användare och ett auth-fel. Ingen
+		// omdirigering, så ingen loop mellan / och /login.
+		const data = await runLoad(null, undefined, { name: 'AuthSessionMissingError', status: 401 });
+		expect(data.title).toBe('Dagbok och reflektionsverktyg för ditt mående');
+	});
+
+	it('skickar till en sida som själv aldrig skickar tillbaka till /', async () => {
+		const { readFileSync } = await import('node:fs');
+		const { join } = await import('node:path');
+		const dashboard = readFileSync(join(process.cwd(), 'src/routes/dashboard/+page.server.ts'), 'utf8');
+		// /dashboard skickar utloggade till inloggningen, aldrig till startsidan.
+		expect(dashboard).toContain("redirect(303, '/login?redirect=/dashboard')");
+		expect(dashboard).not.toMatch(/redirect\(\d+, '\/'\)/);
 	});
 
 	it('behåller legacy-länken till bloggen även för inloggade', async () => {
@@ -101,7 +99,7 @@ describe('Startsidan för inloggade', () => {
 			} catch {
 				continue;
 			}
-			expect(source, relative).not.toContain('isSignedInHome');
+			expect(source, relative).not.toContain("redirect(302, '/dashboard')");
 		}
 	});
 });

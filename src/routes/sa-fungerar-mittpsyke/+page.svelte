@@ -16,14 +16,14 @@
 <SEO canonical="https://mittpsyke.se/sa-fungerar-mittpsyke" />
 <SocialText
 	title="Så fungerar MittPsyke"
-	description="Skriv, spara det du vill och se vad som återkommer. Om dagboken, översikten, Återblick och den valfria AI-chatten. Inte vård."
+	description="Skriv, spara det du vill och se vad som återkommer. Om dagboken, Min sida, Återblick och den valfria AI-chatten. Inte vård."
 />
 
 <svelte:head>
 	<title>Så fungerar MittPsyke | Skriv och se vad som återkommer</title>
 	<meta
 		name="description"
-		content="MittPsyke är en kravlös digital dagbok och ett reflektionsverktyg: skriv, spara det du vill och se vad som återkommer. Om dagboken, översikten, Återblick och den valfria AI-chatten."
+		content="MittPsyke är en kravlös digital dagbok och ett reflektionsverktyg: skriv, spara det du vill och se vad som återkommer. Om dagboken, Min sida, Återblick och den valfria AI-chatten."
 	/>
 </svelte:head>
 
@@ -80,11 +80,11 @@
 		</div>
 
 		<div class="how-part">
-			<h3>Översikten</h3>
+			<h3>Min sida</h3>
 			<p>
-				När du loggar in landar du på översikten. Där samlas dina val på en lugn sida: skriva i
-				dagboken, chatta med AI-samtalsstödet, läsa dina reflektioner, se Återblick eller hitta
-				stödresurser och guider. Där finns också vägen vidare till en människa via Stödlinjer.se.
+				När du loggar in landar du på Min sida. Där finns fyra ingångar: din dagbok, samtalsstöd
+				med AI, Återblick med dina reflektioner och vägen till guider och stöd. Akut hjälp, med
+				vägen vidare till en människa via Stödlinjer.se, finns alltid i sidhuvudet.
 			</p>
 		</div>
 

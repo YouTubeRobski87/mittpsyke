@@ -87,10 +87,12 @@ Kontrollerat 2026-12-25 kl. 21 mot `origin/main` @ `f551d38`. Driftsättning på
 | #275 | Återblick utan Min plats (fas 2) | Mergad |
 | #276 | Veckonärvaro av | Mergad |
 | #277 | Oanvända scenbilder | Mergad |
-| #278 | Ta bort jspdf och adapter-static | Implementerad – **öppen utkast-PR**, mergeable |
-| #279 | Ta bort oanvänd endpoint för följeslagarens dagliga fråga | Implementerad – **öppen utkast-PR**, mergeable |
-| #280 | Komplettera kontoexporten med svaren på Återblicks frågekort | Implementerad – **öppen utkast-PR**, mergeable |
-| #281 | Förslag (ej körd migration): dra in rätten att registrera veckonärvaro | Implementerad – **öppen utkast-PR**; innehåller databasändring som kräver separat godkännande |
+| #278 | Ta bort jspdf och adapter-static | Mergad 2026-12-25 |
+| #279 | Ta bort oanvänd endpoint för följeslagarens dagliga fråga | Mergad 2026-12-25 |
+| #280 | Komplettera kontoexporten med svaren på Återblicks frågekort | Mergad 2026-12-25 |
+| #281 | Förslag (ej körd migration): dra in rätten att registrera veckonärvaro | Öppen. Databasändring – **körs inte utan Robbans godkännande** |
+| #282 | Produktspecifikation och dokumentation | Mergad 2026-12-25 |
+| #283 | Kvarvarande texter om Mitt Hem och spelvärlden | Mergad 2026-12-25 |
 
 Status kontrollerad via GitHub REST API 2026-12-25 kl. 21. #278–281 är skapade av parallella sessioner; samordna innan nytt arbete påbörjas i samma filer.
 
@@ -150,6 +152,16 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - Akut hjälp behåller alltid synlig text.
 - Klickytor minst 44 × 44 px.
 - Ingen horisontell overflow vid 320 px.
+
+### Startsidan för inloggade
+
+**Beslut 2026-12-25:** inloggade som besöker `/` omdirigeras till `/dashboard` (Min sida).
+
+- Tillfällig, sessionsberoende omdirigering (HTTP 302), aldrig 301/308.
+- Utloggade, gäster (anonyma sessioner) och utgångna sessioner får den publika startsidan.
+- `/dashboard` skickar utloggade till `/login?redirect=/dashboard`, aldrig tillbaka till `/`, så ingen loop uppstår.
+- `/` svarar redan med `cache-control: private, no-store` och `Vary: Cookie, Authorization` (`src/hooks.server.ts`).
+- Publik SEO, gästfunktioner och direkta länkar påverkas inte; `?post=`-omdirigeringen till bloggen gäller fortfarande.
 
 ### Publik header och startsida
 

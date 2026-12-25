@@ -16,7 +16,7 @@ const SHORT =
 const PAGES = {
 	home: 'src/routes/+page.svelte',
 	about: 'src/routes/om-mittpsyke/+page.svelte',
-	signedInHome: 'src/lib/components/home/SignedInHome.svelte',
+	howItWorks: 'src/routes/sa-fungerar-mittpsyke/+page.svelte',
 	cabinProof: 'src/lib/components/home/CabinProof.svelte',
 	progress: 'src/routes/framsteg/+page.svelte'
 } as const;

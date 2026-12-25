@@ -76,79 +76,100 @@ describe('mobilmenyn för utloggade', () => {
 		expect(how.href).toBe('/sa-fungerar-mittpsyke');
 	});
 
-	it('avslutar med Sök, akut hjälp och Logga in', () => {
-		const secondary = mobileMenu.slice(mobileMenu.indexOf('{:else}'));
-		expect(secondary.indexOf('guestSecondaryNavItems')).toBeLessThan(secondary.indexOf('>Logga in</a>'));
+	it('avslutar med Sök och Logga in; akut hjälp ligger i headern', () => {
 		expect(mobileMenu.indexOf('href="/sok"')).toBeLessThan(mobileMenu.indexOf('>Logga in</a>'));
 		expect(mobileMenu).not.toContain('>Kontakt</a>');
+		// Akut hjälp öppnas från headern och dubbleras inte som menylänk.
+		expect(layout).not.toContain('guestSecondaryNavItems');
 	});
 });
 
-describe('mobilmenyn för inloggade', () => {
-	it('prioriterar Skriv, Återblick och Översikt i kärnordning', () => {
-		const primary = navList('mobileSignedInPrimaryNavItems');
-		expect(labels(primary)).toEqual(['Skriv', 'Återblick', 'Översikt']);
-		expect(primary.map((item) => item.href)).toEqual([
-			'/dagbok/checkin#skriv-sjalv',
-			'/framsteg',
-			'/dashboard'
-		]);
+describe('menyn för inloggade', () => {
+	// Produktspecifikation 2027, avsnitt 6: menyn innehåller exakt de fyra
+	// huvudingångarna, samma som korten på Min sida.
+	it('innehåller exakt Min dagbok, Samtalsstöd med AI, Återblick och Hitta stöd', () => {
+		const items = navList('signedInMenuItems');
+		expect(labels(items)).toEqual(['Min dagbok', 'Samtalsstöd med AI', 'Återblick', 'Hitta stöd']);
+		expect(items.map((item) => item.href)).toEqual(['/dagbok/checkin', '/chat', '/framsteg', '/guider']);
 	});
 
-	it('lägger Chatta först efter strecket och läsinnehållet därefter', () => {
-		expect(labels(navList('mobileSignedInSecondaryNavItems'))).toEqual([
-			'Chatta med AI',
-			'Läs',
-			'Om MittPsyke',
-			'Mina reflektioner',
-			'Inställningar'
-		]);
-		expect(mobileMenu).toMatch(/mobileSignedInSecondaryNavItems as item, index\}\s*\{@render mobileMenuLink\(item, index === 0 \? 'mobile-menu-group-start'/);
-		expect(mobileMenu).toMatch(/mobileSignedInSecondaryNavItems as item, index\}[\s\S]*?item === MOBILE_READ_NAV_ITEM[\s\S]*?mobileReadSubNavItems as subItem/);
+	it('renderar bara de fyra ingångarna för inloggade', () => {
+		const signedIn = mobileMenu.slice(mobileMenu.indexOf('{#if currentUser}'), mobileMenu.indexOf('{:else}'));
+		expect(signedIn).toMatch(/\{#each signedInMenuItems as item\}\s*\{@render mobileMenuLink\(item, ''\)\}\s*\{\/each\}/);
+		expect(signedIn).not.toContain('href="/sok"');
+		expect(signedIn).not.toContain('logout');
 	});
 
-	it('Översikt använder den vanliga aktiva route-markeringen', () => {
-		expect(layout).not.toContain('function isMobileActive');
-		const primary = navList('mobileSignedInPrimaryNavItems');
-		const overview = primary.find((item) => item.label === 'Översikt');
-		expect(overview?.href).toBe('/dashboard');
+	it('visar menyknappen för inloggade även på desktop', () => {
+		expect(layout).toContain("class=\"mobile-menu-button {currentUser ? '' : 'lg:hidden'}");
+		expect(layout).toContain("class=\"mobile-menu-panel {currentUser ? '' : 'lg:hidden'}");
+	});
+
+	it('har inga dubbla mål', () => {
+		const hrefs = navList('signedInMenuItems').map((item) => item.href);
+		expect(new Set(hrefs).size).toBe(hrefs.length);
 		// Kvällstugans gränssnitt är borttaget (renodling fas 2) och ska
 		// inte finnas kvar som navigationspunkt någonstans i layouten.
 		expect(layout).not.toContain('/dashboard/kvallsstugan');
 	});
 });
 
+describe('inloggad header', () => {
+	it('har logotyp till Min sida, länken Min sida, Akut hjälp, menyn och profilmenyn', () => {
+		expect(constants.get('MIN_SIDA_NAV_ITEM')).toEqual({ href: '/dashboard', label: 'Min sida' });
+		expect(layout).toContain("href={currentUser ? MIN_SIDA_NAV_ITEM.href : '/'}");
+		expect(layout).toMatch(/<nav class="signed-in-nav" aria-label="Din navigation">[\s\S]*?href=\{MIN_SIDA_NAV_ITEM\.href\}/);
+		expect(layout).toContain('<AkutHjalpPanel />');
+		expect(layout).toContain('aria-label="Öppna profilmeny"');
+	});
+
+	it('visar Akut hjälp utanför alla menyer och oberoende av inloggning', () => {
+		const akut = layout.indexOf('<AkutHjalpPanel />');
+		const before = layout.slice(0, akut);
+		// Inte inuti mobilmenyn, profilpanelen eller ett {#if currentUser}-block.
+		expect(akut).toBeLessThan(layout.indexOf('<div id="mobile-menu"'));
+		expect(before.lastIndexOf('{#if !currentUser}')).toBeLessThan(before.lastIndexOf('{/if}'));
+	});
+
+	it('döljer texten Min sida vid 320–375 px men behåller logotypen', () => {
+		expect(layout).toMatch(/@media \(max-width: 389px\) \{\s*\.signed-in-nav \{\s*display: none;/);
+	});
+
+	it('har bara inställningar och konto i profilmenyn', () => {
+		const panel = layout.slice(layout.indexOf('<div class="profile-panel-links"'), layout.indexOf('</div>', layout.indexOf('<div class="profile-panel-links"')));
+		expect(panel).toContain('href="/dashboard/installningar"');
+		expect(panel).toContain('Logga ut');
+		for (const href of ['/dagbok/checkin', '/chat', '/dashboard/reflektioner']) {
+			expect(panel).not.toContain(`href="${href}"`);
+		}
+	});
+});
+
 describe('inga dubbla vägar och få toppnivålänkar', () => {
-	for (const [name, lists] of [
-		['gäst', ['mobileGuestPrimaryNavItems', 'mobileReadSubNavItems']],
-		['inloggad', ['mobileSignedInPrimaryNavItems', 'mobileReadSubNavItems', 'mobileSignedInSecondaryNavItems']]
-	] as const) {
-		it(`har varje mål bara en gång i menyn (${name})`, () => {
-			const hrefs = lists.flatMap((list) => navList(list).map((item) => item.href));
-			expect(new Set(hrefs).size).toBe(hrefs.length);
-		});
-	}
+	it('har varje mål bara en gång i menyn (gäst)', () => {
+		const hrefs = ['mobileGuestPrimaryNavItems', 'mobileReadSubNavItems'].flatMap((list) => navList(list).map((item) => item.href));
+		expect(new Set(hrefs).size).toBe(hrefs.length);
+	});
 
 	it('har högst fem huvudvägar och lägger det övriga läsbara indraget under Läs', () => {
 		expect(navList('mobileGuestPrimaryNavItems')).toHaveLength(5);
-		expect(navList('mobileSignedInPrimaryNavItems')).toHaveLength(3);
+		expect(navList('signedInMenuItems')).toHaveLength(4);
 		expect(labels(navList('mobileReadSubNavItems'))).toEqual(['Artiklar', 'Berättelser', 'Övningar']);
 		expect(mobileMenu).toMatch(/\{#if item === MOBILE_READ_NAV_ITEM\}\s*\{#each mobileReadSubNavItems as subItem\}\s*\{@render mobileMenuLink\(subItem, 'mobile-menu-sub-link'\)\}/);
-		// Översikt är samma sida som ordmärket och står inte i mobilmenyn.
-		expect(mobileMenu).not.toContain('signedInPortalNavItems');
+		expect(layout).not.toContain('signedInPortalNavItems');
 	});
 });
 
 describe('snabblänken i mobilens sidhuvud', () => {
-	it('är bara Skriv för alla och ger inte upplevelselagret samma visuella vikt', () => {
+	it('är bara Skriv för gäster och ger inte upplevelselagret samma visuella vikt', () => {
 		expect(quickNav).toContain('class="mobile-quick-link mobile-quick-link-write"');
 		expect(quickNav).toContain('href={mobileWriteNavItem.href}');
 		expect(quickNav).toContain('<PenLine size={15} aria-hidden="true" />');
 		expect(quickNav).not.toContain('/dashboard/kvallsstugan');
 		expect(quickNav).not.toContain('/chat');
-		expect(layout).toContain(
-			'const mobileWriteNavItem = $derived(currentUser ? SIGNED_IN_WRITE_NAV_ITEM : GUEST_WRITE_NAV_ITEM);'
-		);
+		expect(layout).toContain('const mobileWriteNavItem = GUEST_WRITE_NAV_ITEM;');
+		// Inloggade har ingen snabblänk; headern har bara de beslutade delarna.
+		expect(layout).toMatch(/\{#if !currentUser\}\s*<nav class="mobile-quick-nav"/);
 	});
 
 	it('låter Skriv stå kvar även på de smalaste skärmarna', () => {
@@ -183,7 +204,7 @@ describe('menyns beteende', () => {
 
 describe('desktopnavigeringen', () => {
 	it('börjar med kärnnyttan publikt och samlar läsinnehåll', () => {
-		expect(layout).toContain('{#each (currentUser ? signedInPortalNavItems : primaryNavItems) as item}');
+		expect(layout).toContain('{#each primaryNavItems as item}');
 		expect(labels(navList('primaryNavItems'))).toEqual([
 			'Dagbok',
 			'Återblick',
@@ -192,22 +213,10 @@ describe('desktopnavigeringen', () => {
 			'Så fungerar det'
 		]);
 	});
-
-	it('ordnar inloggade vägar efter Dagbok, Återblick, Översikt och Chatta', () => {
-		expect(labels(navList('signedInPortalNavItems'))).toEqual([
-			'Dagbok',
-			'Återblick',
-			'Mina reflektioner',
-			'Översikt',
-			'Chatta med AI',
-			'Läs',
-			'Inställningar'
-		]);
-	});
 });
 
 describe('inloggade undersidor', () => {
-	it('använder samma kärnordning och samma namn för Översikt', () => {
+	it('använder samma kärnordning och namnet Min sida', () => {
 		const tabs = [...portalSubnav.matchAll(/\{ key: '[^']+', label: '([^']+)', href: '([^']+)' \}/g)].map(
 			([, label, href]) => ({ label, href })
 		);
@@ -215,7 +224,7 @@ describe('inloggade undersidor', () => {
 			{ label: 'Dagbok', href: '/dagbok/checkin' },
 			{ label: 'Återblick', href: '/framsteg' },
 			{ label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
-			{ label: 'Översikt', href: '/dashboard' },
+			{ label: 'Min sida', href: '/dashboard' },
 			{ label: 'Inställningar', href: '/dashboard/installningar' }
 		]);
 	});

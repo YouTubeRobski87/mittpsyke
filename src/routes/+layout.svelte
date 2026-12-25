@@ -28,6 +28,7 @@
 	import { getCachedTheme, getThemeColors, THEME_STORAGE_KEY } from '$lib/theme';
 	import CookieBanner from '$lib/components/CookieBanner.svelte';
 	import UserAvatar from '$lib/components/UserAvatar.svelte';
+	import AkutHjalpPanel from '$lib/components/AkutHjalpPanel.svelte';
 	import { PenLine, Search } from 'lucide-svelte';
 	import { DIARY_ENTRIES_CHANGED_EVENT } from '$lib/diary-events';
 	import {
@@ -83,7 +84,6 @@
 	// direktingången, Framsteg kommer därefter och chatten finns kvar utan att
 	// dominera. Det övriga läsbara ligger samlat under "Läs" och i sidfoten.
 	const GUEST_WRITE_NAV_ITEM: NavItem = { href: '/dagbok?action=new', label: 'Skriv' };
-	const SIGNED_IN_WRITE_NAV_ITEM: NavItem = { href: '/dagbok/checkin#skriv-sjalv', label: 'Skriv' };
 	const MOBILE_READ_NAV_ITEM: NavItem = { href: '/guider', label: 'Läs' };
 	const MOBILE_ABOUT_NAV_ITEM: NavItem = { href: '/om-mittpsyke', label: 'Om MittPsyke' };
 
@@ -97,18 +97,16 @@
 		MOBILE_HOW_NAV_ITEM
 	];
 
-	const mobileSignedInPrimaryNavItems: NavItem[] = [
-		SIGNED_IN_WRITE_NAV_ITEM,
-		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/dashboard', label: 'Översikt' }
-	];
+	// Inloggad navigation (produktspecifikation 2027, avsnitt 6): headern har
+	// logotyp, Min sida, Akut hjälp, menyn och profilmenyn. Menyn innehåller
+	// exakt de fyra huvudingångarna, samma som korten på Min sida.
+	const MIN_SIDA_NAV_ITEM: NavItem = { href: '/dashboard', label: 'Min sida' };
 
-	const mobileSignedInSecondaryNavItems: NavItem[] = [
-		{ href: '/chat', label: 'Chatta med AI' },
-		MOBILE_READ_NAV_ITEM,
-		MOBILE_ABOUT_NAV_ITEM,
-		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
-		{ href: '/dashboard/installningar', label: 'Inställningar' }
+	const signedInMenuItems: NavItem[] = [
+		{ href: '/dagbok/checkin', label: 'Min dagbok' },
+		{ href: '/chat', label: 'Samtalsstöd med AI' },
+		{ href: '/framsteg', label: 'Återblick' },
+		{ href: '/guider', label: 'Hitta stöd' }
 	];
 
 	const mobileReadSubNavItems: NavItem[] = [
@@ -117,19 +115,6 @@
 		{ href: '/ovningar', label: 'Övningar' }
 	];
 
-	const signedInPortalNavItems: NavItem[] = [
-		{ href: '/dagbok/checkin', label: 'Dagbok' },
-		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
-		{ href: '/dashboard', label: 'Översikt' },
-		{ href: '/chat', label: 'Chatta med AI' },
-		{ href: '/guider', label: 'Läs' },
-		{ href: '/dashboard/installningar', label: 'Inställningar' }
-	];
-
-	const guestSecondaryNavItems: NavItem[] = [
-		{ href: 'https://stodlinjer.se', label: 'Akut hjälp', external: true }
-	];
 
 	function isActive(href: string): boolean {
 		const path = page.url.pathname;
@@ -141,8 +126,8 @@
 			return path === '/dashboard/installningar';
 		}
 
-		// Översikten är exakt /dashboard - undersidorna har egna punkter
-		// och ska inte markera översikten som aktiv.
+		// Min sida är exakt /dashboard - undersidorna har egna punkter
+		// och ska inte markera Min sida som aktiv.
 		if (normalizedHref === '/dashboard') {
 			return path === '/dashboard';
 		}
@@ -251,7 +236,9 @@
 	// Serverns getUser() vet redan svaret vid SSR, så den gäller tills klienten
 	// tagit över (som behövs för in- och utloggning utan omladdning).
 	const currentUser = $derived(clientAuthResolved ? user : serverUser);
-	const mobileWriteNavItem = $derived(currentUser ? SIGNED_IN_WRITE_NAV_ITEM : GUEST_WRITE_NAV_ITEM);
+	// Mobilens direktingång Skriv finns bara för gäster. Inloggade når dagboken
+	// via Min sida och menyn.
+	const mobileWriteNavItem = GUEST_WRITE_NAV_ITEM;
 
 	const profileName = $derived(getProfileName(displayName, currentUser));
 	const memberSinceLabel = $derived(getMemberSinceLabel(currentUser?.created_at));
@@ -832,15 +819,26 @@
 		<div class="site-header-inner flex items-center justify-between gap-2 px-5 py-3.5 md:gap-3">
 			<div class="flex min-w-0 flex-1 items-center gap-2 md:gap-4 lg:gap-0 lg:flex-none">
 				<a
-					href="/"
+					href={currentUser ? MIN_SIDA_NAV_ITEM.href : '/'}
 					class="brand-link min-w-0 self-center opacity-95 hover:opacity-100 transition-opacity"
-					aria-label="MittPsyke startsida"
+					aria-label={currentUser ? 'MittPsyke, Min sida' : 'MittPsyke startsida'}
 					data-sveltekit-reload
 				>
 					<span class="brand-wordmark">MittPsyke</span>
 				</a>
-				<nav class="product-nav hidden lg:flex items-center gap-3" aria-label={currentUser ? 'Din navigation' : 'Navigering'}>
-					{#each (currentUser ? signedInPortalNavItems : primaryNavItems) as item}
+				{#if currentUser}
+					<nav class="signed-in-nav" aria-label="Din navigation">
+						<a
+							href={MIN_SIDA_NAV_ITEM.href}
+							class="min-sida-link text-sm transition-opacity {isActive(MIN_SIDA_NAV_ITEM.href) ? 'opacity-100 underline' : 'opacity-85 hover:opacity-100 hover:underline'}"
+							aria-current={isActive(MIN_SIDA_NAV_ITEM.href) ? 'page' : undefined}
+						>
+							{MIN_SIDA_NAV_ITEM.label}
+						</a>
+					</nav>
+				{:else}
+				<nav class="product-nav hidden lg:flex items-center gap-3" aria-label="Navigering">
+					{#each primaryNavItems as item}
 						{#if item.href === '/guider'}
 							<details bind:this={resourcesMenuRef} class="resources-dropdown">
 								<summary class="text-sm transition-opacity {isActive(item.href) || guideNavItems.some((guideItem) => isActive(guideItem.href)) ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}">{item.label}</summary>
@@ -866,11 +864,13 @@
 						{/if}
 					{/each}
 				</nav>
+				{/if}
 			</div>
 
 			<div class="flex shrink-0 items-center gap-1 md:gap-3">
-				<!-- Mobilens enda direktingång är kärnhandlingen Skriv, för både gäst
-				     och inloggad. Övriga vägar ligger i menyn i produktens ordning. -->
+				<!-- Gästens enda direktingång i mobil är kärnhandlingen Skriv. Övriga
+				     vägar ligger i menyn i produktens ordning. -->
+				{#if !currentUser}
 				<nav class="mobile-quick-nav" aria-label="Snabbnavigering">
 					<a
 						href={mobileWriteNavItem.href}
@@ -882,7 +882,7 @@
 						aria-current={isActive(mobileWriteNavItem.href) ? 'page' : undefined}
 					>
 						<PenLine size={15} aria-hidden="true" />
-						{mobileWriteNavItem.label}
+						<span class="mobile-quick-label">{mobileWriteNavItem.label}</span>
 					</a>
 				</nav>
 				<a
@@ -893,6 +893,10 @@
 				>
 					<Search size={16} aria-hidden="true" />
 				</a>
+				{/if}
+				<!-- Akut hjälp syns alltid, för gäster och inloggade, utan att någon
+				     meny behöver öppnas (produktspecifikation 2027, avsnitt 9). -->
+				<AkutHjalpPanel />
 				{#if !currentUser}
 					<div class="hidden lg:flex items-center gap-3">
 						<a href={PUBLIC_CONTACT_PATH} class="text-sm opacity-80 hover:opacity-100 hover:underline transition-opacity" aria-current={isActive(PUBLIC_CONTACT_PATH) ? 'page' : undefined}>Kontakt</a>
@@ -964,11 +968,8 @@
 										<p class="profile-panel-error">{layoutSummaryError}</p>
 									{/if}
 
-									<div class="profile-panel-links" aria-label="Snabbval">
-										<a href="/dagbok/checkin" class="profile-panel-link" onclick={closeProfilePanel}>Fortsätt i dagboken</a>
-										<a href="/chat" class="profile-panel-link" onclick={closeProfilePanel}>Chatta med AI</a>
-										<a href="/dashboard/reflektioner" class="profile-panel-link" onclick={closeProfilePanel}>Mina reflektioner</a>
-										<a href="/dashboard/installningar" class="profile-panel-link" onclick={closeProfilePanel}>Inställningar</a>
+									<div class="profile-panel-links" aria-label="Konto">
+										<a href="/dashboard/installningar" class="profile-panel-link" onclick={closeProfilePanel}>Inställningar och konto</a>
 										<button type="button" class="profile-panel-link" onclick={logout} disabled={logoutPending}>Logga ut</button>
 									</div>
 								</div>
@@ -980,7 +981,7 @@
 				<button
 					type="button"
 					bind:this={mobileMenuButtonRef}
-					class="mobile-menu-button lg:hidden inline-flex items-center justify-center rounded-md px-2.5 py-2 text-sm opacity-80 hover:opacity-100 transition-opacity"
+					class="mobile-menu-button {currentUser ? '' : 'lg:hidden'} inline-flex items-center justify-center rounded-md px-2.5 py-2 text-sm opacity-80 hover:opacity-100 transition-opacity"
 					aria-label="Öppna meny"
 					aria-expanded={mobileMenuOpen}
 					aria-controls={mobileMenuOpen ? 'mobile-menu' : undefined}
@@ -1026,7 +1027,7 @@
 		{/if}
 
 		{#if mobileMenuOpen}
-			<div id="mobile-menu" class="mobile-menu-panel lg:hidden px-5 py-3" role="navigation" aria-label="Mobilmeny">
+			<div id="mobile-menu" class="mobile-menu-panel {currentUser ? '' : 'lg:hidden'} px-5 py-3" role="navigation" aria-label={currentUser ? 'Meny' : 'Mobilmeny'}>
 				{#snippet mobileMenuLink(item: NavItem, extraClass: string)}
 					<a
 						href={item.href}
@@ -1039,9 +1040,16 @@
 						{item.label}
 					</a>
 				{/snippet}
+				{#if currentUser}
+					<!-- Inloggad: exakt de fyra huvudingångarna. Inställningar och
+					     utloggning ligger i profilmenyn, akut hjälp i headern. -->
+					{#each signedInMenuItems as item}
+						{@render mobileMenuLink(item, '')}
+					{/each}
+				{:else}
 				<!-- Huvudvägarna först, i kärnproduktens ordning. Det läsbara ligger
 				     indraget under Läs. Efter strecket kommer det som är sekundärt. -->
-				{#each (currentUser ? mobileSignedInPrimaryNavItems : mobileGuestPrimaryNavItems) as item}
+				{#each mobileGuestPrimaryNavItems as item}
 					{@render mobileMenuLink(item, item === mobileWriteNavItem ? 'mobile-menu-link-write' : '')}
 					{#if item === MOBILE_READ_NAV_ITEM}
 						{#each mobileReadSubNavItems as subItem}
@@ -1049,35 +1057,15 @@
 						{/each}
 					{/if}
 				{/each}
-				{#if currentUser}
-					{#each mobileSignedInSecondaryNavItems as item, index}
-						{@render mobileMenuLink(item, index === 0 ? 'mobile-menu-group-start' : '')}
-						{#if item === MOBILE_READ_NAV_ITEM}
-							{#each mobileReadSubNavItems as subItem}
-								{@render mobileMenuLink(subItem, 'mobile-menu-sub-link')}
-							{/each}
-						{/if}
-					{/each}
-				{/if}
-				<a href="/sok" class="mobile-menu-link mobile-menu-search-link text-sm transition-opacity {currentUser ? '' : 'mobile-menu-group-start'} {isActive('/sok') ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}" onclick={() => (mobileMenuOpen = false)} aria-label="Sök på MittPsyke" aria-current={isActive('/sok') ? 'page' : undefined}>
+				<a href="/sok" class="mobile-menu-link mobile-menu-search-link text-sm transition-opacity mobile-menu-group-start {isActive('/sok') ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}" onclick={() => (mobileMenuOpen = false)} aria-label="Sök på MittPsyke" aria-current={isActive('/sok') ? 'page' : undefined}>
 					<Search size={16} aria-hidden="true" />
 					<span>Sök</span>
 				</a>
-				{#if currentUser}
-					<p class="mobile-menu-greeting text-sm opacity-60">{displayName ? `Välkommen, ${displayName}` : 'Välkommen tillbaka'}</p>
-					<button
-						onclick={logout} disabled={logoutPending}
-						class="mobile-menu-link text-sm opacity-70 hover:opacity-100 hover:underline transition-opacity"
-					>Logga ut</button>
-				{:else}
-					{#each guestSecondaryNavItems as item}
-						{@render mobileMenuLink(item, '')}
-					{/each}
 					<a href="/login" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Logga in</a>
 					<a href="/register" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Registrera</a>
-				{/if}
 				{@render mobileMenuLink({ href: PUBLIC_CONTACT_PATH, label: 'Kontakt' }, '')}
 				<p class="mobile-menu-help pt-1 text-xs opacity-60">Vid akut fara: ring 112</p>
+				{/if}
 			</div>
 		{/if}
 		<p class="logout-message" role="status">{logoutPending ? 'Loggar ut…' : ''}</p>
@@ -1538,6 +1526,74 @@
 
 	.mobile-menu-button {
 		border: 1px solid var(--layout-border-soft);
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	/* Inloggad header: bara Min sida bredvid logotypen. */
+	.signed-in-nav {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		margin-left: clamp(0.75rem, 2vw, 2rem);
+	}
+
+	.min-sida-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 0.35rem;
+		white-space: nowrap;
+	}
+
+	/* Logotypen får aldrig kortas av för att få plats med något annat. */
+	.brand-link {
+		flex-shrink: 0;
+	}
+
+	/* Smala skärmar: Akut hjälp behåller sin text men tappar ikonen, så att
+	   logotypen, Min sida, profilen och menyn får plats utan overflow. */
+	@media (max-width: 479px) {
+		.site-header :global(.akut-button) {
+			padding: 0 0.5rem;
+			font-size: 0.8rem;
+		}
+
+		.site-header :global(.akut-button svg) {
+			display: none;
+		}
+
+		.signed-in-nav {
+			margin-left: 0.4rem;
+		}
+
+		.min-sida-link {
+			padding: 0;
+		}
+	}
+
+	/* 320–375 px: texten Min sida döljs, logotypen leder dit (spec avsnitt 6). */
+	@media (max-width: 389px) {
+		.signed-in-nav {
+			display: none;
+		}
+	}
+
+	/* De smalaste skärmarna: gästens Skriv blir en ikonknapp. Texten finns kvar
+	   för skärmläsare, och knappen behåller sin tryckyta. */
+	@media (max-width: 359px) {
+		.mobile-quick-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
+		}
+
+		.mobile-quick-link-write {
+			min-width: 2.75rem;
+		}
 	}
 
 	.mobile-quick-nav {
@@ -1669,8 +1725,8 @@
 	}
 
 	.profile-avatar-link {
-		width: 2.5rem;
-		height: 2.5rem;
+		width: 2.75rem;
+		height: 2.75rem;
 		padding: 0;
 		position: relative;
 	}
@@ -1837,7 +1893,7 @@
 		}
 
 		.brand-link {
-			min-height: 2.2rem;
+			min-height: 2.75rem;
 		}
 
 		.brand-wordmark {
@@ -1849,8 +1905,8 @@
 		}
 
 		.profile-avatar-link {
-			width: 2.5rem;
-			height: 2.5rem;
+			width: 2.75rem;
+			height: 2.75rem;
 		}
 
 		:global(.site-header .lg\:hidden) {
@@ -1920,4 +1976,10 @@
 		}
 	}
 
+	/* Ligger sist så att den vinner över 640-px-regeln ovan. */
+	@media (max-width: 479px) {
+		.site-header-inner {
+			gap: 0.3rem;
+		}
+	}
 </style>

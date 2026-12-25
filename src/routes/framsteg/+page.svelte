@@ -662,6 +662,10 @@
 						? 'Se ett exempel på hur teman kan återkomma. Din egen återblick kräver konto och bygger på anteckningar du sparar.'
 						: 'Se vad som återkommer i det du har skrivit. Du avgör själv vad det betyder.'}
 				</p>
+				{#if !isAnonymous}
+					<!-- Mina reflektioner nås härifrån (produktspecifikation 2027, avsnitt 7). -->
+					<a class="aterblick-reflections-link" href="/dashboard/reflektioner">Mina reflektioner</a>
+				{/if}
 			</div>
 			<!-- Balder är bara en bild här. Han påverkas inte av aktivitet, tid eller mående. -->
 			<CompanionAvatar size="xl" class="aterblick-balder" decorative />
@@ -1149,6 +1153,16 @@
 	.framsteg-page .auth-hero {
 		align-items: center;
 		padding: 0.25rem 0;
+	}
+
+	.aterblick-reflections-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-top: 0.35rem;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 
 	.auth-hero :global(.aterblick-balder) {

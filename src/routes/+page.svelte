@@ -3,7 +3,6 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import CabinProof from '$lib/components/home/CabinProof.svelte';
 	import ProgressExamplePreview from '$lib/components/progress/ProgressExamplePreview.svelte';
-	import SignedInHome from '$lib/components/home/SignedInHome.svelte';
 	import HomeRecommendations from '$lib/components/home/HomeRecommendations.svelte';
 	import { trackHomeCtaClick } from '$lib/analytics';
 	import type { PageData } from './$types';
@@ -17,7 +16,7 @@
 	// från startsidan som skrivytan, utan en förklarande mellanvy.
 	const ANONYMOUS_CHAT_DESTINATION = '/chat';
 	// Avslutande CTA:ns sekundära väg. Registreringen tar med gästens utkast
-	// (readDiaryDraft i /register) och översikten erbjuder "Fortsätt skriva".
+	// (readDiaryDraft i /register) och Min sida erbjuder "Fortsätt skriva".
 	const REGISTER_DESTINATION = '/register';
 	// Integritetspolicyn beskriver både anonymt läge och vad som sparas med
 	// konto, och är den länk som tidigare låg i Bakom-sektionen.
@@ -34,9 +33,6 @@
 
 <SEO canonical="https://mittpsyke.se/" />
 
-{#if data.isSignedInHome}
-	<SignedInHome overview={data.homeOverview} />
-{:else}
 <div class="home">
 	<!-- 1. Hero -->
 	<section class="home-hero" aria-labelledby="hero-title">
@@ -150,7 +146,7 @@
 				<!-- Platserna beskrivs med samma korta formuleringar som i resten av
 					 produkten (balder-copy.test.ts). -->
 				<ul class="account-places" role="list">
-					<li>Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
+					<li>Min sida samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
 					<li>
 						Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak,
 						ingen prestation och inget spel.
@@ -244,7 +240,6 @@
 		 sidfoten. Länkarna finns bara här och upprepas inte i sidfoten. -->
 	<HomeRecommendations />
 </div>
-{/if}
 
 <style>
 	:global(:root) {

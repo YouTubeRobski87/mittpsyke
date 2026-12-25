@@ -55,7 +55,7 @@ describe('Startsidans P2-struktur', () => {
 			text.replace(/\s+/g, ' ').trim()
 		);
 		expect(places).toEqual([
-			'Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
+			'Min sida samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
 			'Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak, ingen prestation och inget spel.',
 			'I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.'
 		]);

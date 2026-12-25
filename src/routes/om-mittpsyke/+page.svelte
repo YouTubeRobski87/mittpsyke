@@ -111,9 +111,9 @@
 					</p>
 				</article>
 				<article class="part">
-					<h3>Översikten</h3>
+					<h3>Min sida</h3>
 					<p>
-						Med konto samlar översikten dina val på en lugn sida: skriva i dagboken, samtala eller
+						Med konto samlar Min sida dina val på en lugn sida: skriva i dagboken, samtala eller
 						se tillbaka på det du har sparat.
 					</p>
 				</article>
