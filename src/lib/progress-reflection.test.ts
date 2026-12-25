@@ -76,7 +76,7 @@ describe('periodanalys', () => {
 
 	it('beskriver en stabil period utan att påstå en riktning', () => {
 		const analysis = buildPeriodAnalysis(
-			[sample(1, 6), sample(4, 6), sample(8, 6), sample(12, 7), sample(16, 6), sample(20, 6), sample(25, 6)],
+			[sample(1, 6), sample(4, 6), sample(8, 6), sample(12, 7), sample(16, 6), sample(20, 6), sample(22, 6), sample(25, 6)],
 			30,
 			NOW
 		);
@@ -100,7 +100,7 @@ describe('periodanalys', () => {
 
 	it('visar en försiktig högre riktning först när periodhalvorna stödjer den', () => {
 		const analysis = buildPeriodAnalysis(
-			[sample(25, 4), sample(22, 4), sample(19, 5), sample(8, 7), sample(5, 7), sample(1, 8)],
+			[sample(26, 4), sample(2, 7), sample(25, 4), sample(22, 4), sample(19, 5), sample(8, 7), sample(5, 7), sample(1, 8)],
 			30,
 			NOW
 		);
@@ -110,7 +110,7 @@ describe('periodanalys', () => {
 
 	it('visar en försiktig lägre riktning först när periodhalvorna stödjer den', () => {
 		const analysis = buildPeriodAnalysis(
-			[sample(25, 8), sample(22, 8), sample(19, 7), sample(8, 5), sample(5, 5), sample(1, 4)],
+			[sample(26, 8), sample(2, 5), sample(25, 8), sample(22, 8), sample(19, 7), sample(8, 5), sample(5, 5), sample(1, 4)],
 			30,
 			NOW
 		);
@@ -147,15 +147,15 @@ describe('periodanalys', () => {
 	it('visar högsta och lägsta månad först när flera månader har tillräckligt underlag', () => {
 		const analysis = buildPeriodAnalysis(
 			[
-				{ date: '2026-03-01', mood: 3 }, { date: '2026-03-02', mood: 4 }, { date: '2026-03-03', mood: 3 },
-				{ date: '2026-05-01', mood: 6 }, { date: '2026-05-02', mood: 7 }, { date: '2026-05-03', mood: 6 },
-				{ date: '2026-07-01', mood: 8 }, { date: '2026-07-02', mood: 8 }, { date: '2026-07-03', mood: 7 }
+				{ date: '2026-03-04', mood: 3 }, { date: '2026-03-01', mood: 3 }, { date: '2026-03-02', mood: 4 }, { date: '2026-03-03', mood: 3 },
+				{ date: '2026-05-04', mood: 5 }, { date: '2026-05-01', mood: 6 }, { date: '2026-05-02', mood: 7 }, { date: '2026-05-03', mood: 6 },
+				{ date: '2026-07-04', mood: 7 }, { date: '2026-07-01', mood: 8 }, { date: '2026-07-02', mood: 8 }, { date: '2026-07-03', mood: 7 }
 			],
 			180,
 			NOW
 		);
 
-		expect(analysis.observations.some((text) => text.startsWith('Bland månader med minst tre registreringar'))).toBe(true);
+		expect(analysis.observations.some((text) => text.startsWith('Bland månader med minst fyra svar på minst tre dagar'))).toBe(true);
 	});
 
 	it.each([

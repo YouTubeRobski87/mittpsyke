@@ -27,7 +27,7 @@
 
 		<div class="error-actions">
 			<a href="/" class="error-btn error-btn-primary">Gå till startsidan</a>
-			<a href="/chat" class="error-btn error-btn-secondary">Börja chatta</a>
+			<a href="/chat" class="error-btn error-btn-secondary">Chatta med AI</a>
 		</div>
 
 		<nav class="error-nav" aria-label="Snabblänkar">

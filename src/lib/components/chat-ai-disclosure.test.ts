@@ -17,9 +17,9 @@ function text(html: string) {
 	return html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function renderChat() {
+function renderChat(initialConsentMissing = false) {
 	return render(ChatWindow, {
-		props: { category: 'samtal', initialMessages: [], initialConversationId: null }
+		props: { category: 'samtal', initialMessages: [], initialConversationId: null, initialConsentMissing }
 	}).body;
 }
 
@@ -35,6 +35,21 @@ describe('AI-märkningen i chatten', () => {
 		expect(visible).toContain('AI-stödet kan hjälpa dig att resonera och sätta ord på det du tänker.');
 		expect(visible).toContain('Det ersätter inte vård eller en människa att prata med.');
 		expect(visible).not.toContain('så börjar vi prata');
+	});
+
+	it('visar vårdgränsen en gång före samtycke och håller skrivfältet stängt', () => {
+		const body = renderChat(true);
+		const visible = text(body);
+		expect(visible).toContain('Här kan du sätta ord på dina tankar.');
+		expect(visible.match(/ersätter inte vård/g)).toHaveLength(1);
+		expect(visible).toContain('behandlas av MittPsyke och OpenAI för att skapa ett svar.');
+		expect(visible).toContain('Så hanteras dina meddelanden och ditt samtycke');
+		expect(visible).toContain('Om AI-minnet');
+		expect(body).toContain('href="tel:112"');
+		expect(body).toContain('href="https://www.1177.se"');
+		expect(body).toMatch(/<input[^>]*type="checkbox"/);
+		expect(body).toMatch(/<button[^>]*disabled[^>]*>\s*Jag samtycker och vill fortsätta/);
+		expect(body).not.toContain('<textarea');
 	});
 
 	it('märker varje AI-svar som AI-stöd men inte användarens egna meddelanden', () => {
@@ -78,7 +93,7 @@ describe('samtyckesgrinden', () => {
 
 	it('säger AI i rubriken och nämner OpenAI och AI-minnet i samtycket', () => {
 		expect(source).toContain('title="Innan du chattar med AI"');
-		expect(source).toContain('serviceLabel="MittPsyke och OpenAI för att skapa ett svar"');
+		expect(source).toContain('serviceLabel="MittPsyke och OpenAI"');
 		expect(source).toContain('att MittPsyke och OpenAI behandlar meddelanden jag väljer att skicka i chatten');
 		expect(source).toContain('att chatten sparar ett kort AI-minne när jag är inloggad');
 		expect(source).toContain('memoryHref="/integritet#ai-minne"');

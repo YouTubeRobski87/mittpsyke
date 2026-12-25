@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
+	import { page } from '$app/state';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
@@ -46,15 +48,16 @@
 
 <SEO canonical="https://mittpsyke.se/humorsparning" />
 
+<SocialText
+	title="Humörspårning – följ och mät dina känslor över tid | MittPsyke"
+	description="En enkel mätning av känslor, utan press. Följ ditt humör över tid, se mönster i ditt mående och få lugna insikter."
+	twitterDescription={page.data.description}
+/>
+
 <svelte:head>
 	<title>Humörspårning – följ och mät dina känslor över tid | MittPsyke</title>
 	<meta
 		name="description"
-		content="En enkel mätning av känslor, utan press. Följ ditt humör över tid, se mönster i ditt mående och få lugna insikter."
-	/>
-	<meta property="og:title" content="Humörspårning – följ och mät dina känslor över tid | MittPsyke" />
-	<meta
-		property="og:description"
 		content="En enkel mätning av känslor, utan press. Följ ditt humör över tid, se mönster i ditt mående och få lugna insikter."
 	/>
 	<meta property="og:type" content="website" />

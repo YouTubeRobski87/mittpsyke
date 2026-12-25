@@ -31,6 +31,7 @@ const route = readFileSync(
 const pageData = (hasBook: boolean) => ({
 	progressCompanion: null,
 	companionDaily: null,
+	sceneStartedAt: Date.parse('2026-11-30T22:59:59Z'),
 	interiorMemory: { hasBook, hasRug: true, hasBlanket: true, hasVeranda: true }
 });
 

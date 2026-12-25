@@ -35,8 +35,8 @@ describe('landningsvarianten för /chatta-anonymt', () => {
 
 	it('leder besökaren till chatten', () => {
 		expect(config.primaryCta.href).toBe('/chat');
-		// Knappen leder till chatten och ska säga det, inte "Börja skriva".
-		expect(config.primaryCta.label).toBe('Börja chatta');
+		// Länktexten berättar att destinationen är AI-chatten.
+		expect(config.primaryCta.label).toBe('Chatta med AI');
 	});
 
 	it('hämtar AI- och lagringsstegen ur den verifierade dataflödescopyn', () => {
@@ -159,6 +159,17 @@ describe('chatt- och stödsidorna säger att chatten är en AI', () => {
 		expect(answer).toMatch(/inte med en människa/);
 	});
 
+	it('märker direkta länkar till AI-chatten redan före klick', () => {
+		for (const [key, page] of Object.entries(seoSupportPages)) {
+			const links = [page.primaryCta, ...page.resourceListItems, ...page.nextStepLinks];
+			for (const link of links) {
+				if (/^\/chat(?:\/|$)/.test(link.href)) {
+					expect(link.label, key).toMatch(/\bAI\b/);
+				}
+			}
+		}
+	});
+
 	it('länkar inte till chattsidan med texten "med någon"', () => {
 		for (const [key, page] of Object.entries(seoSupportPages)) {
 			const labels = [
@@ -171,4 +182,14 @@ describe('chatt- och stödsidorna säger att chatten är en AI', () => {
 			}
 		}
 	});
+});
+
+it('skiljer information om väntan på vård från direktlänken till AI-chatten', () => {
+	const items = seoSupportPages['psykiskt-stod-online'].resourceListItems;
+	expect(items).toContainEqual(expect.objectContaining({ href: '/chat' }));
+	expect(items).toContainEqual(expect.objectContaining({
+		href: '/samtalsstod-utan-vantetid',
+		label: expect.stringMatching(/AI.*väntar på vård/),
+		description: expect.stringContaining('MittPsyke erbjuder inte vård och ersätter inte stöd från en människa.')
+	}));
 });

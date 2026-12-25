@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
@@ -21,15 +22,21 @@
 		},
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
 	};
+
+	const pageTitle = "Om skaparen | MittPsyke";
+	const pageDescription =
+		'Robert "Robban" Claesson har skapat och driver MittPsyke. Om varför tjänsten finns, vad den vill vara och vad den inte är.';
 </script>
 
 <SEO canonical="https://mittpsyke.se/om-skaparen" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Om skaparen | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content='Robert "Robban" Claesson har skapat och driver MittPsyke. Om varför tjänsten finns, vad den vill vara och vad den inte är.'
+		content={pageDescription}
 	/>
 	{@html `<script type="application/ld+json">${JSON.stringify(structuredData)}<\/script>`}
 </svelte:head>

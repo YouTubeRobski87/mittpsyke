@@ -1,9 +1,8 @@
 ---
 type: article
-title: Introvert eller blyg? Det är inte samma sak
-description: Introversion och blyghet blandas ofta ihop. Lär dig skillnaden och
-  förstå varför behov av lugn inte betyder att du är osäker eller socialt
-  rädd.
+title: Introvert eller blyg? Skillnaden och vad orden betyder
+description: Vad betyder det att vara blyg, och vad skiljer det från att vara
+  socialt introvert? Så känner du igen introversion och blyghet i vardagen.
 image: /uploads/introvert-eller-blyg.png
 imageAlt: En person sitter avslappnat för sig själv på ett lugnt kafé.
 date: 2026-07-26
@@ -25,7 +24,7 @@ relatedArticles:
     url: https://mittpsyke.se/blogg/amne/oro-och-stress/ar-du-hogkanslig
 draft: false
 ---
-# Introvert eller blyg? Det är inte samma sak
+# Introvert eller blyg? Skillnaden och vad orden betyder
 
 "Är du blyg, eller?" Många introverta har fått frågan efter att ha varit tysta på ett möte eller dragit sig undan i ett sällskap. Orden används ofta som om de betydde samma sak, men introversion och blyghet handlar om två ganska olika saker.
 

@@ -1,3 +1,4 @@
+import { hasHealthConsentRecord } from '$lib/consent';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createServiceClient, createTokenClient } from '$lib/server/supabase-admin';
@@ -21,7 +22,7 @@ function getAccessToken(authorizationHeader: string | null): string | null {
 async function getAuthenticatedUser(
 	request: Request,
 	locals: App.Locals
-): Promise<{ id: string } | null> {
+) {
 	const accessToken = getAccessToken(request.headers.get('authorization'));
 	const authClient = accessToken ? createTokenClient(accessToken) : locals.supabase;
 	if (!authClient) return null;
@@ -32,7 +33,7 @@ async function getAuthenticatedUser(
 	} = await authClient.auth.getUser();
 
 	if (error || !user) return null;
-	return { id: user.id };
+	return user;
 }
 
 function serviceUnavailable() {
@@ -46,11 +47,12 @@ export const GET: RequestHandler = async ({ request, locals }) => {
 	const serviceClient = createServiceClient();
 	if (!serviceClient) return serviceUnavailable();
 
-	const granted = await hasChatAiConsent(serviceClient, user.id);
+	const granted = hasHealthConsentRecord(user.user_metadata?.health_data_processing_consent) &&
+		await hasChatAiConsent(serviceClient, user.id);
 	return json({
 		status: granted ? 'granted' : 'missing',
 		policyVersion: CHAT_AI_CONSENT_POLICY_VERSION
-	});
+	}, { headers: { 'cache-control': 'no-store' } });
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {

@@ -81,6 +81,7 @@ const PERIOD_LABELS: Record<EveningPeriodDays, string> = {
 
 export interface EveningObservation {
 	id: 'theme' | 'change' | 'bucket' | 'combination';
+	basis?: string;
 	text: string;
 }
 
@@ -231,8 +232,8 @@ function buildChangeObservation(
 
 	const now = current.get(themeId) ?? 0;
 	const before = previous.get(themeId) ?? 0;
-	const difference = now - before;
-	if (Math.abs(difference) < MIN_CHANGE_FOR_COMPARISON) return null;
+	const difference = now / currentEvenings - before / previousEvenings;
+	if (Math.abs(now - before) < MIN_CHANGE_FOR_COMPARISON || Math.abs(difference) < 0.15) return null;
 
 	// Antal kvällar, aldrig procent. Med de här talen blir en procentsiffra
 	// mest en illusion av precision.
@@ -242,6 +243,7 @@ function buildChangeObservation(
 	// samma sak i stället för en lugn iakttagelse.
 	return {
 		id: 'change',
+		basis: `Temat valdes under ${now} av ${currentEvenings} kvällar, jämfört med ${before} av ${previousEvenings} tidigare.`,
 		text:
 			difference > 0
 				? 'Det har funnits med oftare än under perioden innan.'

@@ -33,6 +33,7 @@ describe('Kvällstugans navigation genom inloggning', () => {
 
 	it('släpper in ett vanligt konto direkt utan ytterligare redirect', async () => {
 		await expect(load(cabinEvent(signedIn))).resolves.toEqual({
+			sceneStartedAt: expect.any(Number),
 			companionDaily: null,
 			interiorMemory: EMPTY_EVENING_INTERIOR_MEMORY,
 			hasEveningCheckinToday: false

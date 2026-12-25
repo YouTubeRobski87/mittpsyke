@@ -1,9 +1,12 @@
 <script lang="ts">
+	import ArticleImage from '$lib/components/ArticleImage.svelte';
 	import ArticleEarlyStep from '$lib/components/ArticleEarlyStep.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
 	import SEO from '$lib/components/SEO.svelte';
+	import { untrack } from 'svelte';
+	import { trackArticleView } from '$lib/analytics';
 	import { getArticleTopic } from '$lib/article-topic';
 	import { getArticleNextStep, splitArticleContent } from '$lib/article-next-step';
 
@@ -27,6 +30,17 @@
 				}).replace(/</g, '\\u003c')
 			: null
 	);
+
+	// En article_view per visad artikel. Relaterade artiklar länkar till samma
+	// route, så komponenten återanvänds vid klientnavigering och onMount skulle
+	// bara räknas för den första. Effekten körs därför om när artikeln byts.
+	// Samtycket kontrolleras i trackEvent: utan ja skickas ingenting. Bara
+	// slug och ämne är beroenden; anropet körs i untrack så att inget annat
+	// reaktivt värde kan ge en extra händelse för samma visning.
+	$effect(() => {
+		const params = { article_slug: article.slug, category: article.collection };
+		untrack(() => trackArticleView(params));
+	});
 </script>
 
 <SEO {canonical} />
@@ -49,11 +63,11 @@
 		<p class="meta">Publicerad {article.dateLabel}{article.updatedLabel ? ` · Uppdaterad ${article.updatedLabel}` : ''}</p>
 		{#if article.readingTime}<p class="meta">{article.readingTime}</p>{/if}
 		<!-- Samma avsändare som artikelns JSON-LD, plus granskningsstatus. -->
-		<EditorialByline author={article.author} />
+		<EditorialByline author={article.author} status={article.reviewStatus} />
 	</header>
 
 	{#if article.image}
-		<img class="featured-image" src={article.image} alt={article.imageAlt ?? article.title} loading="eager" decoding="async" />
+		<ArticleImage class="featured-image" src={article.image} alt={article.imageAlt ?? article.title} sizes="(min-width: 820px) 775px, calc(100vw - clamp(2rem, 8vw, 2.8rem))" />
 	{/if}
 
 	<div class="article-content">
@@ -109,7 +123,7 @@
 	h1 { margin-top: .55rem; font-family: var(--font-heading); font-size: clamp(1.95rem, 1.55rem + 2.2vw, 2.6rem); line-height: 1.08; overflow-wrap: anywhere; }
 	.lead { margin-top: .9rem; font-size: clamp(1.03rem, .99rem + .5vw, 1.16rem); line-height: 1.72; overflow-wrap: anywhere; opacity: .88; }
 	.meta { margin-top: .7rem; font-size: .9rem; opacity: .64; }
-	.featured-image { display: block; width: 100%; max-width: 100%; height: auto; max-height: 460px; margin-top: 1.35rem; border-radius: var(--radius-card); object-fit: cover; }
+	.article-page :global(.featured-image) { display: block; width: 100%; max-width: 100%; height: auto; max-height: 460px; margin-top: 1.35rem; border-radius: var(--radius-card); object-fit: cover; }
 	.article-content { display: grid; gap: 1.15rem; width: 100%; max-width: 70ch; min-width: 0; margin-top: 1.65rem; overflow-wrap: anywhere; word-break: break-word; }
 	.article-content > :global(*) { min-width: 0; max-width: 100%; }
 	.article-content :global(h2), .article-section h2 { margin: 1.1rem 0 0; color: #2563eb; font-family: var(--font-heading); font-size: clamp(1.38rem, 1.2rem + .7vw, 1.62rem); line-height: 1.2; }

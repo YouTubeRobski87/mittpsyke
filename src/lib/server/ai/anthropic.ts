@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '$env/dynamic/private';
 import { CLAUDE_MODELS, estimateCostUsd, type ClaudeModel } from './models';
+import { meteredFetch } from './spend';
 
 // Gemensamt lager för alla Claude-anrop. Ersätter den handskrivna fetch-plumbing
 // som tidigare låg duplicerad i daily-question, spegelvattnet och admin
@@ -24,7 +25,7 @@ function createClient(timeoutMs: number): Anthropic | null {
 	if (!apiKey) return null;
 
 	// SDK:ns timeout anges i millisekunder i TypeScript.
-	return new Anthropic({ apiKey, timeout: timeoutMs });
+	return new Anthropic({ apiKey, timeout: timeoutMs, fetch: meteredFetch });
 }
 
 type UsageLike = {
@@ -122,6 +123,7 @@ export type ClaudeRequest = {
 	 */
 	maxTokens: number;
 	timeoutMs?: number;
+	maxRetries?: 0;
 	/**
 	 * Styr hur djupt modellen tänker. 'low' håller latensen nere för korta,
 	 * väldefinierade uppgifter; höj för uppgifter som kräver mer resonemang.
@@ -191,7 +193,7 @@ export async function callClaude(request: ClaudeRequest): Promise<string | null>
 			system: request.system,
 			messages,
 			...thinkingOptions(model, request.effort)
-		});
+		}, request.maxRetries === 0 ? { maxRetries: 0 } : undefined);
 
 		logUsage(request.label, model, response.usage);
 

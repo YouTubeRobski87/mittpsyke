@@ -38,7 +38,7 @@ describe('direkt ingång till den befintliga chatten', () => {
 
 	it('låter huvudnavigationen och produktlänkar öppna /chat med chattlayout', () => {
 		// Desktop för gäst och inloggad, plus mobilmenyn för gäst och inloggad.
-		expect(layout.match(/\{ href: '\/chat', label: 'Chatta' \}/g)).toHaveLength(4);
+		expect(layout.match(/\{ href: '\/chat', label: 'Chatta med AI' \}/g)).toHaveLength(4);
 		expect(layout).toContain("page.url.pathname === '/chat' || page.url.pathname.startsWith('/chat/')");
 		for (const path of ['../../lib/components/home/SignedInHome.svelte', '../ai-samtalsstod-online/+page.svelte']) {
 			expect(read(path)).toContain('href="/chat"');
@@ -80,12 +80,14 @@ describe('direkt ingång till den befintliga chatten', () => {
 				match[1]
 			);
 		}
-		// Den enda direkta upplåsningen står omedelbart efter samtyckesbegäran,
-		// som kastar vid allt annat än serverns OK (se consent-client.test.ts).
+		// Upplåsningen kräver ett serverbeviljat scope och, för konton, sparat hälsosamtycke.
 		expect(chatWindow.match(/hasSensitiveDataConsent = true;/g)).toHaveLength(1);
-		expect(chatWindow).toMatch(
-			/await requestChatAiConsent\(fetch, session\?\.access_token \?\? null\);\s*hasSensitiveDataConsent = true;/
-		);
+		const grantScope = chatWindow.indexOf('await requestChatAiConsent(fetch, session?.access_token ?? null);');
+		const saveHealthConsent = chatWindow.indexOf('if (session) await persistUserConsent(createHealthConsentRecord());');
+		const unlock = chatWindow.indexOf('hasSensitiveDataConsent = true;');
+		expect(grantScope).toBeGreaterThan(-1);
+		expect(saveHealthConsent).toBeGreaterThan(grantScope);
+		expect(unlock).toBeGreaterThan(saveHealthConsent);
 	});
 
 	it('kräver fortfarande en aktiv kryssruta innan samtycket kan lämnas', () => {
@@ -246,7 +248,7 @@ describe('direkt ingång till den befintliga chatten', () => {
 
 		for (const list of ['mobileGuestPrimaryNavItems', 'mobileSignedInSecondaryNavItems']) {
 			const start = layout.indexOf(`const ${list}: NavItem[] = [`);
-			expect(layout.slice(start, layout.indexOf('];', start))).toContain("{ href: '/chat', label: 'Chatta' }");
+			expect(layout.slice(start, layout.indexOf('];', start))).toContain("{ href: '/chat', label: 'Chatta med AI' }");
 		}
 	});
 

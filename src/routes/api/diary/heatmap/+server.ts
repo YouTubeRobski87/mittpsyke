@@ -73,7 +73,7 @@ export const GET: RequestHandler = async ({ request }) => {
 			error = fallback.error;
 		}
 
-		if (error) return json({ error: error.message }, { status: 500 });
+		if (error) return json({ error: 'Internal server error' }, { status: 500 });
 
 		// Dygnet räknas i svensk tid, samma som diary/streak och
 		// diary/stats-timeline. Tidigare klipptes ISO-strängen, vilket gav
@@ -95,8 +95,8 @@ export const GET: RequestHandler = async ({ request }) => {
 		};
 		heatmapCache.set(user.id, value);
 		return json(value);
-	} catch (err) {
-		console.error('Heatmap error:', err);
+	} catch {
+		console.error('Heatmap error');
 		return json({ error: 'Internal server error' }, { status: 500 });
 	}
 };

@@ -9,6 +9,8 @@
 	// blev då tysta undertal. Beräkningen ligger i $lib/diary-progress.
 	//
 	// Ingen AI, ingen fritextanalys, ingen ny tabell.
+	import { watchDiaryAccess } from '$lib/watch-diary-access';
+	import { hasHealthConsentInMetadata, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/supabase';
 	import RecentPeriodChart from '$lib/components/RecentPeriodChart.svelte';
@@ -21,7 +23,7 @@
 		type DiaryPeriodDays
 	} from '$lib/diary-progress';
 
-	type TimelinePayload = { data?: { date?: unknown; mood?: unknown }[] | null } | null;
+	type TimelinePayload = { truncated?: boolean; data?: { date?: unknown; mood?: unknown }[] | null } | null;
 	type HeatmapPayload = { data?: Record<string, number> | null } | null;
 
 	const LOAD_ERROR_COPY = 'Kunde inte hämta din översikt just nu. Dina inlägg finns kvar.';
@@ -50,31 +52,64 @@
 		moodLoaded && entriesLoaded && overview.entryDays === 0 && overview.moodDays === 0
 	);
 
+	let requestVersion = 0;
+	function resetOverview() {
+		requestVersion++;
+		samples = [];
+		heatmapData = null;
+		entriesLoaded = moodLoaded = loading = false;
+		loadError = '';
+	}
+
 	async function loadOverview() {
+		const version = ++requestVersion;
 		loading = true;
 		loadError = '';
+		moodLoaded = false;
 
 		try {
 			const { data } = await supabase.auth.getSession();
 			const token = data.session?.access_token;
-			if (!token) return;
+			if (version !== requestVersion) return;
+			if (!token) {
+				resetOverview();
+				loadError = LOAD_ERROR_COPY;
+				return;
+			}
 
+			const { data: { user }, error } = await supabase.auth.getUser();
+			if (version !== requestVersion) return;
+			if (error || !user || user.is_anonymous || user.id !== data.session?.user.id ||
+				!hasHealthConsentInMetadata(user.user_metadata)) {
+				resetOverview();
+				return;
+			}
 			const headers = { Authorization: `Bearer ${token}` };
 			const [timelineResponse, heatmapResponse] = await Promise.all([
-				fetch('/api/diary/stats-timeline', { headers }),
+				fetch('/api/diary/stats-timeline', { headers: { ...headers, [SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION } }),
 				fetch('/api/diary/heatmap', { headers })
 			]);
 
-			// Skriv bara över när svaret gick fram. En misslyckad omhämtning
-			// behåller de senast kända talen i stället för att nolla dem.
+			// En äldre läsning får inte återställa en trend efter en avbruten omhämtning.
+			if (version !== requestVersion) return;
+			if ([401, 403, 503].includes(timelineResponse.status)) {
+				resetOverview();
+				return;
+			}
 			if (timelineResponse.ok) {
 				const payload = (await timelineResponse.json()) as TimelinePayload;
-				samples = toMoodSamples(payload?.data ?? null);
-				moodLoaded = true;
+				if (version !== requestVersion) return;
+				if (payload?.truncated === false && Array.isArray(payload.data)) {
+					samples = toMoodSamples(payload.data);
+					moodLoaded = true;
+				} else {
+					loadError = 'Hela tidslinjen kunde inte hämtas. Därför visas ingen jämförelse.';
+				}
 			}
 
 			if (heatmapResponse.ok) {
 				const payload = (await heatmapResponse.json()) as HeatmapPayload;
+				if (version !== requestVersion) return;
 				heatmapData = payload?.data ?? null;
 				entriesLoaded = true;
 			}
@@ -83,9 +118,10 @@
 				loadError = LOAD_ERROR_COPY;
 			}
 		} catch {
+			if (version !== requestVersion) return;
 			loadError = LOAD_ERROR_COPY;
 		} finally {
-			loading = false;
+			if (version === requestVersion) loading = false;
 		}
 	}
 
@@ -96,7 +132,11 @@
 		// borttagning, och den skickas även från guidad incheckning.
 		const handleChange = () => void loadOverview();
 		window.addEventListener(DIARY_ENTRIES_CHANGED_EVENT, handleChange);
-		return () => window.removeEventListener(DIARY_ENTRIES_CHANGED_EVENT, handleChange);
+		const stop = watchDiaryAccess(resetOverview, loadOverview);
+		return () => {
+			stop();
+			window.removeEventListener(DIARY_ENTRIES_CHANGED_EVENT, handleChange);
+		};
 	});
 </script>
 

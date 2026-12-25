@@ -10,12 +10,12 @@ type HomeData = {
 	isSignedInHome: boolean;
 	homeOverview?: {
 		displayName: string | null;
-		entryCount: number;
+		entryCount: number | null;
 		monthlyWord?: string | null;
 	};
 };
 
-function eventFor(user: TestUser, path = 'http://localhost/') {
+function eventFor(user: TestUser, path = 'http://localhost/', countError = false) {
 	return {
 		url: new URL(path),
 		locals: {
@@ -23,7 +23,7 @@ function eventFor(user: TestUser, path = 'http://localhost/') {
 				auth: { getUser: async () => ({ data: { user }, error: null }) },
 				from: () => ({
 					select: () => ({
-						eq: async () => ({ count: 3, error: null })
+						eq: async () => ({ count: 3, error: countError ? { code: 'TEST' } : null })
 					})
 				})
 			} as unknown as SupabaseClient
@@ -57,6 +57,11 @@ describe('Startsidan för inloggade', () => {
 			entryCount: 3,
 			monthlyWord: getCurrentMonthlyWord()?.word ?? null
 		});
+	});
+
+	it('skiljer en misslyckad hämtning från noll anteckningar', async () => {
+		const data = (await load(eventFor(signedIn, undefined, true))) as HomeData;
+		expect(data.homeOverview?.entryCount).toBeNull();
 	});
 
 	it('låter gäster utan konto vara kvar på startsidan', async () => {

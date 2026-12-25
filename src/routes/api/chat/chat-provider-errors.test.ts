@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 
 // Produktionsfelet efter omstarten: chatten svarade "Tjänsten är hårt
 // belastad" utan att det var verifierat att något var belastat. OpenAI ger
@@ -43,7 +44,7 @@ vi.mock('@supabase/supabase-js', async (importOriginal) => {
 import { POST as chatPost } from './+server';
 import { normalizeOpenAIError } from '$lib/server/ai/providers/openai-text-provider';
 import { ANONYMOUS_CHAT_CONSENT_COOKIE, issueAnonymousChatConsentToken } from '$lib/server/anonymous-chat-consent';
-import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
+import { createHealthConsentRecord, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consent';
 
 const USER_TEXT = 'Jag vill bara skriva av mig';
 const OVERLOADED = 'Tjänsten är hårt belastad just nu. Vänta en liten stund och försök igen.';
@@ -56,6 +57,7 @@ function cookieJar(initial: Record<string, string> = {}) {
 
 /** Minimal inloggad Supabase-klient: konversation, tom historik, sparade meddelanden. */
 function authClient(user: { id: string } | null) {
+	const consent = createHealthConsentRecord();
 	const ok = { error: null };
 	const from = vi.fn((table: string) => {
 		if (table === 'conversations') {
@@ -83,7 +85,7 @@ function authClient(user: { id: string } | null) {
 		};
 	});
 	return {
-		auth: { getUser: vi.fn().mockResolvedValue({ data: { user }, error: user ? null : new Error('invalid token') }) },
+		auth: { getUser: vi.fn().mockResolvedValue({ data: { user: user && { ...user, user_metadata: { health_data_processing_consent: consent } } }, error: user ? null : new Error('invalid token') }) },
 		from
 	};
 }
@@ -91,7 +93,7 @@ function authClient(user: { id: string } | null) {
 let address = 0;
 type Who = 'gäst' | 'inloggad';
 
-function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar> } = {}) {
+function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar>; message?: string } = {}) {
 	address += 1;
 	const cookies =
 		options.cookies ??
@@ -103,10 +105,11 @@ function callChat(who: Who, options: { cookies?: ReturnType<typeof cookieJar> } 
 			method: 'POST',
 			headers: {
 				'content-type': 'application/json',
+				[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 				[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 				...(who === 'inloggad' ? { authorization: 'Bearer access-token' } : {})
 			},
-			body: JSON.stringify({ message: USER_TEXT, category: 'G' })
+			body: JSON.stringify({ message: options.message ?? USER_TEXT, category: 'G' })
 		}),
 		getClientAddress: () => `10.9.${Math.floor(address / 250)}.${(address % 250) + 1}`,
 		cookies
@@ -170,7 +173,7 @@ for (const who of ['gäst', 'inloggad'] as const) {
 
 			expect(response.status).toBe(503);
 			expect(body.error).not.toBe(OVERLOADED);
-			expect(body.error).toBe('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.');
+			expect(body.error).toContain('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.');
 			expect(JSON.stringify(body)).not.toMatch(/quota|openai|sk-/i);
 			expect(mocks.generateAIText).toHaveBeenCalledTimes(1);
 		});
@@ -197,9 +200,18 @@ for (const who of ['gäst', 'inloggad'] as const) {
 			}
 		});
 
-		it('timeout → 504', async () => {
+		it('timeout → 504 med ett lugnt svenskt besked', async () => {
 			providerFails(new OpenAI.APIConnectionTimeoutError());
-			expect((await callChat(who)).status).toBe(504);
+			const response = await callChat(who);
+			expect(response.status).toBe(504);
+			expect((await response.json()).error).toBe(
+				'Svaret dröjde för länge, så vi avbröt. Det beror inte på dig. Din text finns kvar, så du kan försöka igen när du vill.'
+			);
+		});
+
+		it('gör inga automatiska omförsök', async () => {
+			await callChat(who);
+			expect(mocks.generateAIText).toHaveBeenCalledWith(expect.objectContaining({ maxRetries: 0 }));
 		});
 
 		it('loggar leverantörens status och felkod men aldrig meddelandet eller råtext', async () => {
@@ -221,6 +233,24 @@ for (const who of ['gäst', 'inloggad'] as const) {
 		});
 	});
 }
+
+describe('/api/chat gästens väntetid', () => {
+	it('begränsas till 30 sekunder totalt', async () => {
+		await callChat('gäst');
+		expect(mocks.generateAIText).toHaveBeenCalledWith(expect.objectContaining({ totalTimeoutMs: 30_000 }));
+	});
+
+	it('krismeddelande får det fasta svaret även när AI-tjänsten ligger nere', async () => {
+		providerFails(new OpenAI.APIConnectionTimeoutError());
+		const response = await callChat('gäst', { message: 'Jag vill ta mitt liv' });
+		const body = await response.json();
+		expect(response.status).toBe(200);
+		expect(body.crisis).toBe(true);
+		expect(body.reply).toContain('112');
+		expect(body.reply).toContain('90101');
+		expect(mocks.generateAIText).not.toHaveBeenCalled();
+	});
+});
 
 describe('/api/chat sessions- och samtyckesfel stoppas före leverantören', () => {
 	it('ogiltig session → 401', async () => {

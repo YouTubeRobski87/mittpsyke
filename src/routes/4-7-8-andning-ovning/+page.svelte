@@ -1,16 +1,19 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
+	import { page } from '$app/state';
 	import SEO from '$lib/components/SEO.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/4-7-8-andning-ovning" />
 
+<SocialText
+	title="4-7-8 andning övning | MittPsyke"
+	description="När kroppen går upp i varv kan lugna andetag vara ett enkelt första steg innan du går vidare."
+	twitterDescription={page.data.description}
+/>
+
 <svelte:head>
 	<title>4-7-8 andning övning | Lugna andetag i egen takt | MittPsyke</title>
-	<meta property="og:title" content="4-7-8 andning övning | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När kroppen går upp i varv kan lugna andetag vara ett enkelt första steg innan du går vidare."
-	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
 </svelte:head>
@@ -55,7 +58,7 @@
 				vill ha mer stöd än en övning just nu.
 			</p>
 			<p class="links-row">
-				<a href="/chat/angest">Starta samtal om ångest</a>
+				<a href="/chat/angest">Prata om ångest med AI</a>
 				<a href="/ovningar">Se fler övningar</a>
 				<a href="/dagbok">Skriv i dagboken</a>
 			</p>

@@ -1,6 +1,15 @@
 import { browser, dev } from '$app/environment';
 import { env } from '$env/dynamic/public';
+import { CAMPAIGN_VALUES, isPrivateLocation, shouldLoadPageTracker } from '$lib/analytics-boundary';
+export { shouldLoadPageTracker } from '$lib/analytics-boundary';
 import { hasAnalyticsConsent } from '$lib/consent';
+import {
+	clearRampifyQueue,
+	installRampifyQueue,
+	queueRampifyConversion,
+	type RampifyConversionLabel,
+	type RampifyTarget
+} from '$lib/rampify-conversion';
 import type {
 	ExerciseEndParams,
 	ExerciseNextStepParams,
@@ -43,8 +52,6 @@ type EventName =
 	| 'signup_completed'
 	| 'first_diary_entry'
 	| 'click_dagbok_cta'
-	| 'horoscope_cta_clicked'
-	| 'diary_page_opened_from_horoscope'
 	| 'hero_cta_primary_click'
 	| 'hero_cta_secondary_click'
 	| 'view_chat_nudge'
@@ -103,8 +110,9 @@ const RETURN_VISIT_STORAGE_KEY = 'mittpsyke:last-analytics-visit-at';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AUTH_FUNNEL_MAX_AGE_MS = 60 * 60 * 1000;
 const GTAG_SCRIPT_ID = 'mittpsyke-gtag';
-const AHREFS_SCRIPT_ID = 'mittpsyke-ahrefs';
-const AHREFS_DATA_KEY = 'XG5Lo0Q/lYLzWqNByIXjLQ';
+const RAMPIFY_SCRIPT_ID = 'mittpsyke-rampify';
+const RAMPIFY_SCRIPT_SRC = 'https://www.rampify.dev/tracker.js';
+const RAMPIFY_SITE_ID = 'a701c11a-3f96-4513-a7b2-812881c6ec8c';
 
 let analyticsInitialized = false;
 let analyticsInitPromise: Promise<boolean> | null = null;
@@ -114,7 +122,7 @@ let consentDefaultSet = false;
 let currentPageLocation: string | null = null;
 
 function ensureGtag() {
-	if (!browser || !ANALYTICS_ENABLED) return null;
+	if (!browser || !ANALYTICS_ENABLED || privateDocument()) return null;
 
 	const windowWithGtag = window as any;
 	windowWithGtag.dataLayer = windowWithGtag.dataLayer || [];
@@ -163,52 +171,79 @@ function loadGtagScript(): Promise<void> {
 	return gtagScriptPromise;
 }
 
-/**
- * Ahrefs får aldrig se de känsliga sidorna: chatten (/chat, /chat/<ämne>) och
- * sökningen (/sok?q=<söktext>). Skriptet läser själv sidadress med query,
- * titel, referrer och varje länkklick, och har ingen inställning för att
- * undanta sökvägar. Det laddas därför aldrig där, och en sida där det redan
- * körs lämnas med en hel sidladdning när besökaren går till en känslig sida.
- */
-export function shouldLoadAhrefs(pathname: string) {
-	return !/^\/(chat|sok)(\/|$)/i.test(pathname);
+let sessionBlocked = false;
+const sessionChannel = 'mittpsyke:stop-analytics';
+
+// En annan flik kan redan ha startat båda skripten när en session skapas.
+// Stoppa även leverantörernas egna anrop medan dokumentet byts ut.
+function stopSessionTracking() {
+	sessionBlocked = true;
+	if (!isTrackerLoaded() && !document.getElementById(GTAG_SCRIPT_ID)) return;
+	const navigating = fullNavigationPending;
+	markFullNavigationPending();
+	const policy = document.createElement('meta');
+	policy.httpEquiv = 'Content-Security-Policy';
+	policy.content = "connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: blob: https://*.supabase.co; script-src 'self' 'unsafe-inline'";
+	document.head.append(policy);
+	if (!navigating) window.location.reload();
 }
 
-type AhrefsWindow = Window & { AhrefsAnalytics?: { sendEvent: (name: string) => void } };
+export function blockSessionAnalytics() {
+	if (!browser || sessionBlocked) return;
+	if (typeof BroadcastChannel !== 'undefined') {
+		const channel = new BroadcastChannel(sessionChannel);
+		channel.postMessage('stop');
+		channel.close();
+	}
+	stopSessionTracking();
+}
 
-// Löses när skriptet laddats (true) eller misslyckats (false).
-let ahrefsReadyPromise: Promise<boolean> | null = null;
+function privateDocument() {
+	if (!browser) return true;
+	if (sessionBlocked || document.documentElement.hasAttribute('data-private-session')) return true;
+	if (isPrivateLocation(new URL(window.location.href)) || /(?:^|;\s*)sb-[^=]+=/.test(document.cookie)) return true;
+	// Rampify läser dokumentets ursprungliga referrer även vid senare sidbyten.
+	if (document.referrer) {
+		try {
+			const ref = new URL(document.referrer);
+			if (isPrivateLocation(ref)) return true;
+		} catch { return true; }
+	}
+	return false;
+}
 
-function loadAhrefsScript(): Promise<void> {
-	if (!browser || !ANALYTICS_ENABLED) return Promise.resolve();
-	if (!shouldLoadAhrefs(window.location.pathname)) return Promise.resolve();
-	if (ahrefsReadyPromise || document.getElementById(AHREFS_SCRIPT_ID)) return Promise.resolve();
+function loadRampifyScript() {
+	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent()) return;
+	if (!shouldLoadPageTracker(window.location.pathname)) return;
+	if (privateDocument()) return;
+	if (document.getElementById(RAMPIFY_SCRIPT_ID)) return;
+
+	// Skriptet läser data-site-id via document.currentScript och skickar sedan
+	// en egen sidvisning direkt, och en ny vid varje sidbyte inom appen.
+	// Kön måste finnas före skriptet, så att en konvertering som köats tidigare
+	// skickas när skriptet startar.
+	installRampifyQueue(window as RampifyTarget);
 
 	const script = document.createElement('script');
-	script.id = AHREFS_SCRIPT_ID;
-	script.async = true;
-	script.src = 'https://analytics.ahrefs.com/analytics.js';
-	script.dataset.key = AHREFS_DATA_KEY;
-	// Skriptet skickar annars egna sidvisningar vid varje pushState och popstate,
-	// även in på känsliga sidor. Sidvisningarna skickas i stället av sendAhrefsPageView.
-	script.dataset.noPageviewAuto = '';
-	ahrefsReadyPromise = new Promise((resolve) => {
-		script.addEventListener('load', () => resolve(true), { once: true });
-		script.addEventListener('error', () => resolve(false), { once: true });
-	});
+	script.id = RAMPIFY_SCRIPT_ID;
+	script.defer = true;
+	script.src = RAMPIFY_SCRIPT_SRC;
+	script.dataset.siteId = RAMPIFY_SITE_ID;
 	document.head.appendChild(script);
-	return Promise.resolve();
 }
 
-function sendAhrefsPageView(url: URL) {
-	if (!shouldLoadAhrefs(url.pathname)) return;
+/**
+ * Registrerar en konvertering i Rampify. Samma gränser som för skriptet:
+ * bara med analyssamtycke och aldrig på en känslig sida. Anropet köas om
+ * skriptet inte hunnit laddas, och skriptet laddas av nästa trackPageView.
+ */
+export function trackRampifyConversion(label: RampifyConversionLabel) {
+	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || fullNavigationPending) return;
+	if (!shouldLoadPageTracker(window.location.pathname)) return;
 
-	// Ett besök som började på en känslig sida laddar Ahrefs först på den första publika sidan.
-	void loadAhrefsScript();
-	void ahrefsReadyPromise?.then((loaded) => {
-		if (!loaded || window.location.pathname !== url.pathname) return;
-		(window as AhrefsWindow).AhrefsAnalytics?.sendEvent('pageview');
-	});
+	if (privateDocument()) return;
+	queueRampifyConversion(window as RampifyTarget, label);
+	loadRampifyScript();
 }
 
 // Sätts när sidan byts med en hel sidladdning. Då ska inga event skickas från
@@ -221,17 +256,102 @@ export function markFullNavigationPending() {
 }
 
 /**
- * Sant när Ahrefs redan körs på sidan och målet är en känslig sida. Skriptet
+ * Sant när Rampify redan körs på sidan och målet är en känslig sida. Skriptet
  * kan inte stängas av, så navigeringen måste bli en hel sidladdning: då får
- * den känsliga sidan ett eget dokument där Ahrefs aldrig laddas.
+ * den känsliga sidan ett eget dokument där Rampify aldrig laddas.
  */
-export function needsAhrefsFreeNavigation(target: URL) {
+export function needsTrackerFreeNavigation(target: URL) {
 	if (!browser) return false;
+	if (target.origin !== window.location.origin) return false;
+	if (!hasAnalyticsConsent() && !isTrackerLoaded() && !document.getElementById(GTAG_SCRIPT_ID)) return false;
+	// Byt dokument i båda riktningarna så att rätt CSP gäller.
+	if (isPrivateLocation(target) !== isPrivateLocation(new URL(window.location.href))) return true;
+	if (isPrivateLocation(target) && document.getElementById(GTAG_SCRIPT_ID)) return true;
 	return (
 		target.origin === window.location.origin &&
-		!shouldLoadAhrefs(target.pathname) &&
-		document.getElementById(AHREFS_SCRIPT_ID) !== null
+		(isPrivateLocation(target) || !hasAnalyticsConsent()) &&
+		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
 	);
+}
+
+/** Sant när Rampify har laddats i det här dokumentet. */
+export function isTrackerLoaded() {
+	return browser && document.getElementById(RAMPIFY_SCRIPT_ID) !== null;
+}
+
+/**
+ * Sant när Rampify körs fast samtycket har återkallats. Skriptet kan inte
+ * stängas av, så layouten laddar om sidan utan det. Fram till dess stoppas
+ * skriptets egna händelser på samma sätt som på en känslig sida.
+ */
+export function isTrackerRunningWithoutConsent() {
+	return isTrackerLoaded() && !hasAnalyticsConsent();
+}
+
+/** Sant när Rampify körs och adressen redan är en känslig sida. */
+export function isTrackerOnSensitivePage() {
+	if (!browser) return false;
+	return (
+		privateDocument() &&
+		document.getElementById(RAMPIFY_SCRIPT_ID) !== null
+	);
+}
+
+/**
+ * Vid bakåt/framåt har adressen redan bytts till den känsliga sidan när
+ * popstate skickas. Rampify lyssnar själv på popstate (ny sidvisning) och på
+ * pagehide och visibilitychange (engagemang), och skickar då window.location.href,
+ * alltså /chat/<ämne> eller /sok?q=<söktext>. Lyssnarna här ligger i
+ * capture-fasen på samma mål som Rampifys och körs därför före dem. De stoppar
+ * händelsen helt och laddar om sidan som ett nytt dokument, där Rampify aldrig
+ * laddas. Det stoppar även SvelteKits popstate, men sidan laddas ju om.
+ */
+/**
+ * Sant när GA4 redan finns i dokumentet och adressen är skyddad.
+ * Rampify laddas inte alltid (t.ex. blockerat), men gtag kan finnas ändå.
+ */
+export function isAnalyticsOnReflectionPage() {
+	if (!browser) return false;
+	return privateDocument() && document.getElementById(GTAG_SCRIPT_ID) !== null;
+}
+
+export function installTrackerPrivacyBoundary() {
+	if (!browser) return () => {};
+
+	if (document.documentElement.hasAttribute('data-private-session')) blockSessionAnalytics();
+	const channel = !sessionBlocked && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(sessionChannel) : null;
+	if (channel) channel.onmessage = () => stopSessionTracking();
+	const onRestore = (event: PageTransitionEvent) => {
+		// En fryst flik kan ha missat en sessionsändring.
+		if (event.persisted) stopSessionTracking();
+	};
+	window.addEventListener('pageshow', onRestore, true);
+	const onPopState = (event: PopStateEvent) => {
+		if (!isTrackerOnSensitivePage() && !isTrackerRunningWithoutConsent() && !isAnalyticsOnReflectionPage()) return;
+		event.stopImmediatePropagation();
+		markFullNavigationPending();
+		window.location.reload();
+	};
+	const onHide = (event: Event) => {
+		// Meddelanden till frysta dokument kan kasta ut dem ur bakåt-cachen.
+		// Vid återkomst stoppar onRestore mätningen oberoende av kanalen.
+		if (event.type === 'pagehide') channel?.close();
+		if (isTrackerOnSensitivePage() || isTrackerRunningWithoutConsent() || isAnalyticsOnReflectionPage()) {
+			event.stopImmediatePropagation();
+		}
+	};
+
+	window.addEventListener('popstate', onPopState, true);
+	window.addEventListener('pagehide', onHide, true);
+	document.addEventListener('visibilitychange', onHide, true);
+
+	return () => {
+		channel?.close();
+		window.removeEventListener('pageshow', onRestore, true);
+		window.removeEventListener('popstate', onPopState, true);
+		window.removeEventListener('pagehide', onHide, true);
+		document.removeEventListener('visibilitychange', onHide, true);
+	};
 }
 
 export function disableAnalytics() {
@@ -242,6 +362,9 @@ export function disableAnalytics() {
 	if (gtag) {
 		gtag('consent', 'update', { analytics_storage: 'denied' });
 	}
+
+	// Köade Rampify-anrop som skriptet ännu inte hunnit spela upp får aldrig skickas.
+	clearRampifyQueue(window as RampifyTarget);
 
 	// Rensa GA-cookies (_ga, _gid, _ga_XXXXX, _gat_*)
 	const hostname = window.location.hostname;
@@ -262,6 +385,7 @@ export function disableAnalytics() {
 }
 
 export async function initializeAnalytics() {
+	if (fullNavigationPending || privateDocument()) return false;
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || !GA_MEASUREMENT_ID) return false;
 	if (analyticsInitialized) return true;
 	if (analyticsInitPromise) return analyticsInitPromise;
@@ -271,12 +395,14 @@ export async function initializeAnalytics() {
 
 	setDefaultConsent(gtag);
 
-	analyticsInitPromise = Promise.all([loadGtagScript(), loadAhrefsScript()])
+	analyticsInitPromise = loadGtagScript()
 		.then(() => {
+			if (!hasAnalyticsConsent() || fullNavigationPending || privateDocument()) return false;
 			gtag('consent', 'update', {
 				analytics_storage: 'granted'
 			});
 			gtag('js', new Date());
+			setSanitizedPageContext(gtag, new URL(window.location.href));
 			gtag('config', GA_MEASUREMENT_ID, { send_page_view: false });
 			analyticsInitialized = true;
 			return true;
@@ -291,10 +417,12 @@ export async function initializeAnalytics() {
 }
 
 export function trackPageView(url: URL) {
+	if (privateDocument() || isPrivateLocation(url)) return;
 	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || fullNavigationPending) return;
-
 	void sendPageView(url);
-	sendAhrefsPageView(url);
+	// Ett besök som började på en känslig sida laddar Rampify först på den
+	// första publika sidan. Därefter skickar skriptet sidvisningarna själv.
+	loadRampifyScript();
 }
 
 /**
@@ -349,23 +477,30 @@ const CAMPAIGN_FIELD_BY_PARAM = {
 	utm_content: 'campaign_content',
 	utm_id: 'campaign_id'
 } as const;
-const MAX_CAMPAIGN_VALUE_LENGTH = 100;
+// Värdena definieras här. Lägg bara till godkända, icke-personliga kampanjkoder.
+const QR_SOURCES = ['qr', 'flyer', 'poster', 'kort', 'affisch', 'visitkort', 'event'] as const;
+
+export function getAnalyticsQrParams(src?: string | null): { src?: string } {
+	const value = src?.trim().toLowerCase();
+	const approved = QR_SOURCES.find((source) => source === value);
+	return approved ? { src: approved } : {};
+}
 
 type CampaignField = (typeof CAMPAIGN_FIELD_BY_PARAM)[keyof typeof CAMPAIGN_FIELD_BY_PARAM];
 
 /**
  * Eftersom sidadressen skickas utan query kan GA4 inte läsa utm_* ur den, och
  * varje kampanjbesök hamnade som (direct). Kampanjen följer i stället med som
- * GA4:s egna kampanjfält. Värdena är etiketter som länkens avsändare satt, inte
- * användarens text; något som liknar en e-postadress tas ändå bort. Saknade
- * fält blir undefined, vilket i gtag tar bort ett tidigare satt värde.
+ * GA4:s egna kampanjfält. Bara godkända etiketter skickas. undefined tar
+ * bort ett tidigare satt värde i gtag.
  */
 export function getAnalyticsCampaignFields(url: URL): Record<CampaignField, string | undefined> {
 	const fields = {} as Record<CampaignField, string | undefined>;
 
-	for (const [param, field] of Object.entries(CAMPAIGN_FIELD_BY_PARAM) as [string, CampaignField][]) {
-		const value = url.searchParams.get(param)?.trim().slice(0, MAX_CAMPAIGN_VALUE_LENGTH);
-		fields[field] = value && !value.includes('@') ? value : undefined;
+	for (const [param, field] of Object.entries(CAMPAIGN_FIELD_BY_PARAM) as [keyof typeof CAMPAIGN_FIELD_BY_PARAM, CampaignField][]) {
+		const value = url.searchParams.get(param)?.trim().toLowerCase();
+		const allowed: readonly string[] = CAMPAIGN_VALUES[param];
+		fields[field] = allowed.find((candidate) => candidate === value);
 	}
 
 	return fields;
@@ -697,14 +832,6 @@ export function trackDagbokCtaClick() {
 	trackEvent('click_dagbok_cta');
 }
 
-export function trackDiaryPageOpenedFromHoroscope() {
-	trackEvent('diary_page_opened_from_horoscope');
-}
-
-export function trackHoroscopeCTAClick() {
-	trackEvent('horoscope_cta_clicked');
-}
-
 export function trackHeroCTAPrimaryClick() {
 	trackHeroCtaClicked();
 }
@@ -738,15 +865,15 @@ export function trackScrollToHowItWorks() {
 }
 
 export function trackQrLandingView(src?: string | null) {
-	trackEvent('qr_landing_view', src ? { src } : {});
+	trackEvent('qr_landing_view', getAnalyticsQrParams(src));
 }
 
 export function trackQrCtaPrimaryClick(src?: string | null) {
-	trackEvent('qr_cta_primary_click', src ? { src } : {});
+	trackEvent('qr_cta_primary_click', getAnalyticsQrParams(src));
 }
 
 export function trackQrCtaSecondaryClick(src?: string | null) {
-	trackEvent('qr_cta_secondary_click', src ? { src } : {});
+	trackEvent('qr_cta_secondary_click', getAnalyticsQrParams(src));
 }
 
 export function trackDiaryCtaClick(variant: string) {
@@ -793,16 +920,8 @@ export function trackReturningDiaryUser(params: { days_since_last: number | null
 	trackEvent('returning_diary_user', { days_since_last: params.days_since_last });
 }
 
-export function trackInsightOpened(params: {
-	insight_type: InsightType;
-	has_summary: boolean;
-	pattern_count: number;
-}) {
-	trackEvent('insight_opened', {
-		insight_type: params.insight_type,
-		has_summary: params.has_summary,
-		pattern_count: params.pattern_count
-	});
+export function trackInsightOpened(params: { insight_type: InsightType }) {
+	trackEvent('insight_opened', { insight_type: params.insight_type });
 }
 
 // ── Övningsdelen ────────────────────────────────────────────────────────────
@@ -837,7 +956,7 @@ function getLandingSessionId() {
 }
 
 export async function saveLandingPageEvent(payload: LandingPageEventPayload) {
-	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent()) {
+	if (!browser || !ANALYTICS_ENABLED || !hasAnalyticsConsent() || privateDocument()) {
 		return { ok: false, skipped: true as const };
 	}
 

@@ -1,10 +1,13 @@
 <script lang="ts">
+	import ArticleImage, { ADHD_ARTICLE_IMAGE } from '$lib/components/ArticleImage.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
-	import SoroBlogEmbed from '$lib/components/SoroBlogEmbed.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+	const firstImageIndex = $derived(data.articles.findIndex((article) => article.imageUrl));
+	// The breakpoints allow for a scrollbar before switching to a smaller column width.
+	const cardSizes = '(min-width: 1040px) 316px, (min-width: 972px) calc((100vw - 85px) / 3), (min-width: 662px) calc((100vw - 65px) / 2), calc(100vw - clamp(32px, 8vw, 44.8px) - 2px)';
 </script>
 
 <SEO canonical={data.seo.canonicalPath} preserveSearch />
@@ -35,20 +38,21 @@
 	<section class="blog-list" aria-label="Artiklar">
 		{#if data.articles.length > 0}
 			<ul class="article-grid">
-				{#each data.articles as article (article.id)}
+				{#each data.articles as article, index (article.id)}
 					<li>
 						<a href={article.href} class="article-card">
 							{#if article.imageUrl}
 								<!-- Dekorativ bild: rubriken står i <h2> direkt under, så en alt-text
 									 hade fått skärmläsare att läsa samma budskap två gånger per kort.
 									 Låg tidigare på alt={article.title}. -->
-								<img
+								<ArticleImage
 									src={article.imageUrl}
 									alt=""
 									class="article-img"
-									loading="lazy"
-									width="400"
-									height="220"
+									sizes={cardSizes}
+									loading={index === firstImageIndex || (index < 3 && article.imageUrl === ADHD_ARTICLE_IMAGE)
+										? 'eager'
+										: 'lazy'}
 								/>
 							{:else}
 								<div class="article-img-placeholder" aria-hidden="true"></div>
@@ -99,9 +103,7 @@
 				</nav>
 			{/if}
 		{:else}
-			<div class="blog-widget-card">
-				<SoroBlogEmbed />
-			</div>
+			<p>Det finns inga publicerade artiklar att visa.</p>
 		{/if}
 	</section>
 </div>
@@ -233,7 +235,7 @@
 		border-color: rgba(96, 165, 250, 0.45);
 	}
 
-	.article-img {
+	.article-card :global(.article-img) {
 		width: 100%;
 		height: 180px;
 		object-fit: cover;
@@ -370,15 +372,6 @@
 		opacity: 0.75;
 	}
 
-	.blog-widget-card {
-		border: 1px solid hsl(var(--border));
-		border-radius: var(--radius-card);
-		background: hsl(var(--surface));
-		padding: clamp(0.75rem, 2vw, 1rem);
-		min-height: 280px;
-		color: hsl(var(--foreground));
-		box-shadow: 0 18px 42px var(--shadow-color);
-	}
 
 	:global(.dark) .article-card {
 		background:
@@ -407,13 +400,6 @@
 		border-color: rgba(96, 165, 250, 0.62);
 	}
 
-	:global(.dark) .blog-widget-card {
-		background:
-			radial-gradient(circle at 88% 8%, rgba(129, 140, 248, 0.16), transparent 32%),
-			linear-gradient(135deg, #0f172a, #111827 58%, #17182f);
-		border-color: rgba(96, 165, 250, 0.22);
-		color: #f8fafc;
-	}
 
 	@media (max-width: 640px) {
 		.blog-hero p {

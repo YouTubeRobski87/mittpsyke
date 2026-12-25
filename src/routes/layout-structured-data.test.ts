@@ -34,9 +34,16 @@ function renderHead() {
 	return render(Layout, { props: { data: guestData, children } }).head;
 }
 
-function jsonLdBlocks(head: string): Record<string, unknown>[] {
+function jsonLdScripts(head: string): Record<string, unknown>[] {
 	return [...head.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
 		(match) => JSON.parse(match[1]) as Record<string, unknown>
+	);
+}
+
+// Noderna ligger i ett gemensamt @graph; plocka ut dem som fristående block.
+function jsonLdBlocks(head: string): Record<string, unknown>[] {
+	return jsonLdScripts(head).flatMap((script) =>
+		Array.isArray(script['@graph']) ? (script['@graph'] as Record<string, unknown>[]) : [script]
 	);
 }
 
@@ -44,10 +51,19 @@ describe('global Organization JSON-LD', () => {
 	it('är giltig JSON och behåller namn, adress och logotyp', () => {
 		const organization = jsonLdBlocks(renderHead()).find((block) => block['@type'] === 'Organization');
 		expect(organization).toBeDefined();
-		expect(organization?.['@context']).toBe('https://schema.org');
 		expect(organization?.name).toBe('MittPsyke');
-		expect(organization?.url).toMatch(/^https:\/\//);
+		expect(organization?.url).toBe('https://mittpsyke.se/');
 		expect(organization?.logo).toMatch(/\/logo\.png$/);
+	});
+
+	it('renderar ett enda @graph med WebSite, Organization och WebApplication på startsidan', () => {
+		const scripts = jsonLdScripts(renderHead());
+		expect(scripts).toHaveLength(1);
+		expect(scripts[0]['@context']).toBe('https://schema.org');
+		const types = jsonLdBlocks(renderHead()).map((block) => block['@type']);
+		expect(types.filter((type) => type === 'WebSite')).toHaveLength(1);
+		expect(types).toContain('Organization');
+		expect(types).toContain('WebApplication');
 	});
 
 	it('saknar identifier och nummer som liknar person- eller organisationsnummer', () => {

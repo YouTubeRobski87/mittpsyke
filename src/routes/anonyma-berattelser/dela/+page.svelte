@@ -59,10 +59,14 @@
 	<h1 class="text-2xl sm:text-3xl font-semibold mb-4">Dela en anonym berättelse</h1>
 	{#if data.formAvailable}
 		<p class="intro">
-			Du kan skicka in utan konto. För att begränsa spam sparar vi en hash av din IP-adress
-			tillsammans med berättelsen. Hashen kan koppla samman flera bidrag från samma IP-adress.
-			Berättelsen skickas till OpenAI för en första AI-granskning och granskas därefter
-			manuellt innan eventuell publicering.
+			Du kan skicka in utan konto. Vid publicering visas texten och de valfria uppgifter du angett.
+			För att begränsa spam sparar vi en hash av din IP-adress.
+			Hashen kan koppla samman flera bidrag från samma IP-adress.
+		</p>
+		<p class="intro">
+			När du skickar in med ditt godkännande går texten till OpenAI för en första AI-granskning.
+			MittPsykes redaktion läser berättelsen och beslutar om publicering.
+			Du kan <a href="/kontakt">be oss ta bort en berättelse</a>.
 		</p>
 
 		<form class="story-form" method="POST" action="/api/stories/submit" onsubmit={handleSubmit}>
@@ -73,6 +77,10 @@
 				<input name="company" tabindex="-1" autocomplete="off" />
 			</label>
 
+			<p id="story-sharing-guidance" class="fine-print">
+				Undvik namn, kontaktuppgifter och annat som kan identifiera någon,
+				till exempel en skola eller arbetsplats.
+			</p>
 			<label>
 				<span>Din berättelse</span>
 				<textarea
@@ -82,7 +90,8 @@
 					maxlength="2000"
 					rows="10"
 					required
-					placeholder="Skriv i din egen takt. Undvik namn på personer, skolor eller platser."
+					aria-describedby="story-sharing-guidance"
+					placeholder="Skriv i din egen takt."
 				></textarea>
 			</label>
 			<p class="counter" class:counter-warning={content.length > 0 && content.length < 50}>
@@ -139,9 +148,11 @@
 				{status === 'submitting' ? 'Skickar...' : 'Skicka berättelse'}
 			</button>
 
-			{#if message}
-				<p class:success={status === 'success'} class:error={status === 'error'}>{message}</p>
-			{/if}
+			<div class="submission-feedback" role="status" aria-atomic="true">
+				{#if message}
+					<p class:success={status === 'success'} class:error={status === 'error'}>{message}</p>
+				{/if}
+			</div>
 		</form>
 	{:else}
 		<p class="empty" role="status">{FORM_UNAVAILABLE_MESSAGE}</p>
@@ -167,6 +178,19 @@
 	.empty {
 		color: var(--color-text-muted);
 		line-height: 1.7;
+	}
+
+	.intro + .intro {
+		margin-top: 0.75rem;
+	}
+
+	.intro a {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	.submission-feedback:empty {
+		position: absolute;
 	}
 
 	.story-form {

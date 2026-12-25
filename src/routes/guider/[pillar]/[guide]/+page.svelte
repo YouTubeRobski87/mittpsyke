@@ -209,6 +209,7 @@
 	<ContentTrustBlock
 		updatedAt={updatedAt}
 		sources={data.guide.sources}
+		reviewStatus={data.guide.reviewStatus}
 	/>
 </div>
 

@@ -20,6 +20,13 @@ export type AITextRequest = {
 	presencePenalty?: number;
 	outputFormat?: 'text' | 'json_object';
 	confidential?: true;
+	/** Transportomtag kräver ny samtyckeskontroll i anropande flöden. */
+	maxRetries?: 0;
+	/**
+	 * Längsta väntetid för hela anropet, även läsningen av svaret. Ersätter
+	 * syftets timeoutMs. Används med maxRetries: 0.
+	 */
+	totalTimeoutMs?: number;
 };
 
 export type AITextResponse = {

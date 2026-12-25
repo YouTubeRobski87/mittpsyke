@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
+import { dataflowCopy } from '$lib/dataflow-copy';
 
 // P2 för den publika startsidan: färre sektioner, tydligare ordning.
 // Hero -> kärnloop och mönsterexempel -> vad kontot ger -> Kvällstugan -> guider ->
@@ -31,8 +32,8 @@ const sectionOf = (id: string) => {
 describe('Startsidans P2-struktur', () => {
 	it('har sektionerna i den nya ordningen', () => {
 		expect(h2s).toEqual([
-			'Så här kan det se ut efter en månad',
-			'Fyra steg, och sedan börjar det om',
+			'Så här kan din återblick se ut efter en månad',
+			'Så fungerar dagboken',
 			'En lugn plats att komma tillbaka till',
 			'Kvällsincheckning',
 			'Guider när du behöver ord',
@@ -84,23 +85,20 @@ describe('Startsidans P2-struktur', () => {
 		expect(headings[1].level).toBe(2);
 	});
 
-	it('lägger fyra steg i en ordnad lista före kontosektionen', () => {
+	it('lägger tre steg i en ordnad lista före kontosektionen', () => {
 		const how = sectionOf('how-title');
 		expect(body.indexOf('aria-labelledby="how-title"')).toBeLessThan(
 			body.indexOf('aria-labelledby="account-title"')
 		);
-		expect(how).toContain(
-			'I ett anteckningsblock ligger det du skrivit kvar, men du får själv leta upp det. Här möter'
-		);
+		expect(how).toContain('Just nu tänker jag på …');
 		expect(how).toMatch(/<ol class="place-map how-steps[^"]*" role="list">/);
 		const steps = [...how.matchAll(/<li>\s*<h3>([^<]+)<\/h3>\s*<p>([^<]+)<\/p>\s*<\/li>/g)].map(
 			([, title, text]) => [title, text.replace(/\s+/g, ' ')]
 		);
 		expect(steps).toEqual([
-			['Skriv.', 'Några ord eller en hel sida. Det finns inget rätt sätt.'],
-			['Spara det du vill.', 'Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto kan du spara det du väljer och följa mönster över tid.'],
-			['Kom tillbaka när du vill.', 'Ingenting börjar om för att det gått en tid.'],
-			['Se vad som återkommer.', 'Dina egna ord sammanställda — ingen mätning av hur du sköter dig.']
+			['Skriv några ord', 'Prova att börja med ”Just nu tänker jag på …”'],
+			['Spara det du vill', 'Med konto väljer du vilka inlägg du vill spara.'],
+			['Se vad som återkommer', 'I Återblick ser du teman i dina sparade inlägg över tid.'],
 		]);
 	});
 
@@ -132,7 +130,7 @@ describe('Startsidans P2-struktur', () => {
 	it('avslutar med en CTA där kontot kommer efter skrivandet', () => {
 		const closing = sectionOf('closing-title');
 		// Avslutande CTA är sista sektionen med eget innehåll. Efter den kommer
-		// bara samarbeten och rekommendationer, direkt före sidfoten.
+		// bara rekommendationer, direkt före sidfoten.
 		const closingStart = body.lastIndexOf('<section', body.indexOf('aria-labelledby="closing-title"'));
 		const recommendationsStart = body.lastIndexOf(
 			'<section',
@@ -172,9 +170,9 @@ describe('Startsidans P2-struktur', () => {
 		expect(hero.match(/class="cta-primary"/g)).toHaveLength(1);
 		expect(hero).toContain('<a class="cta-secondary" href="/chat" aria-describedby="hero-chat-info">Chatta med AI</a>');
 		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
-		// Gästchatten lämnar webbläsaren: texten går till OpenAI men sparas inte av MittPsyke.
-		expect(hero).toContain('Meddelanden du skickar i gästchatten går till OpenAI för att skapa ett svar.');
-		expect(hero).toContain('MittPsyke sparar inte innehållet i gästchatten.');
+		// Gästchatten lämnar webbläsaren. Överföring och sparad historik beskrivs separat.
+		expect(hero).toContain(dataflowCopy.guestChat.aiTransfer);
+		expect(hero).toContain('MittPsyke sparar ingen gästchatthistorik.');
 		expect(hero).toContain('href="/integritet">Läs mer</a>');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		expect(hero).toContain('cabin-proof--scene');

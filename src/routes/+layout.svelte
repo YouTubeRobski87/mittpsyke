@@ -3,16 +3,21 @@
 	import { browser } from '$app/environment';
 	import { setContext } from 'svelte';
 	import { DIARY_LEAVE_CONTEXT, type DiaryLeaveContext } from '$lib/diary-leave-context';
+	import { isPrivateLocation } from '$lib/analytics-boundary';
 	import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
 	import {
 		ANALYTICS_ENABLED,
 		markFullNavigationPending,
-		needsAhrefsFreeNavigation,
-		shouldLoadAhrefs,
+		needsTrackerFreeNavigation,
+		installTrackerPrivacyBoundary,
+		isTrackerLoaded,
+		shouldLoadPageTracker,
 		trackAuthCompletedFromPendingState,
 		trackInternalLinkClicked,
 		trackLandingPageViewOnce,
+		trackRampifyConversion,
 		trackSignUp,
+		blockSessionAnalytics,
 		initializeAnalytics,
 		trackReturnVisitIfNeeded,
 		trackPageView,
@@ -29,10 +34,12 @@
 		hasAnalyticsConsent,
 		cookieBannerOpen
 	} from '$lib/consent';
-	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
+	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_CONTACT_PATH } from '$lib/contact';
 	import { GENERAL_SAFETY_COPY } from '$lib/safety-copy';
-	import { canonicalUrl, PUBLIC_SITE_ORIGIN } from '$lib/seo';
-	import { positioningCopy } from '$lib/positioning-copy';
+	import { canonicalUrl } from '$lib/seo';
+	import { getPageHeadOwnership } from '$lib/seo-head-ownership';
+	import { buildSiteJsonLd, serializeJsonLd } from '$lib/site-structured-data';
+	import { clearAccountChatHistory, getLocalStorageSafely } from '$lib/state/chat-memory';
 	import { page } from '$app/state';
 	import type { SupabaseClient, User } from '@supabase/supabase-js';
 
@@ -58,7 +65,7 @@
 	const primaryNavItems: NavItem[] = [
 		{ href: '/dagbok', label: 'Dagbok' },
 		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		{ href: '/guider', label: 'Läs' },
 		{ href: '/sa-fungerar-mittpsyke', label: 'Så fungerar det' }
 	];
@@ -83,21 +90,22 @@
 	const mobileGuestPrimaryNavItems: NavItem[] = [
 		GUEST_WRITE_NAV_ITEM,
 		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		MOBILE_READ_NAV_ITEM,
 		MOBILE_HOW_NAV_ITEM
 	];
 
 	const mobileSignedInPrimaryNavItems: NavItem[] = [
 		SIGNED_IN_WRITE_NAV_ITEM,
-		{ href: '/framsteg', label: 'Framsteg' },
+		{ href: '/framsteg', label: 'Återblick' },
 		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' }
 	];
 
 	const mobileSignedInSecondaryNavItems: NavItem[] = [
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		MOBILE_READ_NAV_ITEM,
 		MOBILE_ABOUT_NAV_ITEM,
+		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
 		{ href: '/dashboard/installningar', label: 'Inställningar' }
 	];
 
@@ -109,9 +117,10 @@
 
 	const signedInPortalNavItems: NavItem[] = [
 		{ href: '/dagbok/checkin', label: 'Dagbok' },
-		{ href: '/framsteg', label: 'Framsteg' },
+		{ href: '/framsteg', label: 'Återblick' },
+		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
 		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' },
-		{ href: '/chat', label: 'Chatta' },
+		{ href: '/chat', label: 'Chatta med AI' },
 		{ href: '/guider', label: 'Läs' },
 		{ href: '/dashboard/installningar', label: 'Inställningar' }
 	];
@@ -152,6 +161,7 @@
 	const ogDescription = $derived(page.data?.description || fallbackDescription);
 	const ogImage = $derived(page.data?.ogImage ?? canonicalUrl('/og-image.png'));
 	const pageCanonical = $derived(page.data?.canonical ?? canonicalUrl(page.url.pathname));
+	const pageHead = $derived(getPageHeadOwnership(page.error ? null : page.route.id));
 
 	function getProfileName(profileDisplayName: string | null, sessionUser: User | null) {
 		const metadata = sessionUser?.user_metadata as Record<string, unknown> | undefined;
@@ -172,34 +182,13 @@
 	}
 
 	let { children, data } = $props();
-	const organizationJsonLd = {
-		'@context': 'https://schema.org',
-		'@type': 'Organization',
-		name: 'MittPsyke',
-		url: PUBLIC_SITE_ORIGIN,
-		email: PUBLIC_CONTACT_EMAIL,
-		description: positioningCopy.structuredData,
-		logo: canonicalUrl('/logo.png'),
-		founder: {
-			'@type': 'Person',
-			name: 'Robert Claesson'
-		},
-		areaServed: { '@type': 'Country', name: 'Sverige' }
-	};
-
-	const webApplicationJsonLd = {
-		'@context': 'https://schema.org',
-		'@type': 'WebApplication',
-		name: 'MittPsyke',
-		url: PUBLIC_SITE_ORIGIN,
-		description: positioningCopy.structuredData,
-		applicationCategory: 'HealthApplication',
-		inLanguage: 'sv',
-		offers: {
-			'@type': 'Offer',
-			price: '0'
-		}
-	};
+	// Organization, WebApplication och (bara på startsidan) WebSite i ett @graph.
+	const siteJsonLd = $derived(
+		buildSiteJsonLd({
+			includeWebSite: page.url.pathname === '/',
+			contactEmail: PUBLIC_CONTACT_EMAIL
+		})
+	);
 
 	const isChat = $derived(page.url.pathname === '/chat' || page.url.pathname.startsWith('/chat/'));
 	const isPrivateOrUtilityPage = $derived(
@@ -272,6 +261,12 @@
 	}
 
 	async function syncUser(sessionUser: User | null) {
+		if (sessionUser) blockSessionAnalytics();
+		// Chatthistorik som ligger kvar lokalt från ett annat konto, eller från en
+		// session som har tagit slut, tas bort. Den inloggades egen historik
+		// behålls. Körs vid start, inloggning, utloggning och kontobyte, och i
+		// andra öppna flikar via Supabase-klientens auth-händelser.
+		clearAccountChatHistory(getLocalStorageSafely(), sessionUser?.id ?? null);
 		user = sessionUser;
 		clientAuthResolved = true;
 		const requestVersion = ++profileRequestVersion;
@@ -397,6 +392,9 @@
 			if (!supabase) throw new Error('Missing auth client');
 			const { error } = await supabase.auth.signOut();
 			if (error) throw error;
+			// Rensas även här, så att det sker innan sidan lämnas oavsett i vilken
+			// ordning auth-händelsen hinner köras.
+			clearAccountChatHistory(getLocalStorageSafely());
 			window.location.href = '/login';
 		} catch {
 			logoutPending = false;
@@ -463,18 +461,17 @@
 			return;
 		}
 
-		if (destination.origin !== window.location.origin) return;
+		if (destination.origin !== window.location.origin || isPrivateLocation(destination)) return;
 
 		trackInternalLinkClicked({
 			destination: destination.pathname
 		});
 	}
 
-	// Ahrefs lyssnar på varje länkklick och hoppar bara över klick som redan är
-	// förhindrade. Lyssnaren körs i capture-fasen, före både Ahrefs och SvelteKit,
-	// så att en länk till en känslig sida (chatten, sökningen) blir en hel
-	// sidladdning utan att Ahrefs ser länkmålet.
-	function handleAhrefsBoundaryClick(event: MouseEvent) {
+	// Lyssnaren körs i capture-fasen, före både Rampify och SvelteKit, så att en
+	// länk till en känslig sida (chatten, sökningen) blir en hel sidladdning och
+	// Rampify aldrig ser den känsliga adressen via pushState.
+	function handleTrackerBoundaryClick(event: MouseEvent) {
 		if (event.defaultPrevented) return;
 		if (event.type === 'auxclick' && event.button !== 1) return;
 
@@ -489,7 +486,7 @@
 		} catch {
 			return;
 		}
-		if (!needsAhrefsFreeNavigation(destination)) return;
+		if (!needsTrackerFreeNavigation(destination)) return;
 
 		event.preventDefault();
 		const opensNewTab =
@@ -508,8 +505,8 @@
 	}
 
 	// Samma gräns för GET-formulär, t.ex. sökfältet i headern (/sok?q=…).
-	// Ahrefs hoppar över förhindrade submit, och SvelteKit tar då inte över.
-	function handleAhrefsBoundarySubmit(event: SubmitEvent) {
+	// SvelteKit tar inte över ett förhindrat submit.
+	function handleTrackerBoundarySubmit(event: SubmitEvent) {
 		if (event.defaultPrevented) return;
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'get') return;
@@ -520,14 +517,13 @@
 		} catch {
 			return;
 		}
-		if (!needsAhrefsFreeNavigation(destination)) return;
-
-		event.preventDefault();
 		const params = new URLSearchParams();
 		for (const [name, value] of new FormData(form, event.submitter)) {
 			if (typeof value === 'string') params.append(name, value);
 		}
 		destination.search = params.toString();
+		if (!needsTrackerFreeNavigation(destination)) return;
+		event.preventDefault();
 		markFullNavigationPending();
 		window.location.assign(destination.href);
 	}
@@ -542,6 +538,13 @@
 		if (!analyticsEnabled) {
 			lastTrackedPagePath = '';
 			disableAnalytics();
+			// Rampify kan inte stängas av när det väl körs. Ett återkallat samtycke
+			// laddar därför om sidan, och det nya dokumentet laddar aldrig skriptet.
+			if (isTrackerLoaded()) {
+				markFullNavigationPending();
+				window.location.reload();
+				return;
+			}
 		} else {
 			initializeAnalytics();
 		}
@@ -560,16 +563,18 @@
 
 		window.addEventListener(ANALYTICS_CONSENT_EVENT, handleConsentChange);
 		document.addEventListener('click', handleInternalLinkClick);
-		window.addEventListener('click', handleAhrefsBoundaryClick, true);
-		window.addEventListener('auxclick', handleAhrefsBoundaryClick, true);
-		window.addEventListener('submit', handleAhrefsBoundarySubmit, true);
+		window.addEventListener('click', handleTrackerBoundaryClick, true);
+		window.addEventListener('auxclick', handleTrackerBoundaryClick, true);
+		window.addEventListener('submit', handleTrackerBoundarySubmit, true);
+		const removeTrackerPrivacyBoundary = installTrackerPrivacyBoundary();
 
 		return () => {
 			window.removeEventListener(ANALYTICS_CONSENT_EVENT, handleConsentChange);
 			document.removeEventListener('click', handleInternalLinkClick);
-			window.removeEventListener('click', handleAhrefsBoundaryClick, true);
-			window.removeEventListener('auxclick', handleAhrefsBoundaryClick, true);
-			window.removeEventListener('submit', handleAhrefsBoundarySubmit, true);
+			window.removeEventListener('click', handleTrackerBoundaryClick, true);
+			window.removeEventListener('auxclick', handleTrackerBoundaryClick, true);
+			window.removeEventListener('submit', handleTrackerBoundarySubmit, true);
+			removeTrackerPrivacyBoundary();
 		};
 	});
 
@@ -578,6 +583,9 @@
 
 		signUpTracked = true;
 		trackSignUp();
+		// Servern har bekräftat ett nytt konto (före e-postverifieringen, som
+		// öppnar en ny session). Bara etiketten skickas.
+		trackRampifyConversion('signup');
 	});
 
 	$effect(() => {
@@ -620,10 +628,10 @@
 		};
 	});
 
-	// Samma gräns för goto(), formulär och bakåt/framåt: kör Ahrefs redan på
-	// sidan laddas den känsliga sidan som ett nytt dokument, där Ahrefs aldrig laddas.
+	// Samma gräns för goto(), formulär och bakåt/framåt: kör Rampify redan på
+	// sidan laddas den känsliga sidan som ett nytt dokument, där Rampify aldrig laddas.
 	beforeNavigate(({ to, type, cancel }) => {
-		if (!to?.url || type === 'leave' || !needsAhrefsFreeNavigation(to.url)) return;
+		if (!to?.url || type === 'leave' || !needsTrackerFreeNavigation(to.url)) return;
 
 		markFullNavigationPending();
 		if (type === 'popstate') {
@@ -736,9 +744,9 @@
 
 <svelte:head>
     <meta name="seobility" content="071531d0f6c0c987d277990fe526c5d4" />
-	{#if !shouldLoadAhrefs(page.url.pathname)}
+	{#if !shouldLoadPageTracker(page.url.pathname)}
 		<!-- Nästa sida som laddas från en känslig sida får bara ursprunget som
-		     referrer, aldrig /chat/<ämne> eller /sok?q=<söktext>. Ahrefs läser
+		     referrer, aldrig /chat/<ämne> eller /sok?q=<söktext>. Rampify läser
 		     document.referrer oförändrad. -->
 		<meta name="referrer" content="strict-origin" />
 	{/if}
@@ -749,40 +757,50 @@
 			content="MittPsyke är tillfälligt under konstruktion medan vi arbetar med förbättringar."
 		/>
 	{:else}
-		<title>{page.data?.title ? `${page.data.title} | MittPsyke` : 'Psykiskt stöd online | Verktyg mot ångest | MittPsyke'}</title>
+		{#if !page.error && !pageHead.title}
+			<title>{page.data?.title ? `${page.data.title} | MittPsyke` : 'Psykiskt stöd online | Verktyg mot ångest | MittPsyke'}</title>
+		{/if}
 
-		<meta
-			name="description"
-			content={ogDescription}
-		/>
+		{#if !pageHead.description}
+			<meta name="description" content={ogDescription} />
+		{/if}
 
-		{#if isPrivateOrUtilityPage || page.data?.noindex}
+		{#if !pageHead.robots && (isPrivateOrUtilityPage || page.data?.noindex)}
 			<meta name="robots" content="noindex, nofollow" />
 		{/if}
 		<meta name="author" content="MittPsyke" />
 
-		<meta property="og:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
-		<meta
-			property="og:description"
-			content={ogDescription}
-		/>
-		<meta property="og:type" content={page.data?.ogType ?? 'website'} />
+		{#if !pageHead.ogText}
+			<meta property="og:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
+			<meta
+				property="og:description"
+				content={ogDescription}
+			/>
+		{/if}
+		{#if !pageHead.ogType}
+			<meta property="og:type" content={page.data?.ogType ?? 'website'} />
+		{/if}
 		<meta property="og:site_name" content="MittPsyke" />
 
-		<meta property="og:url" content={pageCanonical} />
+		{#if !pageHead.ogUrl}
+			<meta property="og:url" content={pageCanonical} />
+		{/if}
 		<meta property="og:image" content={ogImage} />
 
 		<link rel="alternate" hreflang="sv" href={pageCanonical} />
 
-		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
-		<meta
-			name="twitter:description"
-			content={ogDescription}
-		/>
+		{#if !pageHead.twitterCard}
+			<meta name="twitter:card" content="summary_large_image" />
+		{/if}
+		{#if !pageHead.twitterText}
+			<meta name="twitter:title" content={page.data?.title ? `${page.data.title} | MittPsyke` : 'MittPsyke – Psykiskt stöd online'} />
+			<meta
+				name="twitter:description"
+				content={ogDescription}
+			/>
+		{/if}
 		<meta name="twitter:image" content={ogImage} />
-		{@html `<script type="application/ld+json">${JSON.stringify(organizationJsonLd)}<\/script>`}
-		{@html `<script type="application/ld+json">${JSON.stringify(webApplicationJsonLd)}<\/script>`}
+		{@html `<script type="application/ld+json">${serializeJsonLd(siteJsonLd)}<\/script>`}
 	{/if}
 </svelte:head>
 
@@ -868,7 +886,7 @@
 				</a>
 				{#if !currentUser}
 					<div class="hidden lg:flex items-center gap-3">
-						<a href={PUBLIC_CONTACT_MAILTO} class="text-sm opacity-80 hover:opacity-100 hover:underline transition-opacity">Kontakt</a>
+						<a href={PUBLIC_CONTACT_PATH} class="text-sm opacity-80 hover:opacity-100 hover:underline transition-opacity" aria-current={isActive(PUBLIC_CONTACT_PATH) ? 'page' : undefined}>Kontakt</a>
 						<a href="/login" class="text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity">Logga in</a>
 						<a href="/register" class="text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity">Registrera</a>
 					</div>
@@ -939,7 +957,8 @@
 
 									<div class="profile-panel-links" aria-label="Snabbval">
 										<a href="/dagbok/checkin" class="profile-panel-link" onclick={closeProfilePanel}>Fortsätt i dagboken</a>
-										<a href="/chat" class="profile-panel-link" onclick={closeProfilePanel}>Starta chat</a>
+										<a href="/chat" class="profile-panel-link" onclick={closeProfilePanel}>Chatta med AI</a>
+										<a href="/dashboard/reflektioner" class="profile-panel-link" onclick={closeProfilePanel}>Mina reflektioner</a>
 										<a href="/dashboard/installningar" class="profile-panel-link" onclick={closeProfilePanel}>Inställningar</a>
 										<button type="button" class="profile-panel-link" onclick={logout} disabled={logoutPending}>Logga ut</button>
 									</div>
@@ -1048,6 +1067,7 @@
 					<a href="/login" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Logga in</a>
 					<a href="/register" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Registrera</a>
 				{/if}
+				{@render mobileMenuLink({ href: PUBLIC_CONTACT_PATH, label: 'Kontakt' }, '')}
 				<p class="mobile-menu-help pt-1 text-xs opacity-60">Vid akut fara: ring 112</p>
 			</div>
 		{/if}
@@ -1072,8 +1092,8 @@
 				<div class="footer-col">
 					<p class="footer-col-heading">Tjänsten</p>
 					<a href="/dagbok" class="footer-link">Dagbok</a>
-					<a href="/framsteg" class="footer-link">{currentUser ? 'Framsteg' : 'Återblick'}</a>
-					<a href="/chat" class="footer-link">Chatta anonymt</a>
+					<a href="/framsteg" class="footer-link">Återblick</a>
+					<a href="/chat" class="footer-link">Chatta anonymt med AI</a>
 					<a href="/guider" class="footer-link">Guider</a>
 					<a href="/blogg" class="footer-link">Artiklar</a>
 					<!-- Månadens ord har ingen annan ingång i menyerna, så den står kvar här. -->
@@ -1648,7 +1668,7 @@
 
 	.profile-avatar-tooltip {
 		position: absolute;
-		right: 50%;
+		right: 0;
 		top: calc(100% + 0.5rem);
 		z-index: 50;
 		width: max-content;
@@ -1661,7 +1681,7 @@
 		line-height: 1.2;
 		opacity: 0;
 		pointer-events: none;
-		transform: translate(50%, -0.15rem);
+		transform: translateY(-0.15rem);
 		transition: opacity 0.15s ease, transform 0.15s ease;
 		white-space: nowrap;
 	}
@@ -1669,7 +1689,7 @@
 	.profile-avatar-link:hover .profile-avatar-tooltip,
 	.profile-avatar-link:focus-visible .profile-avatar-tooltip {
 		opacity: 1;
-		transform: translate(50%, 0);
+		transform: translateY(0);
 	}
 
 	:global(.dark) .profile-avatar-link {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { helpfulTags, readHelpfulTags } from '$lib/diary-helpful';
+	import { HELPFUL_REMINDER_LABELS, HELPFUL_REMINDER_OPTIONS, type HelpfulReminder } from '$lib/progress-helpful-reminders';
 	import SEO from '$lib/components/SEO.svelte';
 	import { browser, dev } from '$app/environment';
 	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
@@ -11,7 +13,6 @@
 		trackDiaryEntryCreated,
 		trackDiaryEntryDeleted,
 		trackDiaryEntryUpdated,
-		trackDiaryPageOpenedFromHoroscope,
 		trackSignupCompleted
 	} from '$lib/analytics';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
@@ -162,6 +163,7 @@
 	let dailyQuestionConsent = $state<boolean | null>(null);
 	// Sant när användaren klickat men saknar samtycke: då visas grinden i stället.
 	let showDailyQuestionConsentGate = $state(false);
+	let draftHelpful = $state<HelpfulReminder[]>([]);
 	let draftMood = $state('');
 	let draftMoodPreview = $state(5);
 	let draftError = $state('');
@@ -224,7 +226,7 @@
 	let showVideoRecorder = $state(false);
 	let draftVideoBlob = $state<Blob | null>(null);
 	const hasUnsavedDraft = $derived(showWriteEditor && Boolean(
-		draftText || draftMood || draftImagePreviewUrl || draftImageUrl || showVideoRecorder || draftVideoBlob
+		draftText || draftMood || draftHelpful.length || draftImagePreviewUrl || draftImageUrl || showVideoRecorder || draftVideoBlob
 	));
 	let uploadingVideo = $state(false);
 	let uploadVideoError = $state('');
@@ -999,6 +1001,13 @@
 		}
 	}
 
+	// Listan finns först efter laddning och eventuellt samtycke.
+	function focusRecentEntries(heading: HTMLElement) {
+		if (window.location.hash !== '#senaste-inlagg') return;
+		heading.focus({ preventScroll: true });
+		heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+	}
+
 	// Kallas från DiaryCalendar när användaren klickar ett datum
 	function handleCalendarDaySelect(dateKey: string | null) {
 		calendarFilterDate = dateKey;
@@ -1053,6 +1062,7 @@
 	}
 
 	function resetDraft() {
+		draftHelpful = [];
 		draftText = '';
 		draftPromptQuestion = '';
 		draftDailyQuestionId = null;
@@ -1249,6 +1259,7 @@
 		const submitted = {
 			text: draftText,
 			mood: draftMood,
+			helpful: draftHelpful,
 			image: draftImageUrl,
 			video: draftVideoBlob,
 			prompt: draftPromptQuestion,
@@ -1296,6 +1307,7 @@
 				body: JSON.stringify({
 					text: submittedText,
 					mood: submitted.mood || null,
+					...(submitted.helpful.length ? { tags: helpfulTags(submitted.helpful) } : {}),
 					image_url: submitted.image,
 					video_path: videoPath,
 					prompt_question: submitted.prompt || null,
@@ -1339,6 +1351,7 @@
 			if (
 				draftText === submitted.text &&
 				draftMood === submitted.mood &&
+				draftHelpful === submitted.helpful &&
 				draftImageUrl === submitted.image &&
 				draftVideoBlob === submitted.video &&
 				draftPromptQuestion === submitted.prompt &&
@@ -1389,11 +1402,6 @@
 		// Track signup completion if coming from welcome flow
 		if ($page.url.searchParams.get('welcome') === 'true') {
 			trackSignupCompleted();
-		}
-
-		// Track diary page opened from horoscope source
-		if ($page.url.searchParams.get('from') === 'horoscope') {
-			trackDiaryPageOpenedFromHoroscope();
 		}
 
 		const prefill =
@@ -1675,10 +1683,10 @@
 						</div>
 						<div class="progress-handoff-copy">
 							<h2 id="progress-handoff-title">Det du har skrivit</h2>
-							<p>Läs en sammanhängande text om dina anteckningar och se vad som återkommer, i Framsteg.</p>
+							<p>Se vad som återkommer i Återblick. Du kan också välja att låta AI skriva en sammanhängande text om dina anteckningar.</p>
 						</div>
 						<!-- Leder direkt till texten under Mina insikter, inte till Min plats. -->
-						<a class="auth-button progress-handoff-action" href="/framsteg?tab=insights">Öppna Framsteg</a>
+						<a class="auth-button progress-handoff-action" href="/framsteg?tab=insights">Öppna Återblick</a>
 					</section>
 
 					<section class="auth-panel daily-question-panel" aria-label="En fråga att skriva utifrån">
@@ -1819,6 +1827,17 @@
 							placeholder={hasPromptQuestion ? 'Skriv ditt svar här...' : 'Skriv några ord...'}
 						></textarea>
 
+						<details class="helpful-picker">
+							<summary>Var det något som hjälpte? (valfritt){draftHelpful.length ? ' · ' + draftHelpful.length + ' val' : ''}</summary>
+							<p>Dina val sparas med inlägget när du sparar det. I Återblick kan du se vad du markerat över tid.</p>
+							{#each HELPFUL_REMINDER_OPTIONS as item}
+								<label>
+									<input type="checkbox" autocomplete="off" value={item} bind:group={draftHelpful} />
+									{HELPFUL_REMINDER_LABELS[item]}
+								</label>
+							{/each}
+						</details>
+
 						<!-- Bilduppladdning (valfritt) -->
 						<div class="image-upload-row">
 							{#if draftImagePreviewUrl || draftImageUrl}
@@ -1917,7 +1936,7 @@
 						<section class="auth-panel auth-panel-success">
 							<h2 class="text-base font-semibold">Inlägget är sparat</h2>
 							<p class="mt-2 text-sm">
-								Din text är nu en del av underlaget i Framsteg. När något faktiskt återkommer eller
+								Din text är nu en del av underlaget i Återblick. När något faktiskt återkommer eller
 								förändras visas det där – inte innan.
 							</p>
 							<p class="mt-2 text-sm" data-testid="save-theme-timing">{RECURRING_THEME_TIMING_COPY}</p>
@@ -1925,7 +1944,7 @@
 								<p class="mt-2 text-sm" data-testid="diary-list-refresh-notice">{draftListNotice}</p>
 							{/if}
 							<div class="actions-row mt-3">
-								<a href="/framsteg" class="auth-button primary">Gå till Framsteg</a>
+								<a href="/framsteg" class="auth-button primary">Gå till Återblick</a>
 								{#if !draftListNotice}
 									<button type="button" class="auth-button" onclick={openLatestEntries}>
 										Se inlägget
@@ -1953,7 +1972,7 @@
 							data-testid="linked-entry"
 						>
 							<p class="linked-entry-label auth-muted" id="lankad-anteckning-rubrik">
-								Anteckningen du öppnade från Framsteg
+								Anteckningen du öppnade från Återblick
 							</p>
 							<div class="entry-teaser-meta">
 								<p class="entry-date">{formatDate(linked.created_at)}</p>
@@ -1992,12 +2011,12 @@
 									</button>
 								{/if}
 							{/if}
-							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Framsteg</a>
+							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Återblick</a>
 						</section>
 					{:else if entriesState === 'ready' && linkedPlacement === 'missing'}
 						<section class="auth-panel" data-testid="linked-entry-missing">
 							<p class="text-sm">{LINKED_ENTRY_MISSING_MESSAGE}</p>
-							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Framsteg</a>
+							<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Återblick</a>
 						</section>
 					{/if}
 
@@ -2022,7 +2041,7 @@
 						</section>
 					{:else}
 						<div class="diary-flow" id="senaste-inlagg">
-							<p class="flow-heading auth-muted">
+							<p class="flow-heading auth-muted" tabindex="-1" use:focusRecentEntries>
 								{#if calendarFilterDate}
 									Inlägg för {new Date(calendarFilterDate + 'T00:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })}
 									<button type="button" class="cal-inline-clear" onclick={() => { calendarFilterDate = null; currentPage = 1; }}>
@@ -2104,6 +2123,9 @@
 											</div>
 										{:else}
 											<h3 class="entry-title">{getEntryTitle(entry)}</h3>
+											{#if expandedEntryId === entry.id && readHelpfulTags(entry.tags).length}
+												<p>Det som hjälpte mig · {readHelpfulTags(entry.tags).map(item => HELPFUL_REMINDER_LABELS[item]).join(', ')}</p>
+											{/if}
 											{#if getEntryPromptQuestion(entry)}
 												<div class="entry-prompt-question">
 													<p>Dagens fråga:</p>
@@ -2158,7 +2180,7 @@
 												{expandedEntryId === entry.id ? 'Visa mindre' : 'Läs vidare'}
 											</button>
 											{#if linkedPlacement === 'list' && isLinkedEntry(entry.id)}
-												<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Framsteg</a>
+												<a class="linked-entry-back" href={progressBackHref}>Tillbaka till Återblick</a>
 											{/if}
 
 											<div class="entry-actions">
@@ -2285,6 +2307,11 @@
 </dialog>
 
 <style>
+	.helpful-picker summary { padding: 0.8rem 0; cursor: pointer; }
+	.helpful-picker label { display: flex; align-items: center; gap: 0.65rem; min-height: 44px; cursor: pointer; }
+	.helpful-picker input { width: 1.15rem; height: 1.15rem; }
+	.helpful-picker :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
 	.diary-leave-dialog {
 		width: min(calc(100% - 2rem), 28rem);
 		max-height: calc(100dvh - 2rem);
@@ -3327,6 +3354,7 @@
 	}
 
 	.flow-heading {
+		scroll-margin-top: 7rem;
 		margin: 0.1rem 0 0;
 		font-size: 0.82rem;
 	}

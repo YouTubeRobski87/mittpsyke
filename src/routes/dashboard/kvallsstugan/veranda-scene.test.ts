@@ -54,7 +54,7 @@ describe('Kvällstugans veranda', () => {
 	it('låter hasVeranda styra åtkomsten, utan egen eligibility', () => {
 		expect(route).toContain('const hasVeranda = $derived(interiorMemory.hasVeranda)');
 		// Dörren renderas inte utan behörighet ...
-		expect(route).toContain('{#if hasVeranda && !isVerandaView}');
+		expect(route).toContain('{#if !isChristmas && hasVeranda && !isVerandaView}');
 		// ... och vybytet vägrar även om något annat skulle anropa det.
 		expect(route).toContain("if (next === 'veranda' && !hasVeranda) return;");
 		// Förlorad behörighet tar alltid användaren inomhus igen.
@@ -121,10 +121,23 @@ describe('Kvällstugans veranda', () => {
    mot +page.svelte kan vara grön medan dörren aldrig når DOM:en - de här testerna
    kan bara passera om markupen faktiskt produceras. */
 describe('Verandadörren i renderad markup', () => {
-	const pageData = (hasVeranda: boolean) => ({
+	const pageData = (hasVeranda: boolean, instant = '2026-11-30T22:59:59Z') => ({
 		progressCompanion: null,
 		companionDaily: null,
+		sceneStartedAt: Date.parse(instant),
 		interiorMemory: { hasBook: true, hasRug: true, hasBlanket: true, hasVeranda }
+	});
+
+	it.each([
+		['2026-11-30T22:59:59Z', 'cabin-veranda-evening-v1', 'christmas-cabin-veranda'],
+		['2026-11-30T23:00:00Z', 'christmas-cabin-veranda', 'cabin-veranda-evening-v1'],
+		['2026-12-31T23:00:00Z', 'cabin-veranda-evening-v1', 'christmas-cabin-veranda']
+	])('väljer rätt responsiva verandabilder vid %s', (instant, expected, other) => {
+		const { body } = render(Page, { props: { data: pageData(true, instant) } });
+		for (const suffix of ['', '-800', '-1200']) {
+			expect(body).toContain(`${expected}${suffix}.webp`);
+			expect(body).not.toContain(`${other}${suffix}.webp`);
+		}
 	});
 
 	it('renderar ingen väg ut när hasVeranda är false', () => {

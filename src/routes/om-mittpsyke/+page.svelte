@@ -79,7 +79,7 @@
 					<span class="step-number" aria-hidden="true">2</span>
 					<div>
 						<h3>Spara det du vill.</h3>
-						<p>Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto kan du spara det du väljer och följa mönster över tid.</p>
+						<p>Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.</p>
 					</div>
 				</li>
 				<li>
@@ -93,7 +93,7 @@
 					<span class="step-number" aria-hidden="true">4</span>
 					<div>
 						<h3>Se vad som återkommer.</h3>
-						<p>Dina egna ord sammanställda i Framsteg – ingen mätning av hur du sköter dig.</p>
+						<p>Dina egna ord sammanställda i Återblick – ingen mätning av hur du sköter dig.</p>
 					</div>
 				</li>
 			</ol>
@@ -107,7 +107,7 @@
 					<h3>Dagboken</h3>
 					<p>
 						Där du skriver, kort eller långt. Det du sparar samlas i Mitt Hem och är underlaget när
-						Framsteg visar vad som återkommer.
+						Återblick visar vad som återkommer.
 					</p>
 				</article>
 				<article class="part">
@@ -158,8 +158,9 @@
 		<section class="section" aria-labelledby="privacy-title">
 			<h2 id="privacy-title">Integritet och kontroll</h2>
 			<ul>
-				<li><strong>Utan konto:</strong> {dataflowCopy.anonymousDiary.short}</li>
-				<li><strong>Med konto:</strong> bara det du själv väljer att spara sparas.</li>
+				<li><strong>Dagbok utan konto:</strong> {dataflowCopy.anonymousDiary.storage} {dataflowCopy.anonymousDiary.transfer}</li>
+				<li><strong>Chatt utan konto:</strong> {dataflowCopy.guestChat.aiTransfer} {dataflowCopy.guestChat.retention}</li>
+				<li><strong>Med konto:</strong> {dataflowCopy.savedDiary.storage} {dataflowCopy.accountChat.storage}</li>
 				<li><strong>AI i dagboken:</strong> {dataflowCopy.savedDiary.aiTransfer}</li>
 				<li>Du kan exportera din data och radera ditt konto i Inställningar.</li>
 			</ul>
@@ -177,7 +178,7 @@
 			</p>
 			<p>
 				Guiderna skrivs och uppdateras löpande av Robert. De är inte medicinskt granskade, och externa
-				källor som 1177 och Folkhälsomyndigheten anges i varje guide. Hittar du ett fel? Hör av dig.
+				källor som används anges på respektive sida. Hittar du ett fel? Hör av dig.
 			</p>
 			<p>
 				MittPsyke kan också erbjudas frivilligt via organisationer och föreningar.

@@ -279,6 +279,19 @@ describe('Kvällar över tid - jämförelse mellan perioder', () => {
 		);
 	}
 
+	it('väger sex av tjugo mot fyra av sex och redovisar båda nämnarna', () => {
+		const current = Array.from({ length: 20 }, (_, i) => row(
+			new Date(Date.UTC(2026, 8, 19 - i)).toISOString().slice(0, 10),
+			i < 6 ? 'loneliness' : ['tomorrow', 'racing_thoughts', 'body_anxiety', 'other'][i % 4]
+		));
+		const previous = Array.from({ length: 6 }, (_, i) =>
+			row(`2026-08-${10 + i}`, i < 4 ? 'loneliness' : 'tomorrow'));
+		const change = build([...previous, ...current]).observations.find(item => item.id === 'change');
+		expect(change?.text).toContain('mer sällan');
+		expect(change?.basis).toContain('6 av 20');
+		expect(change?.basis).toContain('4 av 6');
+	});
+
 	it('jämför inte när föregående period är tom', () => {
 		const view = acrossPeriods([]);
 
@@ -420,12 +433,12 @@ describe('Kvällar över tid - integritet och språk', () => {
 
 	it('hämtar inte kolumnen thought i serverfrågan', () => {
 		const source = readFileSync(join(process.cwd(), 'src/lib/server/evening-checkin.ts'), 'utf8');
-		const select = source.match(/\.select\('theme_id, parking_bucket, checkin_date'\)/);
+		const select = source.match(/\.select\('theme_id, parking_bucket, checkin_date', \{ count: 'exact' \}\)/);
 
 		expect(select).not.toBeNull();
 		// Mönsterläsningen får bara ha de tre strukturfälten i sin kolumnlista.
 		const patternFunction = source.slice(source.indexOf('export async function loadEveningPatternRows'));
-		expect(patternFunction.slice(0, patternFunction.indexOf('}'))).not.toContain('thought');
+		expect(patternFunction.slice(0, patternFunction.indexOf('\n}'))).not.toContain('thought');
 	});
 
 	it('använder varken diagnosspråk, bedömning eller orsak', () => {

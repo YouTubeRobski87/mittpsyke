@@ -94,10 +94,22 @@ describe('server-owned diary AI consent', () => {
 
 		expect(reflectResponse.status).toBe(200);
 		expect(checkinResponse.status).toBe(200);
-		expect(mocks.hasDiaryAiConsent).toHaveBeenCalledTimes(2);
+		expect(mocks.hasDiaryAiConsent).toHaveBeenCalledTimes(6);
 		expect(mocks.hasDiaryAiConsent).toHaveBeenNthCalledWith(1, {}, 'user-1');
-		expect(mocks.hasDiaryAiConsent).toHaveBeenNthCalledWith(2, {}, 'user-1');
+		for (let call = 2; call <= 6; call++) {
+			expect(mocks.hasDiaryAiConsent).toHaveBeenNthCalledWith(call, {}, 'user-1');
+		}
 		expect(mocks.generateAIText).toHaveBeenCalledTimes(2);
+	});
+
+	it('blocks model start if check-in consent disappears after initial validation', async () => {
+		mocks.hasDiaryAiConsent.mockResolvedValueOnce(true).mockResolvedValue(false);
+		const response = await checkinReflectionPost({
+			request: checkinRequest()
+		} as Parameters<typeof checkinReflectionPost>[0]);
+
+		expect(response.status).toBe(403);
+		expect(mocks.generateAIText).not.toHaveBeenCalled();
 	});
 
 	it('blocks a request with no server row before any provider call', async () => {

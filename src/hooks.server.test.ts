@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('$env/dynamic/public', () => ({ env: {} }));
 
 const {
+	securityHeaders,
 	legacyPathRedirects,
 	legacyPageRedirects,
 	dedupeMetaDescriptions,
@@ -118,5 +119,134 @@ describe('dedupeMetaDescriptions', () => {
 	it('lämnar sidor med en enda metabeskrivning orörda', () => {
 		const html = '<meta name="description" content="Bara en"/>';
 		expect(dedupeMetaDescriptions(html)).toBe(html);
+	});
+});
+
+describe('cachegräns för personliga svar', () => {
+	const publicCache = 'public, max-age=300, s-maxage=3600';
+
+	async function probe(id: string, status = 200, cookie = '', data = false, privateLayout = false) {
+		const url = new URL('https://example.test' + id + (data ? '/__data.json' : ''));
+		const response = new Response(null, { status, headers: { 'cache-control': publicCache } });
+		if (status === 303) response.headers.set('location', '/login');
+		return securityHeaders({
+			event: {
+				url, route: { id }, locals: { privateLayout }, request: new Request(url),
+				cookies: { getAll: () => cookie ? [{ name: cookie, value: 'synthetic' }] : [] }
+			} as never,
+			resolve: async () => response
+		});
+	}
+
+	it.each([
+		'/', '/dagbok/checkin', '/dashboard/kvallsstugan', '/api/layout-summary',
+		'/framsteg', '/chat', '/spegelvattnet', '/avregistrera',
+		'/api/chat', '/api/diary/heatmap', '/insikter', '/installningar',
+		'/admin', '/analys', '/skriv'
+	])(
+		'skyddar %s vid direktbesök och datahämtning', async (id) => {
+			for (const data of [false, true]) {
+				expect((await probe(id, 200, '', data)).headers.get('cache-control')).toBe('private, no-store');
+			}
+		}
+	);
+
+	it.each([303, 401, 403, 500])('skyddar även status %i', async (status) => {
+		const response = await probe('/dagbok/checkin', status);
+		expect(response.status).toBe(status);
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		if (status === 303) expect(response.headers.get('location')).toBe('/login');
+	});
+
+	it('skyddar set-cookie-svar oavsett route', async () => {
+		const url = new URL('https://example.test/blogg');
+		const response = new Response(null, { status: 200, headers: { 'cache-control': publicCache, 'set-cookie': 'sb-test=x; Path=/' } });
+		const result = await securityHeaders({
+			event: {
+				url, route: { id: '/blogg' }, locals: { privateLayout: false }, request: new Request(url),
+				cookies: { getAll: () => [] }
+			} as never,
+			resolve: async () => response
+		});
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('skyddar authorization-header-anrop', async () => {
+		const url = new URL('https://example.test/blogg');
+		const response = new Response(null, { status: 200, headers: { 'cache-control': publicCache } });
+		const result = await securityHeaders({
+			event: {
+				url, route: { id: '/blogg' }, locals: { privateLayout: false },
+				request: new Request(url, { headers: { authorization: 'Bearer test' } }),
+				cookies: { getAll: () => [] }
+			} as never,
+			resolve: async () => response
+		});
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('skiljer gäst från session i den gemensamma layouten', async () => {
+		expect((await probe('/blogg', 200, '', false, true)).headers.get('cache-control')).toBe('private, no-store');
+		for (const name of ['sb-test-auth-token.0', 'mittpsyke_sign_up_completed']) {
+			expect((await probe('/blogg', 200, name)).headers.get('cache-control')).toBe('private, no-store');
+		}
+		for (const path of ['/blogg', '/chatta-anonymt', '/dagbokstips']) {
+			expect((await probe(path)).headers.get('cache-control')).toBe(publicCache);
+		}
+	});
+
+	it('bevarar publik cachning på statiska sidor', async () => {
+		for (const path of ['/blogg', '/om-mittpsyke', '/guider', '/angest', '/depression', '/kontakt-och-villkor']) {
+			const result = await probe(path);
+			expect(result.headers.get('cache-control')).toBe(publicCache);
+		}
+	});
+
+	it('gästsamtyckescookien triggar inte no-store ensam', async () => {
+		const result = await probe('/blogg', 200, 'mittpsyke_chat_consent');
+		expect(result.headers.get('cache-control')).toBe(publicCache);
+	});
+
+	it('autentiserad på publik sida skyddas via sb-cookie', async () => {
+		const result = await probe('/blogg', 200, 'sb-auth-token.0');
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('autentiserad på publik sida skyddas via privateLayout', async () => {
+		const result = await probe('/blogg', 200, '', false, true);
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('sessionssvar med set-cookie under resolve skyddas', async () => {
+		const url = new URL('https://example.test/blogg');
+		const result = await securityHeaders({
+			event: {
+				url, route: { id: '/blogg' }, locals: { privateLayout: false },
+				request: new Request(url),
+				cookies: { getAll: () => [] }
+			} as never,
+			resolve: async () => {
+				const r = new Response(null, { status: 200, headers: { 'cache-control': publicCache } });
+				r.headers.set('set-cookie', 'sb-refresh=new-token; Path=/; HttpOnly');
+				return r;
+			}
+		});
+		expect(result.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	it('två olika sb-cookies ger båda no-store', async () => {
+		for (const name of ['sb-auth-token.0', 'sb-another-project.0']) {
+			const result = await probe('/blogg', 200, name);
+			expect(result.headers.get('cache-control')).toBe('private, no-store');
+		}
+	});
+
+	it('__data.json-endpoints behandlas likadant', async () => {
+		for (const path of ['/dagbok/checkin', '/framsteg', '/spegelvattnet']) {
+			const result = await probe(path, 200, '', true);
+			expect(result.headers.get('cache-control')).toBe('private, no-store');
+		}
+		const publicData = await probe('/blogg', 200, '', true);
+		expect(publicData.headers.get('cache-control')).toBe(publicCache);
 	});
 });

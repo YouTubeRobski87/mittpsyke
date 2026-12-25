@@ -5,8 +5,10 @@ import type { ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createServer, type ViteDevServer } from 'vite';
+import { chromium } from 'playwright-core';
+import type { ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createIsolatedKitServer } from './support/isolated-kit-server';
 
 const chromePath = process.env.CHROME_BIN ?? (process.platform === 'win32'
 	? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -33,7 +35,7 @@ const fixture = {
 
 const clientMock = `
 	const fixture = ${JSON.stringify(fixture)};
-	export function fixtureClient(signedOut) {
+	export function fixtureClient(signedOut, hasEntry = false) {
 		const session = signedOut ? null : fixture;
 		return {
 			auth: {
@@ -57,9 +59,12 @@ const clientMock = `
 			},
 			from: (table) => {
 				const fail = typeof window !== 'undefined' && window.testListFails && table === 'diary';
+				const rows = hasEntry && table === 'diary'
+					? [{ id: 'test-entry', text: 'Syntetisk anteckning', created_at: '2026-01-01T10:00:00Z' }]
+					: [];
 				let query;
 				query = new Proxy({}, { get: (_, key) => key === 'then'
-					? (next) => Promise.resolve({ data: [], error: fail ? { message: 'Synthetic list error' } : null, count: 0 }).then(next)
+					? (next) => Promise.resolve({ data: rows, error: fail ? { message: 'Synthetic list error' } : null, count: rows.length }).then(next)
 					: () => query });
 				return query;
 			}
@@ -130,6 +135,8 @@ const button = (label: string) => evaluate(`(() => {
 })()`, true);
 const value = (selector = field) => evaluate<string>(`document.querySelector(${JSON.stringify(selector)})?.value`);
 const openDialog = () => evaluate<boolean>('Boolean(document.querySelector("dialog[open]"))');
+const waitForGuestRecovery = () =>
+	until(() => evaluate<boolean>("document.activeElement?.matches('#guest-entry .prompt-primary-action')"), 'focused guest draft recovery');
 const waitForDialog = () => until(openDialog, 'discard dialog');
 const waitForEditor = () => until(() => evaluate(`Boolean(document.querySelector('${field}'))`), 'editor');
 const bodyIncludes = (label: string) => evaluate<boolean>('document.body?.innerText.includes(' + JSON.stringify(label) + ')');
@@ -158,15 +165,16 @@ function reply(index: number, status: number, body: object) {
 beforeAll(async () => {
 	expect(existsSync(chromePath), 'Set CHROME_BIN to a local Chrome installation').toBe(true);
 	profile = await mkdtemp(join(tmpdir(), 'mittpsyke-diary-browser-'));
-	server = await createServer({
-		envDir: profile,
-		logLevel: 'error',
-		server: { host: '127.0.0.1', port: 0 },
-		optimizeDeps: { entries: [
+	// Egen cache, egna genererade SvelteKit-filer och ingen HMR: andra
+	// testservrar kan inte utlösa en omladdning mitt i skrivandet, och den här
+	// servern skriver inte i repots .svelte-kit. Testets egna reload är kvar.
+	({ server, base } = await createIsolatedKitServer({
+		tempDir: profile,
+		optimizeEntries: [
 			'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/routes/dagbok/checkin/+page.svelte',
 			'src/routes/chat/+page.svelte',
 			'src/routes/dagbok/+page.svelte', 'src/routes/integritet/+page.svelte', 'src/routes/login/+page.svelte'
-		] },
+		],
 		plugins: [{
 			name: 'diary-browser-fixtures',
 			enforce: 'pre',
@@ -176,7 +184,7 @@ beforeAll(async () => {
 				if (path.endsWith('/src/hooks.server.ts')) {
 					return `import { fixtureClient } from './lib/supabase';
 						export const handle = ({ event, resolve }) => {
-							event.locals.supabase = fixtureClient(event.cookies.get('test-signed-out') === 'yes');
+							event.locals.supabase = fixtureClient(event.cookies.get('test-signed-out') === 'yes', event.cookies.get('test-entry') === 'yes');
 							return resolve(event);
 						};`;
 				}
@@ -195,11 +203,7 @@ beforeAll(async () => {
 				});
 			}
 		}]
-	});
-	await server.listen();
-	const address = server.httpServer?.address();
-	if (!address || typeof address === 'string') throw new Error('Local Vite server unavailable');
-	base = 'http://127.0.0.1:' + address.port;
+	}));
 	chrome = spawn(chromePath, [
 		'--headless=new', '--no-sandbox', '--disable-background-networking', '--no-first-run',
 		'--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'
@@ -350,6 +354,12 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	nativeDialogs = 0;
 	await edit();
 	await type();
+	await click('.helpful-picker summary');
+	const music = '.helpful-picker input[value="music"]';
+	expect(await evaluate("document.querySelectorAll('.helpful-picker input:checked').length")).toBe(0);
+	await evaluate(`document.querySelector('${music}').focus()`);
+	await key(' ', 32);
+	await until(() => evaluate(`document.querySelector('${music}').checked`), 'helpful choice');
 	await evaluate(`document.querySelector('#draft-mood').value = '7';
 		document.querySelector('#draft-mood').dispatchEvent(new Event('input', { bubbles: true }));
 		window.testSessionGate = new Promise(resolve => window.releaseTestSession = resolve);
@@ -370,17 +380,20 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	expect(await value()).toBe(text);
 	await evaluate('window.releaseTestSession()');
 	await until(() => posts.length === 1, 'first POST');
-	expect(posts[0].body).toMatchObject({ text, mood: '7', image_url: null, video_path: null });
+	expect(posts[0].body).toMatchObject({ text, mood: '7', tags: ['mp:helpful:v1:music'], image_url: null, video_path: null });
 	await click('.editor-primary');
 	expect(await value()).toBe(text);
 	reply(0, 500, { success: false, error: 'Syntetiskt sparfel' });
 	await until(() => bodyIncludes('Syntetiskt sparfel'), 'known failure');
 	expect(await value()).toBe(text);
 	expect(await value('#draft-mood')).toBe('7');
+	expect(await evaluate(`document.querySelector('${music}').checked`)).toBe(true);
+	await click(music);
 	expect(await evaluate(`document.querySelector('${field}').matches(':disabled')`)).toBe(false);
 	await button('Spara inlägg');
 	await until(() => posts.length === 2, 'second POST');
 	// Skicka ofullständigt svar så att Chrome får avbrottet efter svarshuvudena.
+	expect(posts[1].body).not.toHaveProperty('tags');
 	const interrupted = posts[1].response;
 	interrupted.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': 999 });
 	interrupted.write('{"success":');
@@ -389,6 +402,7 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	await until(() => bodyIncludes('Vi kunde inte bekräfta om inlägget sparades.'), 'unknown outcome');
 	expect(await value()).toBe(text);
 	expect(posts).toHaveLength(2);
+	await click(music);
 	await evaluate('window.testListFails = true');
 	await button('Spara inlägg');
 	await until(() => posts.length === 3, 'third POST');
@@ -397,6 +411,7 @@ it('låser före och efter POST, hanterar dubbelklick, fel, okänt utfall och se
 	await until(() => bodyIncludes('Inlägget är sparat'), 'save receipt');
 	await until(() => evaluate(`Boolean(document.querySelector('[data-testid="diary-list-refresh-notice"]'))`), 'list refresh notice');
 	expect(await value()).toBe('');
+	expect(await evaluate("document.querySelectorAll('.helpful-picker input:checked').length")).toBe(0);
 	expect(await bodyIncludes('Syntetiskt sparfel')).toBe(false);
 	expect(await evaluate(`Object.values(localStorage).some(value => value.includes(${JSON.stringify(text)}))`)).toBe(false);
 	await click('footer a[href="/integritet"]');
@@ -462,7 +477,7 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 	await type(text, 'textarea');
 	await until(() => evaluate(`localStorage.getItem('mittpsyke_guest_entry') === ${JSON.stringify(text)}`), 'guest autosave');
 	await cdp('Page.reload');
-	await until(() => bodyIncludes('Fortsätt där jag var'), 'guest recovery');
+	await waitForGuestRecovery();
 	await button('Fortsätt där jag var');
 	await until(async () => await value('textarea') === text, 'restored guest text');
 	expect(await value('textarea')).toBe(text);
@@ -470,38 +485,105 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 }, 45000);
 
 
-it('låter gästen skriva direkt från startsidan och hitta tillbaka till utkastet på mobil och dator', async () => {
-	const guestField = '#guest-entry textarea';
-	const sentence = 'I dag gick jag till biblioteket.';
-	await evaluate("document.cookie = 'test-signed-out=yes; path=/'");
-	for (const [width, height] of [[390, 844], [1440, 900]]) {
-		await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+it.each([
+	{ width: 390, height: 844 },
+	{ width: 1440, height: 900 }
+])('låter gästen skriva direkt och återuppta två separata inlägg vid $width px', async ({ width, height }) => {
+	// Egen session per bredd så att föregående sidas sista autosparning inte
+	// kan fylla på historiken efter att nästa scenario har börjat.
+	const browser = await chromium.launch({ executablePath: chromePath });
+	try {
+		const context = await browser.newContext({
+			baseURL: base, viewport: { width, height }, isMobile: width < 600
+		});
+		await context.route('**/*', route =>
+			new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+		await context.addCookies([{ name: 'test-signed-out', value: 'yes', url: base }]);
+		const page = await context.newPage();
+		page.setDefaultTimeout(15000);
+		const editor = page.locator('#guest-entry textarea');
+		const resume = page.getByRole('button', { name: 'Fortsätt där jag var', exact: true });
+		const history = page.locator('#guest-entry .local-history-item');
+		const first = 'I dag gick jag till biblioteket.';
+		const second = 'En annan anteckning.';
+
+		async function writeAndWaitForSave(sentence: string) {
+			await editor.fill(sentence);
+			expect(await editor.inputValue()).toBe(sentence);
+			await page.waitForFunction(expected =>
+				localStorage.getItem('mittpsyke_guest_entry') === expected, sentence);
+		}
+
+		await page.goto('/');
+		await page.locator('.hero-actions .cta-primary').click();
+		await page.waitForFunction(() => {
+			const field = document.querySelector('#guest-entry textarea');
+			const header = document.querySelector('.site-header');
+			if (!field || !header || field !== document.activeElement) return false;
+			const rect = field.getBoundingClientRect();
+			return rect.top >= header.getBoundingClientRect().bottom && rect.bottom <= visualViewport!.height
+				&& document.documentElement.scrollWidth <= innerWidth;
+		});
+		await writeAndWaitForSave(first);
+		await page.reload();
+		await page.locator('#guest-entry .prompt-primary-action:focus').waitFor();
+		expect(await editor.count()).toBe(0);
+		expect(await page.locator('body').innerText()).not.toContain(first);
+		await resume.click();
+		expect(await editor.inputValue()).toBe(first);
+
+		await page.goto('/dagbok');
+		await page.getByRole('link', { name: 'Fortsätt med utkastet', exact: true }).click();
+		await page.locator('#guest-entry .prompt-primary-action:focus').waitFor();
+		await page.getByRole('button', { name: 'Börja på nytt', exact: true }).click();
+		await page.locator('#guest-entry textarea:focus').waitFor();
+		expect(await editor.inputValue()).toBe('');
+		expect(await history.count()).toBe(1);
+		await writeAndWaitForSave(second);
+		await history.nth(1).waitFor();
+		expect(await history.count()).toBe(2);
+
+		// En omladdning skiljer beständig historik från två tillfälliga rader i vyn.
+		await page.reload();
+		await resume.click();
+		expect(await editor.inputValue()).toBe(second);
+		expect(await history.count()).toBe(2);
+		await history.last().click();
+		expect(await editor.inputValue()).toBe(first);
+
+		await page.goto('/');
+		await page.locator('.hero-chat-choice a[href="/chat"]').click();
+		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
+		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
+
+		await page.goto('/');
+		await page.locator('.evening-actions a').click();
+		await page.waitForURL(url => url.pathname === '/login' &&
+			url.searchParams.get('redirect') === '/dashboard/kvallsstugan');
+	} finally {
+		await browser.close();
+	}
+}, 90000);
+
+it('leder från Mitt Hem till anteckningarna utan att visa text på startsidan', async () => {
+	await evaluate("document.cookie = 'test-signed-out=no; path=/'; document.cookie = 'test-entry=yes; path=/'");
+	for (const width of [320, 390, 1440]) {
+		await cdp('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: width < 600 });
 		await go('/');
-		await evaluate('localStorage.clear()');
-		await until(() => bodyIncludes('Chatta med AI'), 'public home');
-		await click('.hero-actions .cta-primary');
-		await until(() => evaluate(`document.activeElement === document.querySelector('${guestField}')`), 'focused guest field');
+		await until(() => evaluate("window.testHydrated && document.querySelector('.diary-actions .signal-link') !== null"), 'home ready');
+		expect(await bodyIncludes('Syntetisk anteckning')).toBe(false);
+		expect(await evaluate("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
+		await evaluate("document.querySelector('.diary-actions .primary-action').focus()");
+		await key('Tab', 9);
+		expect(await evaluate("document.activeElement?.matches('.diary-actions .signal-link')")).toBe(true);
+		expect(await evaluate("getComputedStyle(document.activeElement).outlineStyle")).not.toBe('none');
+		await click('.diary-actions .signal-link');
+		await until(() => evaluate("document.activeElement?.matches('#senaste-inlagg .flow-heading')"), 'focused diary heading');
 		await until(() => evaluate(`(() => {
 			const rect = document.activeElement.getBoundingClientRect();
-			const header = document.querySelector('.site-header').getBoundingClientRect();
-			return rect.top >= header.bottom && rect.bottom <= visualViewport.height
-				&& document.documentElement.scrollWidth <= innerWidth;
-		})()`), `visible guest field at ${width}px`);
-		await cdp('Input.insertText', { text: sentence });
-		await until(() => evaluate(`localStorage.getItem('mittpsyke_guest_entry') === ${JSON.stringify(sentence)}`), 'guest draft saved');
-		await cdp('Page.reload');
-		await until(() => bodyIncludes('Fortsätt där jag var'), 'guest draft recovery');
-		await button('Fortsätt där jag var');
-		await until(async () => await value(guestField) === sentence, 'restored sentence');
-
-		await go('/');
-		await click('.hero-chat-choice a[href="/chat"]');
-		await until(() => evaluate("location.pathname === '/chat'"), 'guest chat route');
-		await until(() => bodyIncludes('Jag samtycker och vill fortsätta'), 'guest chat consent');
-
-		await go('/');
-		await click('.evening-actions a');
-		await until(() => evaluate(`location.pathname === '/login' &&
-			new URLSearchParams(location.search).get('redirect') === '/dashboard/kvallsstugan'`), 'evening check-in login');
+			return rect.top >= document.querySelector('.site-header').getBoundingClientRect().bottom
+				&& rect.bottom <= visualViewport.height;
+		})()`), 'visible diary heading');
+		expect(await bodyIncludes('Syntetisk anteckning')).toBe(true);
 	}
 }, 90000);

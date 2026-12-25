@@ -29,7 +29,7 @@
 		<ul>
 			<li>Vissa tekniska funktioner behövs för att sidan, konto och inställningar ska fungera.</li>
 			<li>Google Analytics används bara när du har godkänt analys i cookieinställningarna.</li>
-			<li>Ahrefs Web Analytics används för cookie-fri, samlad webbstatistik först efter ditt analyssamtycke.</li>
+			<li>Rampify används för cookie-fri webbstatistik först efter ditt analyssamtycke.</li>
 			<li>Du kan ändra ditt val genom att öppna cookieinställningarna igen.</li>
 		</ul>
 	</section>
@@ -48,8 +48,8 @@
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Analysverktyg</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Google Analytics och Ahrefs Web Analytics aktiveras först när du har godkänt analys.
-		Ahrefs används utan cookies men behandlar ändå teknisk användningsdata för samlad webbstatistik.
+		Google Analytics och Rampify aktiveras först när du har godkänt analys.
+		Rampify används utan cookies men behandlar ändå teknisk användningsdata för webbstatistik.
 	</p>
 	<section class="provider-card" aria-label="Google Analytics">
 		<h3 class="text-base font-semibold mt-0 mb-2">Google Analytics</h3>
@@ -60,13 +60,13 @@
 			<li><strong>Samtycke:</strong> krävs.</li>
 		</ul>
 	</section>
-	<section class="provider-card mt-3" aria-label="Ahrefs Web Analytics">
-		<h3 class="text-base font-semibold mt-0 mb-2">Ahrefs Web Analytics</h3>
+	<section class="provider-card mt-3" aria-label="Rampify">
+		<h3 class="text-base font-semibold mt-0 mb-2">Rampify</h3>
 		<ul>
-			<li><strong>Syfte:</strong> samlad statistik om trafik och sidvisningar.</li>
-			<li><strong>När det aktiveras:</strong> först efter att du godkänt analys.</li>
-			<li><strong>Typ av data:</strong> sid-URL, referrer och teknisk användningsdata som sammanställs utan cookies enligt Ahrefs standardinställning.</li>
-			<li><strong>Samtycke:</strong> krävs i MittPsyke även om Ahrefs inte sätter analyscookies.</li>
+			<li><strong>Syfte:</strong> statistik om trafik, trafikkällor och vilka sidor besök börjar på.</li>
+			<li><strong>När det aktiveras:</strong> först efter att du godkänt analys. Laddas aldrig på chatten, sökningen eller QR-sidan.</li>
+			<li><strong>Typ av data:</strong> sidans adress och titel, referrer, skärmbredd, webbläsarens språk, webbläsarens namn och version, plattform och om det är en mobil, om webbläsaren styrs automatiskt, hur länge sidan är synlig och när du först interagerar med den, adressen till länkar du klickar på till andra webbplatser, en händelse när ett konto skapas (bara att det hände, utan e-post eller annan uppgift om dig) och teknisk användningsdata, som IP-adressen som följer med varje anrop. Ett slumpmässigt sessions-id och, när ett konto skapas, ett slumpmässigt konverterings-id lagras i sessionStorage och försvinner när fliken stängs.</li>
+			<li><strong>Samtycke:</strong> krävs i MittPsyke även om Rampify inte sätter cookies.</li>
 		</ul>
 	</section>
 
@@ -94,7 +94,7 @@
 		<section class="provider-card" aria-label="OpenAI">
 			<h3 class="text-base font-semibold mt-0 mb-2">OpenAI</h3>
 			<p>AI-funktioner som chatt, chattens AI-minne, reflektioner och vissa dagboksrelaterade svar.</p>
-			<p>Kan behandla text du skickar till AI-funktioner. Hur länge OpenAI behåller den texten styrs av OpenAI:s egna villkor för deras API.</p>
+			<p>Kan behandla text du skickar till AI-funktioner. Hur länge OpenAI behåller uppgifterna beror på deras API-villkor och inställningarna för tjänsten.</p>
 			<p>Företaget har sitt säte i USA, och texten kan behandlas utanför EU.</p>
 		</section>
 		<section class="provider-card" aria-label="Anthropic">
@@ -103,10 +103,9 @@
 			<p>Kan behandla den text du aktivt skickar efter att du har gett samtycke för funktionen.</p>
 			<p>Företaget har sitt säte i USA, och texten kan behandlas utanför EU.</p>
 		</section>
-		<section class="provider-card" aria-label="Soro">
-			<h3 class="text-base font-semibold mt-0 mb-2">Soro</h3>
-			<p>Används för att hämta bloggartiklar från Soro-integrationen. Artiklarnas bilder laddas direkt från Soros bildlagring.</p>
-			<p>Soro används inte som analysverktyg i MittPsykes cookie-samtycke.</p>
+		<section class="provider-card" aria-label="Tidigare leverantör: Soro">
+			<h3 class="text-base font-semibold mt-0 mb-2">Soro (tidigare leverantör)</h3>
+			<p>Soro användes för att leverera bloggartiklar och bilder. Artiklarna och bilderna levereras nu från MittPsyke.</p>
 		</section>
 		<section class="provider-card" aria-label="Webbläsarens taligenkänning">
 			<h3 class="text-base font-semibold mt-0 mb-2">Webbläsarens taligenkänning</h3>
@@ -123,10 +122,10 @@
 			<p>Analys och statistik om hur webbplatsen används, om du samtycker.</p>
 			<p>Kan behandla teknisk användningsdata och sidvisningar.</p>
 		</section>
-		<section class="provider-card" aria-label="Ahrefs Web Analytics">
-			<h3 class="text-base font-semibold mt-0 mb-2">Ahrefs Web Analytics</h3>
-			<p>Cookie-fri, samlad statistik om trafik och sidvisningar.</p>
-			<p>Används för att följa webbplatsens användning och verifiera installationen i Ahrefs.</p>
+		<section class="provider-card" aria-label="Rampify">
+			<h3 class="text-base font-semibold mt-0 mb-2">Rampify</h3>
+			<p>Cookie-fri statistik om trafik och sidvisningar, om du samtycker.</p>
+			<p>Uppgifterna kan behandlas utanför EU/EES enligt Rampifys egen integritetspolicy.</p>
 		</section>
 	</div>
 

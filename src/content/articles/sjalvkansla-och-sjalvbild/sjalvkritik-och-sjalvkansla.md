@@ -1,9 +1,8 @@
 ---
 type: article
-title: Självkritik och självkänsla – när du aldrig känner dig tillräcklig
-description: Om hur hård självkritik, låg självkänsla, jämförelse med andra och
-  höga prestationskrav hänger ihop, och varför känslan av att inte duga sitter
-  kvar även när du gör bra ifrån dig.
+title: Självkritisk? Så hänger självkritik och självkänsla ihop
+description: Vad betyder det att vara självkritisk? Läs om hur hård självkritik,
+  jämförelse och höga krav påverkar självkänslan, och vad som brukar lätta.
 image: /uploads/sjalvkritik-och-sjalvkansla.webp
 imageAlt: En person sitter på en klippa och ser ut över en dimmig floddal i lågt solljus.
 date: 2026-08-07
@@ -33,7 +32,7 @@ relatedArticles:
     url: https://mittpsyke.se/blogg/amne/sjalvkansla-och-sjalvbild/aldrig-tillracklig
 draft: false
 ---
-# Självkritik och självkänsla – när du aldrig känner dig tillräcklig
+# Självkritisk? Så hänger självkritik och självkänsla ihop
 
 Du gör klart något du jobbat länge med. I några sekunder känns det bra. Sedan kommer tanken: det där kunde varit bättre. Andra hade gjort det snabbare. Nästa gång måste jag skärpa mig.
 

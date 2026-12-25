@@ -6,6 +6,7 @@ import {
 	CHECKIN_REFLECTION_FALLBACK
 } from '$lib/server/ai/checkin-reflection';
 import { generateAIText } from '$lib/server/ai/text-generation';
+import { consumeAIQuota } from '$lib/server/ai-quota';
 import { createServiceClient, createTokenClient } from '$lib/server/supabase-admin';
 import { hasDiaryAiConsent } from '$lib/server/diary-ai-consent';
 
@@ -131,8 +132,20 @@ export const POST: RequestHandler = async ({ request }) => {
 	const guard = resolveDeterministicRiskGuard(userMessage);
 	if (guard) return json({ success: true, reflection: guard.reply, crisis: true });
 
+	if (!(await hasDiaryAiConsent(serviceClient, user.id))) {
+		return errorResponse('Consent required for sensitive diary AI features.', 403);
+	}
+
+	// Delat kostnadsskydd per konto. Vid nådd gräns ges reservtexten.
+	if (!(await consumeAIQuota({ kind: 'user', id: user.id })).allowed) {
+		return json({ success: true, reflection: CHECKIN_REFLECTION_FALLBACK });
+	}
+
 	try {
-		const result = await generateAIText(buildCheckinReflectionRequest(userMessage));
+		const result = await generateAIText({ ...buildCheckinReflectionRequest(userMessage), maxRetries: 0 });
+		if (!(await hasDiaryAiConsent(serviceClient, user.id))) {
+			return errorResponse('Consent required for sensitive diary AI features.', 403);
+		}
 		return json({
 			success: true,
 			reflection: result.text || CHECKIN_REFLECTION_FALLBACK

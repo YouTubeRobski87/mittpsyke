@@ -1,20 +1,21 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/samtalsstod-utan-vantetid/samtalsstod-vid-trauma" />
 
+<SocialText
+	title="Samtalsstöd vid trauma | MittPsyke"
+	description="När svåra minnen tar plats kan du börja varsamt, skriva av dig och hitta ett lugnt nästa steg."
+/>
+
 <svelte:head>
 	<title>Samtalsstöd vid trauma | Lugn reflektion och nästa steg | MittPsyke</title>
 	<meta
 		name="description"
 		content="Få samtalsstöd vid trauma i lugn takt genom reflektion, dagbok och varsamma nästa steg online."
-	/>
-	<meta property="og:title" content="Samtalsstöd vid trauma | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När svåra minnen tar plats kan du börja varsamt, skriva av dig och hitta ett lugnt nästa steg."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
@@ -31,7 +32,7 @@
 		</header>
 
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/trauma">Starta ett lugnt samtal</a>
+			<a class="cta-button" href="/chat/trauma">Starta ett lugnt AI-samtal</a>
 			<a class="cta-button ghost" href="/trauma">Läs mer om trauma</a>
 		</div>
 
@@ -46,10 +47,10 @@
 		<section class="section">
 			<h2>Vad MittPsyke erbjuder</h2>
 			<ul>
-				<li><a href="/chat/trauma">Samtalsstöd</a> när du behöver sätta ord på det som känns svårt.</li>
+				<li><a href="/chat/trauma">AI-samtalsstöd</a> när du behöver sätta ord på det som känns svårt.</li>
 				<li><a href="/stod-vid-ptsd-online">Stöd vid PTSD online</a> om du vill läsa vidare i lugn takt.</li>
 				<li><a href="/dagbok">Dagbok</a> för att skriva i lugn takt och få mer kontinuitet.</li>
-				<li><a href="/framsteg">Framsteg</a> för att följa små förändringar över tid.</li>
+				<li><a href="/framsteg">Återblick</a> för att följa små förändringar över tid.</li>
 				<li><a href="/om-mittpsyke">Om MittPsyke</a> om du vill förstå tjänsten bättre innan du börjar.</li>
 			</ul>
 		</section>

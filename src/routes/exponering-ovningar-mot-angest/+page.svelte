@@ -1,20 +1,21 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/exponering-ovningar-mot-angest" />
 
+<SocialText
+	title="Exponering övningar mot ångest | MittPsyke"
+	description="När undvikande tar mycket plats kan varsamma steg och lugn struktur hjälpa dig att närma dig det svåra lite i taget."
+/>
+
 <svelte:head>
 	<title>Exponeringsövningar mot ångest | MittPsyke</title>
 	<meta
 		name="description"
 		content="Utforska exponering övningar mot ångest i lugn takt med stödjande verktyg, reflektion och nästa steg."
-	/>
-	<meta property="og:title" content="Exponering övningar mot ångest | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När undvikande tar mycket plats kan varsamma steg och lugn struktur hjälpa dig att närma dig det svåra lite i taget."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
@@ -49,7 +50,7 @@
 			<ul>
 				<li><a href="/ovningar-mot-angest-online">Övningar mot ångest online</a> när du vill börja konkret.</li>
 				<li><a href="/angest">Samlade sidan om ångest</a> och <a href="/guider/overtankande">guide om övertänkande</a>.</li>
-				<li><a href="/chat/angest">Samtal om ångest</a> när du vill reflektera vidare.</li>
+				<li><a href="/chat/angest">AI-samtal om ångest</a> när du vill reflektera vidare.</li>
 				<li><a href="/dagbok">Dagbok</a> för att följa hur stegen känns över tid.</li>
 			</ul>
 		</section>
@@ -62,7 +63,7 @@
 			</p>
 			<p class="links-row">
 				<a href="/ovningar/trygghetscirkel-exponering">Prova en övning</a>
-				<a href="/chat/angest">Starta samtal</a>
+				<a href="/chat/angest">Starta ett AI-samtal</a>
 				<a href="/dagbok">Skriv i dagboken</a>
 			</p>
 		</section>

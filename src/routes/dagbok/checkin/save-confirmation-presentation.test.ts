@@ -12,17 +12,17 @@ const manualMilestoneBlock = route.slice(
 );
 
 describe('dagbokens sparbekräftelse', () => {
-	it('bekräftar sparandet och förklarar kopplingen till Framsteg', () => {
+	it('bekräftar sparandet och förklarar kopplingen till Återblick', () => {
 		expect(successBlock).toContain('Inlägget är sparat');
-		expect(successBlock).toContain('Din text är nu en del av underlaget i Framsteg.');
+		expect(successBlock).toContain('Din text är nu en del av underlaget i Återblick.');
 		expect(successBlock).toContain('När något faktiskt återkommer eller');
 		expect(successBlock).toContain('förändras visas det där – inte innan.');
 		// Säger när något kan synas, med samma trösklar som analysen.
 		expect(successBlock).toContain('{RECURRING_THEME_TIMING_COPY}');
 	});
 
-	it('gör Framsteg till primär handling och behåller lugna alternativ', () => {
-		expect(successBlock).toContain('<a href="/framsteg" class="auth-button primary">Gå till Framsteg</a>');
+	it('gör Återblick till primär handling och behåller lugna alternativ', () => {
+		expect(successBlock).toContain('<a href="/framsteg" class="auth-button primary">Gå till Återblick</a>');
 		expect(successBlock).toContain('Se inlägget');
 		expect(successBlock).toContain('Skriv igen');
 		expect(successBlock).not.toContain('Se dina senaste inlägg');

@@ -10,9 +10,9 @@
 	{@html `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',
-		name: 'Samtalsstöd vid nedstämdhet – prata anonymt',
+		name: 'Samtalsstöd vid nedstämdhet – chatta med AI utan konto',
 		url: 'https://mittpsyke.se/nedstamdhet',
-		description: 'Känner du dig nedstämd utan att veta varför? Få anonymt samtalsstöd online dygnet runt – ett tryggt rum att prata i.',
+		description: 'Känner du dig nedstämd utan att veta varför? Chatta med AI-baserat samtalsstöd utan konto – ett lugnt rum att sätta ord på det. Ersätter inte vård.',
 		about: { '@type': 'Thing', name: 'Nedstämdhet' },
 		dateModified: '2026-03-14',
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
@@ -42,7 +42,7 @@
 
 			<section class="section">
 				<p>
-					MittPsyke erbjuder ett anonymt, lugnt utrymme där du kan tala fritt om hur du mår.
+					MittPsyke erbjuder ett lugnt utrymme där du kan chatta med AI utan konto och tala fritt om hur du mår.
 					Utan väntetid och utan krav på att prestera. Kanske är det första gången du berättar för
 					någon – och det är helt okej.
 				</p>
@@ -51,13 +51,13 @@
 
 		<!-- CTA Button -->
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/nedstamdhet">Starta ett samtal</a>
+			<a class="cta-button" href="/chat/nedstamdhet">Starta ett AI-samtal</a>
 		</div>
 
 		<!-- Additional Support Info -->
 		<aside class="callout" aria-label="Viktigt att veta">
 			<h2>Dina känslor är verkliga</h2>
-			<p>Att sätta ord på nedstämdhet – även lite i taget – kan göra en stor skillnad. Du förtjänar att bli lyssnad på, utan att behöva minimera det du känner.</p>
+			<p>Att sätta ord på nedstämdhet – även lite i taget – kan kännas lättare än att bära det själv. Du förtjänar att bli lyssnad på, utan att behöva minimera det du känner.</p>
 		</aside>
 		<TopicGuideSection
 			topicTitle="Depression"

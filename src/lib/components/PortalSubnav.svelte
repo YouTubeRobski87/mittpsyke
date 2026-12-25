@@ -1,5 +1,5 @@
 <script lang="ts">
-	type PortalTab = 'hem' | 'dagbok' | 'framsteg' | 'gemenskap' | 'installningar';
+	type PortalTab = 'hem' | 'reflektioner' | 'dagbok' | 'framsteg' | 'gemenskap' | 'installningar';
 
 	interface TabItem {
 		key: PortalTab;
@@ -11,7 +11,8 @@
 	// mer precisa etiketten undviker två namn på samma destination i navigationen.
 	const tabs: TabItem[] = [
 		{ key: 'dagbok', label: 'Dagbok', href: '/dagbok/checkin' },
-		{ key: 'framsteg', label: 'Framsteg', href: '/framsteg' },
+		{ key: 'framsteg', label: 'Återblick', href: '/framsteg' },
+		{ key: 'reflektioner', label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
 		{ key: 'hem', label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
 		{ key: 'installningar', label: 'Inställningar', href: '/dashboard/installningar' }
 	];

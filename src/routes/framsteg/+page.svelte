@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SEO from '$lib/components/SEO.svelte';
+	import { watchDiaryAccess } from '$lib/watch-diary-access';
 	import { onMount, untrack } from 'svelte';
 	import { THEMES, THEME_STORAGE_KEY, getCachedTheme } from '$lib/theme';
 	import { browser } from '$app/environment';
@@ -11,6 +12,9 @@
 	import CompanionPresenceTracker from '$lib/components/CompanionPresenceTracker.svelte';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
 	import type { HelpfulReminderState } from '$lib/progress-helpful-reminders';
+	import PeriodObservations from '$lib/components/progress/PeriodObservations.svelte';
+	import type { ProgressWindow } from '$lib/progress-window';
+	import SummaryReflections from '$lib/components/progress/SummaryReflections.svelte';
 	import PeriodSummaryCard from '$lib/components/progress/PeriodSummaryCard.svelte';
 	import HelpfulReminders from '$lib/components/progress/HelpfulReminders.svelte';
 	import ProgressTabs, { type ProgressTab } from '$lib/components/progress/ProgressTabs.svelte';
@@ -26,7 +30,9 @@
 	import FramstegComprehensionCard from '$lib/components/progress/FramstegComprehensionCard.svelte';
 	import type { LighterDaysView } from '$lib/progress-lighter-days-types';
 	import AmbientWorld from '$lib/components/world/AmbientWorld.svelte';
+	import { getAdventDay } from '$lib/christmas-advent';
 	import {
+		PROGRESS_CHRISTMAS_SCENE_SOURCES,
 		PROGRESS_COMPANION_SCENE_SOURCES,
 		PROGRESS_SCENE_SOURCES,
 		PROGRESS_SCENE_CROSSFADE_MS,
@@ -34,6 +40,7 @@
 		completeProgressSceneTransition,
 		getProgressSceneBand,
 		getProgressSceneLabel,
+		placeProgressChristmasEffects,
 		prepareProgressSceneTransition,
 		type ProgressSceneBand,
 		type ProgressSceneTransitionState
@@ -91,8 +98,9 @@
 	import {
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
+		createHealthConsentRecord,
 		grantSensitiveConsent,
-		hasSensitiveConsent
+		hasHealthConsentInMetadata
 	} from '$lib/consent';
 	import { supabase } from '$lib/supabase';
 	import RecentPeriodChart from '$lib/components/RecentPeriodChart.svelte';
@@ -103,7 +111,6 @@
 		type PeriodDays
 	} from '$lib/progress-recent-period';
 	import {
-		buildPeriodAnalysis,
 		buildMoodTimelineView,
 		EMPTY_MOOD_COPY
 	} from '$lib/progress-reflection';
@@ -144,8 +151,10 @@
 
 	type CompanionTimeOfDay = ProgressCompanionDayState;
 
-	let season = $state<ProgressCompanionSeason>(getProgressCompanionSeason());
-	let timeOfDay = $state<CompanionTimeOfDay>(getProgressCompanionDayState());
+	let sceneDate = $state(new Date(untrack(() => data.sceneStartedAt ?? Date.now())));
+	const isChristmas = $derived(getAdventDay(sceneDate) > 0);
+	const season = $derived<ProgressCompanionSeason>(getProgressCompanionSeason(sceneDate));
+	const timeOfDay = $derived<CompanionTimeOfDay>(getProgressCompanionDayState(sceneDate));
 	// Tidsläget styr etikett, scenbild och lokala ambient-toner. Morgon- och
 	// nattbilden är relights av samma sjöbild, så kompositionen är densamma
 	// genom alla spann.
@@ -170,7 +179,9 @@
 	const sceneSources = $derived(
 		data.isAnonymous ? PROGRESS_SCENE_SOURCES : PROGRESS_COMPANION_SCENE_SOURCES
 	);
-	const visibleSceneSources = $derived(sceneSources[sceneTransition.visibleBand]);
+	const visibleSceneSources = $derived(
+		isChristmas ? PROGRESS_CHRISTMAS_SCENE_SOURCES : sceneSources[sceneTransition.visibleBand]
+	);
 	const companionRelationshipStage = $derived(data.companionRelationshipStage ?? 0);
 
 	function prepareSceneTransition(nextBand: ProgressSceneBand) {
@@ -190,7 +201,13 @@
 	}
 
 	$effect(() => {
-		prepareSceneTransition(sceneBand);
+		if (isChristmas) {
+			if (sceneBand !== sceneTransition.visibleBand || sceneTransition.pendingBand || sceneTransition.outgoingBand) {
+				sceneTransition = { visibleBand: sceneBand, pendingBand: null, outgoingBand: null };
+			}
+		} else {
+			prepareSceneTransition(sceneBand);
+		}
 	});
 
 	const sceneCompanionId: CompanionId = COMPANION.id;
@@ -291,6 +308,8 @@
 	}
 
 	interface ProgressAnalysisResponse {
+		comparison: import('$lib/progress-mood').PeriodComparison | null;
+		windows?: ProgressWindow[];
 		periodDays: PeriodDays;
 		periodLabel: string;
 		longPeriodSummary: string | null;
@@ -325,6 +344,8 @@
 	}
 
 	interface MoodTimelineResponse {
+		evening?: { rows: EveningPatternRow[]; status: 'complete' | 'limited' | 'error' };
+		truncated?: boolean;
 		success?: boolean;
 		data?: { date?: unknown; mood?: unknown }[];
 	}
@@ -355,6 +376,7 @@
 		initialSceneSpotId?: string;
 		// Scenens dygnsband vid render, av samma skäl.
 		initialSceneBand?: ProgressSceneBand;
+		sceneStartedAt?: number;
 		diaryActivityDays?: Record<string, number>;
 		worldProgress?: { marks: WorldMarkId[]; stage: WorldStage } | null;
 		isAnonymous?: boolean;
@@ -496,7 +518,11 @@
 	let loadedGrowthLevel = $state(0);
 	let loadedHeatmapData = $state<Record<string, number>>({});
 	let loadedMoodSamples = $state<MoodSample[]>([]);
-	let moodTimelineLoading = $state(false);
+	let timelineNotice = $state('');
+	let evening = $state<MoodTimelineResponse['evening']>();
+	const eveningNotice = $derived(evening?.status === 'error'
+		? 'Det gick inte att läsa kvällarna just nu.'
+		: evening?.status === 'limited' ? 'Alla kvällar kunde inte hämtas. Därför visas ingen jämförelse.' : '');
 	let selectedTab = $state<ProgressTab | null>(null);
 	// Flik och period läses ur adressen (?tab=, ?period=) så att valet finns kvar
 	// när användaren går till en anteckning och tillbaka. Utan flik visas Min plats,
@@ -542,7 +568,10 @@
 	let hasTrackedInsightOpened = false;
 	let insightsLoading = $state(false);
 	let insightsError = $state('');
-	let hasSensitiveDataConsent = $state(browser ? hasSensitiveConsent() : false);
+	let hasSensitiveDataConsent = $state(false);
+	let insightsRequest: AbortController | null = null;
+	let healthConsentCheck = 0;
+	let progressRequest: AbortController | null = null;
 	let insightsVisible = $state(false);
 	// Samma serverkälla som Dashboard: alla sparade rader i diary, utan tidsgräns.
 	const entryCount = $derived(data.entryCount ?? 0);
@@ -628,20 +657,24 @@
 	// Avstängningen är lokal via
 	// features; Mitt Hem och Kvällstugan väljer in moon/cloud själva och rörs
 	// inte. Vatten, dimma, lövverk och drift är kvar som ambient rörelse.
-	const livingWorldScene = $derived(
-		getLivingWorldScene({
+	const livingWorldScene = $derived.by(() => {
+		const scene = getLivingWorldScene({
+			date: isChristmas ? sceneDate : undefined,
 			season,
 			timeOfDay,
 			growthLevel,
-			features: { cloud: false, sun: false, moon: false }
-		})
-	);
+			features: isChristmas
+				? { cloud: true, moon: true, sun: false, foliage: false }
+				: { cloud: false, sun: false, moon: false }
+		});
+		return isChristmas ? placeProgressChristmasEffects(scene) : scene;
+	});
 	// ── Kvällar över tid ──
 	// Egen dataväg: kvällsincheckningarnas struktur, aldrig dagbokens humör och
 	// aldrig kvällens fritext. Räknas om lokalt när perioden byts - servern har
 	// redan hämtat alla rader som ryms i det längsta fönstret.
 	const eveningPatterns = $derived(
-		buildEveningPatterns(isAnonymous ? [] : ((data.eveningPatternRows ?? []) as EveningPatternRow[]), {
+		buildEveningPatterns(isAnonymous ? [] : (evening?.rows ?? []), {
 			period: selectedPeriod,
 			today: stockholmTodayKey()
 		})
@@ -649,11 +682,11 @@
 
 	const moodSamples = $derived(loadedMoodSamples);
 	const moodTimeline = $derived(buildMoodTimelineView(moodSamples, selectedPeriod));
-	const periodAnalysis = $derived(buildPeriodAnalysis(moodSamples, selectedPeriod));
+
 	// Överblicken högst upp. Oberoende av periodvalet: den svarar alltid på den
 	// senaste veckan, som annars inte hade någon yta alls på sidan.
 	const weekSummary = $derived(buildWeekSummary(moodSamples));
-	const progressAnalysis = $derived(loadedInsightsData?.analysis ?? null);
+	const progressAnalysis = $derived(loadedInsightsPeriod === selectedPeriod ? loadedInsightsData?.analysis ?? null : null);
 	// Användarens egna ord först: återkommande teman får ett eget kort före
 	// humörkurvan. Servern har redan godkänt dem med samma trösklar som resten
 	// av analysen, så här väljs inget ut - bara det som skickats visas.
@@ -663,7 +696,7 @@
 		hasSensitiveDataConsent &&
 		!insightsLoading &&
 		!insightsError &&
-		recurringThemes.length > 0
+		!progressAnalysis?.coverage.truncated && recurringThemes.length > 0
 	);
 	// Servern har redan sorterat och begränsat listan. De här två vyerna delar
 	// därför samma data utan någon egen klientrangordning. Temainsikten tas
@@ -674,28 +707,29 @@
 	const primaryInsight = $derived(moodInsights[0] ?? null);
 	const remainingInsights = $derived(moodInsights.slice(1));
 	const analysisPeriodSummary = $derived.by(() => {
-		if (!progressAnalysis) return null;
-		const count = progressAnalysis.coverage.entryCount;
-		const label = count === 1 ? 'anteckning' : 'anteckningar';
+		if (!progressAnalysis || progressAnalysis.coverage.truncated) return null;
+		const count = moodTimeline.sampleCount;
+		const label = count === 1 ? 'skattning' : 'skattningar';
 		return `Baserat på ${count} ${label} under den valda perioden.`;
 	});
 	// Halvårsvyn härleds ur samma månadsblock som redan kommer från servern.
 	// Modulen räknar inget nytt ur databasen och anropas bara för 180 dagar, så
 	// 30- och 90-dagarsvyn är oförändrad.
 	const halfYear = $derived.by(() => {
-		if (!progressAnalysis || selectedPeriod !== 180) return null;
+		if (!progressAnalysis || selectedPeriod !== 180 || progressAnalysis.coverage.truncated) return null;
 		return buildHalfYearView({
 			months: progressAnalysis.monthly,
+			comparison: progressAnalysis.comparison ?? null,
 			truncated: progressAnalysis.coverage.truncated
 		});
 	});
 	const sparseMonthCopy = $derived.by(() => {
-		if (!progressAnalysis || selectedPeriod !== 180) return null;
+		if (!progressAnalysis || selectedPeriod !== 180 || progressAnalysis.coverage.truncated) return null;
 		const labels = progressAnalysis.coverage.sparsePeriods
 			.filter((period) => period.kind === 'month')
 			.map((period) => period.label);
 		if (labels.length === 0) return null;
-		return `${labels.join(', ')} har begränsat underlag och väger därför mindre i analysen.`;
+		return `${labels.join(', ')} har för få svar för ett eget månadssnitt. Dagar med svar ingår ändå i periodens snitt.`;
 	});
 	// Huvudvyn visar bara de starkast rankade insikterna. Beräkningen och
 	// rangordningen sker server-side; här hålls endast det lokala visningsläget.
@@ -725,12 +759,12 @@
 	const showLowDataOverview = $derived(
 		!isAnonymous &&
 		hasSensitiveDataConsent &&
-		!moodTimelineLoading &&
+		!timelineNotice && !eveningNotice && !progressAnalysis?.coverage.truncated &&
 		!insightsLoading &&
 		!insightsError &&
 		!hasConcretePersonalAnalysis
 	);
-	const lowDataCopy = $derived(getProgressLowDataCopy(entryCount));
+	const lowDataCopy = $derived(getProgressLowDataCopy(progressAnalysis?.coverage.textEntryCount));
 	const supportExampleTopics = $derived(getExampleTopics(supportView));
 	const supportExamples = $derived(getExamplesForTopic(supportView, supportSelectedTopic));
 	// Vid akut risk visas ingenting. Sektionen är vardagligt reflektionsstöd och
@@ -805,10 +839,10 @@
 	function updateProgressScenePlacement(element = sceneEl) {
 		if (!browser || !element) return;
 		const { width, height } = element.getBoundingClientRect();
-		const input = { containerWidth: width, containerHeight: height };
+		const input = { containerWidth: width, containerHeight: height, christmas: isChristmas };
 		cabinPlacement = getProgressCabinPlacement(input);
 		cabinPlacementStyle = getProgressCabinPlacementStyle(input);
-		companionPlacementStyle = data.isAnonymous
+		companionPlacementStyle = data.isAnonymous && !isChristmas
 			? ''
 			: getProgressCompanionPlacementStyle({ ...input, spot: sceneSpot });
 	}
@@ -837,6 +871,8 @@
 
 	function applyPeriod(period: PeriodDays) {
 		selectedPeriod = period;
+		loadedInsightsData = null;
+		loadedInsightsPeriod = null;
 		selectedMoodPoint = null;
 		analysisBasisOpen = false;
 		supportRotation = 0;
@@ -844,7 +880,7 @@
 	}
 
 	const emptyProgress = $derived(
-		!isAnonymous && entryCount === 0 && (data.eveningPatternRows?.length ?? 0) === 0
+		!isAnonymous && evening?.status === 'complete' && entryCount === 0 && evening.rows.length === 0
 	);
 
 	let loading = $derived(progressLoading && !progressLoaded);
@@ -864,7 +900,12 @@
 		loadedStreakData = payload.streak;
 		loadedMilestonesData = payload.milestones;
 		loadedHeatmapData = payload.heatmap?.data ?? {};
-		loadedMoodSamples = toMoodSamples(payload.moodTimeline?.data);
+		const timeline = payload.moodTimeline;
+		evening = timeline?.evening;
+		timelineNotice = !hasSensitiveDataConsent ? '' : !timeline?.success || !Array.isArray(timeline.data)
+			? 'Det gick inte att läsa måendet just nu.'
+			: timeline.truncated !== false ? 'Hela tidslinjen kunde inte hämtas. Därför visas ingen kurva eller veckojämförelse.' : '';
+		loadedMoodSamples = timelineNotice ? [] : toMoodSamples(timeline?.data);
 		heatmapError = payload.heatmap?.error ?? '';
 
 		const weekStart = startOfWeekKey();
@@ -880,7 +921,11 @@
 	}
 
 	async function loadProgressData() {
-		if (isAnonymous || progressLoading || progressLoaded) return;
+		if (isAnonymous || progressLoading) return;
+		const check = healthConsentCheck;
+		const controller = new AbortController();
+		progressRequest = controller;
+		const signal = controller.signal;
 
 		progressLoading = true;
 		progressError = '';
@@ -890,17 +935,32 @@
 				data: { session }
 			} = await supabase.auth.getSession();
 
-			if (!session?.access_token) {
-				progressError = 'Du behöver vara inloggad för att se framsteg.';
+			if (check !== healthConsentCheck) return;
+			if (!session?.access_token || session.user.id !== data.helpfulReminderAccount?.id) {
+				progressError = 'Du behöver vara inloggad för att öppna Återblick.';
 				return;
 			}
 
+			const { data: { user }, error } = await supabase.auth.getUser();
+			if (check !== healthConsentCheck) return;
+			if (error || !user || user.is_anonymous || user.id !== session.user.id) {
+				progressError = 'Kunde inte verifiera kontot.';
+				return;
+			}
+			hasSensitiveDataConsent = hasHealthConsentInMetadata(user.user_metadata);
 			const headers = { Authorization: `Bearer ${session.access_token}` };
 			const [streakRes, milestonesRes, heatmapRes, moodTimelineRes] = await Promise.all([
-				fetch('/api/diary/streak', { headers }),
-				fetch('/api/diary/milestones', { headers }),
-				fetch('/api/diary/heatmap', { headers }),
-				fetch('/api/diary/stats-timeline', { headers })
+				fetch('/api/diary/streak', { headers, signal }),
+				fetch('/api/diary/milestones', { headers, signal }),
+				fetch('/api/diary/heatmap', { headers, signal }),
+				hasSensitiveDataConsent ? fetch('/api/diary/stats-timeline', {
+					signal,
+					headers: {
+						...headers,
+						[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
+						'x-mittpsyke-evening': '1'
+					}
+				}) : null
 			]);
 
 			const [streakPayload, milestonesPayload, heatmapPayload, moodTimelinePayload] =
@@ -908,9 +968,15 @@
 					streakRes.ok ? streakRes.json() : null,
 					milestonesRes.ok ? milestonesRes.json() : null,
 					heatmapRes.ok ? heatmapRes.json() : null,
-					moodTimelineRes.ok ? moodTimelineRes.json() : null
+					moodTimelineRes?.ok ? moodTimelineRes.json() : null
 				]);
 
+			if (check !== healthConsentCheck) return;
+			if (moodTimelineRes && [401, 403, 503].includes(moodTimelineRes.status)) {
+				clearInsights();
+				if (moodTimelineRes.status === 503) progressError = 'Kunde inte verifiera samtycket.';
+				return;
+			}
 			const payload = {
 				streak: streakPayload as StreakData | null,
 				milestones: milestonesPayload as MilestonesResponse | null,
@@ -919,33 +985,10 @@
 			};
 			applyProgressPayload(payload);
 		} catch {
-			progressError = 'Kunde inte ladda framsteg just nu.';
+			if (check !== healthConsentCheck) return;
+			progressError = 'Kunde inte ladda Återblick just nu.';
 		} finally {
-			progressLoading = false;
-		}
-	}
-
-	async function loadMoodTimeline() {
-		if (isAnonymous) return;
-		moodTimelineLoading = true;
-
-		try {
-			const {
-				data: { session }
-			} = await supabase.auth.getSession();
-			if (!session?.access_token) return;
-
-			const response = await fetch('/api/diary/stats-timeline', {
-				headers: { Authorization: `Bearer ${session.access_token}` }
-			});
-			if (!response.ok) return;
-			const payload = (await response.json()) as MoodTimelineResponse;
-			loadedMoodSamples = toMoodSamples(payload.data);
-		} catch {
-			// Ett tomt läge är tryggare än en gissad kurva när tidslinjen inte går att läsa.
-			loadedMoodSamples = [];
-		} finally {
-			moodTimelineLoading = false;
+			if (check === healthConsentCheck) progressLoading = false;
 		}
 	}
 
@@ -956,6 +999,7 @@
 			!hasSensitiveDataConsent ||
 			!insightsVisible ||
 			insightsLoading ||
+			insightsError ||
 			loadedInsightsPeriod === selectedPeriod
 		) {
 			return;
@@ -998,10 +1042,9 @@
 
 		const updateSceneTimeOfDay = () => {
 			const now = new Date();
-			timeOfDay = getProgressCompanionDayState(now);
+			sceneDate = now;
 			const nextSceneBand = getProgressSceneBand(now);
 			sceneBand = nextSceneBand;
-			season = getProgressCompanionSeason(now);
 
 			// Ett nytt val görs bara när rotationsfönstret löpt ut. Minskad rörelse
 			// behåller det första ihågkomna valet under resten av sidbesöket.
@@ -1022,9 +1065,11 @@
 		};
 		const sceneSpotTimer = window.setInterval(rotateSceneSpot, 60 * 1000);
 		const companionTimeTimer = window.setInterval(updateSceneTimeOfDay, 60 * 1000);
+		window.addEventListener('focus', updateSceneTimeOfDay);
 		const cleanupSceneWatchers = () => {
 			window.clearInterval(sceneSpotTimer);
 			window.clearInterval(companionTimeTimer);
+			window.removeEventListener('focus', updateSceneTimeOfDay);
 			if (clearSceneTransitionTimer !== null) window.clearTimeout(clearSceneTransitionTimer);
 			cleanupNarrowQuery();
 		};
@@ -1039,14 +1084,19 @@
 		}
 
 		void loadProgressData();
-		hasSensitiveDataConsent = hasSensitiveConsent();
 		if (browser) {
 			localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
 		}
 		insightsVisible = true;
-		maybeLoadInsights();
 
-		return cleanupSceneWatchers;
+		const stopWatching = watchDiaryAccess(clearInsights, loadProgressData, () => {
+			clearInsights();
+			progressError = 'Du behöver vara inloggad för att öppna Återblick.';
+		});
+		return () => {
+			stopWatching();
+			cleanupSceneWatchers();
+		};
 	});
 
 	// Ytan mäts om så fort scenrutan byts ut eller Balder flyttar till en annan
@@ -1076,10 +1126,38 @@
 		}
 	});
 
+	function clearInsights() {
+		healthConsentCheck++;
+		progressRequest?.abort();
+		progressRequest = null;
+		progressLoading = false;
+		loadedMoodSamples = [];
+		evening = undefined;
+		timelineNotice = '';
+		loadedHeatmapData = {};
+		loadedStreakData = null;
+		loadedMilestonesData = null;
+		loadedWeeklyEntries = loadedEntryCount = loadedActiveDays = loadedGrowthScore = loadedGrowthLevel = 0;
+		hasSensitiveDataConsent = false;
+		insightsRequest?.abort();
+		insightsRequest = null;
+		insightsLoading = false;
+		insightsError = '';
+		loadedInsightsData = null;
+		loadedInsightsPeriod = null;
+	}
+
+	async function refreshHealthConsent() {
+		clearInsights();
+		await loadProgressData();
+	}
+
 	async function loadInsights() {
-		if (insightsLoading) return;
+		if (!hasSensitiveDataConsent || insightsLoading) return;
 		const requestedPeriod = selectedPeriod;
 
+		const insightsFetchController = new AbortController();
+		insightsRequest = insightsFetchController;
 		insightsLoading = true;
 		insightsError = '';
 
@@ -1088,18 +1166,18 @@
 				data: { session }
 			} = await supabase.auth.getSession();
 
-			if (!session?.access_token) {
-				insightsError = 'Du behöver vara inloggad för att se din analys.';
-				loadedInsightsData = null;
+			if (insightsRequest !== insightsFetchController) return;
+			if (!session?.access_token || session.user.id !== data.helpfulReminderAccount?.id) {
+				clearInsights();
 				return;
 			}
 
-			const insightsFetchController = new AbortController();
 			const insightsFetchTimeout = setTimeout(() => {
 				insightsFetchController.abort();
 			}, 12000);
 
 			const response = await fetch(`/api/diary/insights?period=${requestedPeriod}`, {
+				cache: 'no-store',
 				headers: {
 					Authorization: `Bearer ${session.access_token}`,
 					[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION
@@ -1114,6 +1192,12 @@
 				| { error?: string }
 				| null;
 
+			if (insightsRequest !== insightsFetchController) return;
+			if (response.status === 401 || response.status === 403 || response.status === 503) {
+				clearInsights();
+				if (response.status === 503) progressError = 'Kunde inte verifiera samtycket.';
+				return;
+			}
 			if (!response.ok || !result || !('analysis' in result)) {
 				insightsError =
 					result && 'error' in result && typeof result.error === 'string'
@@ -1128,47 +1212,44 @@
 			loadedInsightsData = result;
 			loadedInsightsPeriod = requestedPeriod;
 
-			// Insikterna visades med innehåll. Endast fast typ, en boolean och ett
-			// antal — aldrig sammanfattningen, temana eller humörvärdena.
+			// Behåll befintligt öppningstillfälle utan att skicka analysresultat.
 			if (!hasTrackedInsightOpened) {
-				const hasContent = result.analysis.insights.length > 0;
-				if (hasContent) {
-					hasTrackedInsightOpened = true;
-					trackInsightOpened({
-						insight_type: 'diary_insights',
-						has_summary: result.analysis.halfYearSummary.length > 0,
-						pattern_count: result.analysis.insights.length
-					});
-				}
+				hasTrackedInsightOpened = true;
+				trackInsightOpened({ insight_type: 'diary_insights' });
 			}
 		} catch {
-			insightsError = 'Kunde inte ladda analysen just nu.';
-			loadedInsightsData = null;
+			if (insightsRequest === insightsFetchController) {
+				insightsError = 'Kunde inte ladda analysen just nu.';
+				loadedInsightsData = null;
+				loadedInsightsPeriod = null;
+			}
 		} finally {
-			insightsLoading = false;
-			if (selectedPeriod !== requestedPeriod) void loadInsights();
+			if (insightsRequest === insightsFetchController) {
+				insightsRequest = null;
+				insightsLoading = false;
+				if (selectedPeriod !== requestedPeriod) void loadInsights();
+			}
 		}
 	}
 
-	function acceptSensitiveDataConsent() {
-		try {
-			grantSensitiveConsent();
-		} catch (error) {
-			console.error('Could not persist sensitive consent in localStorage:', error);
-		}
-		hasSensitiveDataConsent = true;
-		if (insightsVisible) {
-			void loadInsights();
-			return;
-		}
-		maybeLoadInsights();
+	async function acceptSensitiveDataConsent() {
+		const check = healthConsentCheck;
+		const { data: { user }, error: authError } = await supabase.auth.getUser();
+		if (authError || !user || user.is_anonymous || user.id !== data.helpfulReminderAccount?.id ||
+			check !== healthConsentCheck) throw new Error();
+		const { error } = await supabase.auth.updateUser({
+			data: { health_data_processing_consent: createHealthConsentRecord() }
+		});
+		if (error) throw new Error();
+		grantSensitiveConsent();
+		await refreshHealthConsent();
 	}
 
 </script>
 
 <SEO canonical="https://mittpsyke.se/framsteg" />
 <svelte:head>
-	<title>{isAnonymous ? 'Återblick' : 'Framsteg'} | MittPsyke</title>
+	<title>Återblick | MittPsyke</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 <CompanionPresenceTracker enabled={!data.isAnonymous} />
@@ -1190,12 +1271,12 @@
 				{#if isAnonymous}
 					<a class="home-return-link" href="/">&larr; Till startsidan</a>
 				{/if}
-				<p class="auth-eyebrow">{isAnonymous ? 'Återblick' : 'Framsteg'}</p>
+				<p class="auth-eyebrow">Återblick</p>
 				<h1>Din historia, i dina egna ord</h1>
 				<p>
 					{isAnonymous
 						? 'Se ett exempel på hur teman kan återkomma. Din egen återblick kräver konto och bygger på anteckningar du sparar.'
-						: 'Vad som återkommer och vad som har förändrats, utifrån det du själv har sparat.'}
+						: 'Under Mina insikter kan du se vad som återkommer i dina sparade anteckningar.'}
 				</p>
 			</div>
 		</header>
@@ -1204,7 +1285,7 @@
 	<div class="auth-shell framsteg-shell">
 		<div class="journey-container">
 			{#if loading}
-				<section class="auth-panel loading-state">Laddar din sida med framsteg...</section>
+				<section class="auth-panel loading-state">Laddar Återblick...</section>
 			{:else if error}
 				<section class="auth-panel auth-panel-error error-state">
 					<p>{error}</p>
@@ -1243,25 +1324,44 @@
 					hidden={activeTab !== 'insights'}
 				>
 					{#if !isAnonymous && !emptyProgress}
-						<!-- Huvudkort: en text om hela dagboken, oberoende av vald period. -->
-						<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
-							<PeriodSummaryCard />
-						</section>
+						{#if hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
+							<section class="card reflection-card" aria-labelledby="observations-title">
+								{#key progressAnalysis}
+									<PeriodObservations comparison={progressAnalysis.comparison ?? null} windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
+								{/key}
+							</section>
+						{/if}
+						{#if hasSensitiveDataConsent}
+							<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
+								{#key data.helpfulReminderAccount?.id}
+									<PeriodSummaryCard accountId={data.helpfulReminderAccount?.id} />
+								{/key}
+							</section>
+						{/if}
 					{/if}
 					{#if isAnonymous}
 						<ProgressExamplePreview />
 						<AccountTeaser variant="progress" />
 					{:else if emptyProgress}
+						{#if hasSensitiveDataConsent && data.helpfulReminderAccount}
+							{#key data.helpfulReminderAccount.id}
+								<SummaryReflections accountId={data.helpfulReminderAccount.id} />
+							{/key}
+						{/if}
 						<section class="card empty-state" aria-labelledby="progress-empty-heading">
-							<h2 id="progress-empty-heading">Din utveckling börjar här</h2>
+							<h2 id="progress-empty-heading">Din första återblick</h2>
 							<p>
-								När du sparar stunder i dagboken kan förändringar och sådant som återkommer börja
-								synas här. Återvänd när det hjälper dig — det finns inget att hålla igång.
+								Här kan du med tiden se vilka teman som återkommer i din dagbok.
+								Skriv när du vill, det finns inget att hålla igång.
 							</p>
-							<a href="/dagbok/checkin" class="auth-button primary">Skriv i dagboken</a>
+							<a href="/dagbok/checkin#skriv-sjalv" class="auth-button primary">Skriv i dagboken</a>
 						</section>
 					{:else if hasSensitiveDataConsent}
 						<LighterDaysCard
+							accountId={data.helpfulReminderAccount?.id}
+							onRecognized={(theme, value) => {
+								if (lighterDaysView?.helpfulPatterns?.themes.includes(theme)) theme.recognized = value;
+							}}
 							view={lighterDaysView?.periodDays === selectedPeriod ? lighterDaysView : null}
 							comparisonLimited={Boolean(progressAnalysis?.coverage.truncated)}
 							loading={insightsLoading}
@@ -1274,10 +1374,29 @@
 							<p class="reflection-copy">MittPsyke kan visa vad som återkommer och vad som ofta fanns med under lättare dagar. Det räknas fram med fasta regler, utan AI.</p>
 							<ConsentGate
 								title="Se analys av dina mönster"
-								dataLabel="Dina sparade texter och humörvärden"
+								dataLabel="Dina sparade texter, humörvärden och val i kvällsincheckningar"
 								serviceLabel="MittPsykes regelbaserade mönsteranalys"
+									acceptLabel="Jag samtycker och vill se analysen"
 								onAccept={acceptSensitiveDataConsent}
 							/>
+						</section>
+					{/if}
+					{#if !emptyProgress && showLowDataOverview && progressAnalysis}
+						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
+							<div class="card-header">
+								<div class="icon-badge milestone-leaf"><Leaf size={24} /></div>
+								<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
+							</div>
+							<p class="reflection-copy">{lowDataCopy.description}</p>
+							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
+							{#if entryCount > 0}
+								<a class="auth-button" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
+							{/if}
+						</section>
+					{/if}
+					{#if showRecurringThemes && progressAnalysis}
+						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
+							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
 						</section>
 					{/if}
 					<!-- Förslag och egen lista ligger här, under lättare dagar, inte i Min utveckling. -->
@@ -1375,21 +1494,6 @@
 						</section>
 					{/if}
 					{@render helpfulReminders()}
-					{#if showLowDataOverview}
-						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
-							<div class="card-header">
-								<div class="icon-badge milestone-leaf"><Leaf size={24} /></div>
-								<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
-							</div>
-							<p class="reflection-copy">{lowDataCopy.description}</p>
-							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
-						</section>
-					{/if}
-					{#if showRecurringThemes && progressAnalysis}
-						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
-							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
-						</section>
-					{/if}
 				</div>
 				<div
 					class="progress-tab-panel"
@@ -1409,6 +1513,7 @@
 								bind:this={sceneEl}
 								data-season={season}
 								data-time={sceneTransition.visibleBand}
+								data-christmas={isChristmas}
 								style={progressSceneStyle}
 							>
 								<!-- width/height ger proportionerna innan bilden laddats så scenen
@@ -1416,7 +1521,7 @@
 									<!-- Samma responsiva sjöscen används genom dygnet. Den synliga
 										 bilden behålls tills nästa responsiva asset är klar, så scenen
 										 aldrig blir tom under följeslagare eller world marks. -->
-									{#if sceneTransition.outgoingBand}
+									{#if !isChristmas && sceneTransition.outgoingBand}
 										{@const outgoingSceneSources = sceneSources[sceneTransition.outgoingBand]}
 										<img
 											class="companion-world-scene companion-world-scene--outgoing"
@@ -1437,7 +1542,7 @@
 											srcset={visibleSceneSources.srcset}
 											sizes="(max-width: 640px) calc(100vw - 28px), (max-width: 980px) calc(100vw - 44px), (max-width: 1216px) calc(100vw - 96px), 1120px"
 											src={visibleSceneSources.fallback}
-											alt={isAnonymous
+											alt={isChristmas ? 'En snötäckt stuga vid sjön med varmt ljus från fönstren.' : isAnonymous
 												? 'Du sitter vid sjön tillsammans med följeslagaren Balder, med stugan och lägerelden i närheten.'
 												: 'Vid sjön finns stugan och lägerelden i närheten.'}
 											width="1672"
@@ -1447,7 +1552,7 @@
 											decoding="async"
 										/>
 									{/key}
-									{#if sceneTransition.pendingBand}
+									{#if !isChristmas && sceneTransition.pendingBand}
 										{#each [sceneTransition.pendingBand] as pendingBand (pendingBand)}
 											{@const pendingSceneSources = sceneSources[pendingBand]}
 											<img
@@ -1465,7 +1570,7 @@
 											/>
 										{/each}
 									{/if}
-									{#if !isAnonymous}
+									{#if !isAnonymous && !isChristmas}
 										<img
 											class="progress-human-layer"
 											src={humanPose.src}
@@ -1494,8 +1599,7 @@
 										data-testid="progress-cabin-link"
 									></a>
 								{/if}
-								{#if !isAnonymous}
-									<!-- Den inloggades egen följeslagare ligger bara på den artneutrala bilden. -->
+								{#if !isAnonymous || isChristmas}
 									<CompanionPose
 										class="progress-companion-pose"
 										basePose={scenePose}
@@ -1511,6 +1615,8 @@
 									relationshipStage={isAnonymous ? 0 : companionRelationshipStage}
 									recurringFauna
 									faunaPhase={sceneTransition.visibleBand}
+									snow={isChristmas}
+									visibleEventKinds={isChristmas ? [] : undefined}
 								/>
 								<WorldReturnTraces class="progress-return-traces" traces={returnTraces} seed={visitSeed} />
 								<WorldMarks class="progress-world-marks" marks={worldMarks} {visitSeed} />
@@ -1532,7 +1638,7 @@
 								{:else}
 									<h2>Din plats idag</h2>
 									<p>
-										{isAnonymous
+										{isChristmas ? 'Balder är vid stugan där snön ligger mjuk längs stranden.' : isAnonymous
 											? 'Här vid stranden finns stugan, lägerelden och följeslagaren Balder, en lugn närvaro som följer platsen över tid.'
 											: sceneSpot.presence}
 									</p>
@@ -1563,8 +1669,8 @@
 								<h2 id="mood-history-heading">Senaste tiden</h2>
 							</div>
 							<p class="recent-intro">Här syns bara de humörvärden du själv har satt i dagboken. Välj en punkt för att se den i sitt sammanhang.</p>
-							{#if moodTimelineLoading}
-								<p class="reflection-copy">Laddar dina sparade humörvärden.</p>
+							{#if timelineNotice}
+								<p class="reflection-copy">{timelineNotice}</p>
 							{:else}
 								<RecentPeriodChart
 									points={moodTimeline.points}
@@ -1596,9 +1702,9 @@
 								<h2 id="analysis-heading">Humör och mönster över tid</h2>
 							</div>
 							<p class="analysis-intro">Samband som går att räkna fram ur dina egna registreringar.</p>
-							{#if progressAnalysis?.lowConfidence && !insightsLoading && !insightsError && (isAnonymous || hasSensitiveDataConsent)}
+							{#if progressAnalysis?.lowConfidence && !progressAnalysis.coverage.truncated && !insightsLoading && !insightsError && (isAnonymous || hasSensitiveDataConsent)}
 								<p class="analysis-low-confidence" data-testid="analysis-low-confidence">
-									<strong>Låg säkerhet.</strong> Perioden har {progressAnalysis.relevantEntryCount ?? 0} inlägg med både text och humör. Med färre än 10 är underlaget litet.
+									<strong>Låg säkerhet.</strong> Det gäller samband mellan text och humör. Perioden har {progressAnalysis.relevantEntryCount ?? 0} inlägg med både text och humör. Med färre än 10 är underlaget litet.
 								</p>
 							{/if}
 							{#if !isAnonymous && !hasSensitiveDataConsent}
@@ -1641,7 +1747,9 @@
 								{#if moodInsights.length === 0 && showRecurringThemes}
 									<p class="reflection-copy">Utöver temana under Mina insikter syns inget tydligt mönster i registreringarna ännu. Det är okej — underlaget kan vara för glest eller för jämnt för en försiktig slutsats.</p>
 								{:else if moodInsights.length === 0}
-									<p class="reflection-copy">Inget tydligt mönster syns ännu i den här perioden. Det är okej — underlaget kan vara för glest eller för jämnt för en försiktig slutsats.</p>
+									{#if !progressAnalysis.coverage.truncated}
+										<p class="reflection-copy">Inget tydligt mönster syns ännu i den här perioden. Det är okej — underlaget kan vara för glest eller för jämnt för en försiktig slutsats.</p>
+									{/if}
 								{:else if remainingInsights.length > 0}
 									<ul class="analysis-grid">
 										{#each remainingInsights as item (item.id)}
@@ -1669,8 +1777,8 @@
 								</button>
 								{#if analysisBasisOpen}
 									<p class="analysis-basis">
-										Analysen bygger på {progressAnalysis.coverage.entryCount} {progressAnalysis.coverage.entryCount === 1 ? 'anteckning' : 'anteckningar'}, varav {progressAnalysis.moodSummary.entryCount} {progressAnalysis.moodSummary.entryCount === 1 ? 'måenderegistrering' : 'måenderegistreringar'} och {progressAnalysis.coverage.textEntryCount} {progressAnalysis.coverage.textEntryCount === 1 ? 'sparad text' : 'sparade texter'}{#if progressAnalysis.coverage.firstDate && progressAnalysis.coverage.latestDate} från {progressAnalysis.coverage.firstDate} till {progressAnalysis.coverage.latestDate}{/if}. Här visas bara mönster som går att räkna fram ur den valda periodens registreringar och sparade texter. Varje slutsats visas först när den passerat ett tröskelvärde, och den beskriver samband — inte orsak.
-										{#if progressAnalysis.coverage.truncated} Analysen kan vara begränsad eftersom perioden innehåller fler registreringar än den säkra läsgränsen just nu. {/if}
+										Analysen bygger på {progressAnalysis.coverage.entryCount} {progressAnalysis.coverage.entryCount === 1 ? 'anteckning' : 'anteckningar'}, varav {progressAnalysis.moodSummary.entryCount} {progressAnalysis.moodSummary.entryCount === 1 ? 'måenderegistrering' : 'måenderegistreringar'} och {progressAnalysis.coverage.textEntryCount} {progressAnalysis.coverage.textEntryCount === 1 ? 'sparad text' : 'sparade texter'}{#if progressAnalysis.coverage.firstDate && progressAnalysis.coverage.latestDate} från {progressAnalysis.coverage.firstDate} till {progressAnalysis.coverage.latestDate}{/if}. Varje dag med skattningar väger lika mycket i snittet. Här visas bara mönster som går att räkna fram ur den valda periodens registreringar och sparade texter. Varje slutsats visas först när den passerat ett tröskelvärde, och den beskriver samband — inte orsak.
+										{#if progressAnalysis.coverage.truncated} Hela underlaget kunde inte hämtas. Därför visas inga jämförelser. {/if}
 									</p>
 									{#if halfYear}
 										<!-- Halvårets eget underlag: vilka månader som jämförts, hur många
@@ -1714,6 +1822,7 @@
 								När det finns lite mer att jämföra kan du se här hur veckorna och kvällarna har sett ut. Det finns inget du behöver hinna med.
 							</p>
 						{/if}
+						{#if timelineNotice && !emptyProgress}<p class="reflection-copy">{timelineNotice}</p>{/if}
 						{#if !emptyProgress && !weekSummary.insufficient}
 							<!-- Med för lite underlag säger kortet bara att det inte räcker,
 							     så då visas det inte alls. -->
@@ -1727,13 +1836,13 @@
 									<p class="week-summary-comparison">{weekSummary.comparisonText}</p>
 								{:else}
 									<p class="week-summary-note">
-										Veckan innan har för få registreringar för en jämförelse.
+										Veckan innan har svar från för få olika dagar för en jämförelse.
 									</p>
 								{/if}
 							</section>
 						{/if}
 						{#if !emptyProgress}
-							{#if !isAnonymous}
+							{#if !isAnonymous && hasSensitiveDataConsent && evening}
 								<!-- Kvällsincheckningens egen återblick. Strukturen i kvällarna, aldrig
 								     tanken användaren skrev och aldrig ihopvägd med dagbokens humör -
 								     en kväll har inget siffervärde för mående (se evening-patterns.ts). -->
@@ -1742,10 +1851,10 @@
 										<div class="icon-badge milestone-leaf"><Moon size={24} /></div>
 										<h2 id="evening-patterns-heading">Kvällar över tid</h2>
 									</div>
-									<p class="reflection-copy">{eveningPatterns.intro}</p>
+									<p class="reflection-copy">{eveningNotice || eveningPatterns.intro}</p>
 									{#if eveningPatterns.observations.length > 0}
 										{#each eveningPatterns.observations as observation (observation.id)}
-											<p class="reflection-copy">{observation.text}</p>
+											<p class="reflection-copy">{observation.text} {observation.basis ?? ''}</p>
 										{/each}
 									{:else if eveningPatterns.level !== 'empty'}
 										<p class="reflection-copy">{EVENING_THIN_COPY}</p>
@@ -1809,6 +1918,10 @@
 	.progress-tab-panel:not([hidden]) {
 		display: grid;
 		gap: 1rem;
+	}
+
+	#progress-panel-insights {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.progress-tab-panel:focus-visible {
@@ -2476,6 +2589,10 @@
 	.companion-media[data-time='night'] .progress-scene-tone {
 		opacity: 0;
 	}
+	.companion-media[data-christmas='true'][data-time='night'] .progress-scene-tone {
+		background-color: rgb(137 163 205);
+		opacity: 0.26;
+	}
 
 	/* Nattens världslager. Lagren är avstämda mot solnedgångsbilden; ovanpå den
 	   mörka nattbilden blev vattenytans ljusa ränder en strimma över sjön och
@@ -2588,6 +2705,18 @@
 			radial-gradient(0.22% 0.75% at 17.46% 38.42%, rgb(255 200 130 / 0.18), rgb(255 200 130 / 0.1) 55%, transparent),
 			radial-gradient(2.4% 0.7% at 18.42% 43.04%, rgb(255 200 130 / 0.12), rgb(255 200 130 / 0.06) 55%, transparent);
 		animation: cabinWindowLight 23s ease-in-out -15s infinite;
+	}
+	.companion-media[data-christmas='true'] .progress-cabin-light { opacity: 0.6; }
+	.companion-media[data-christmas='true']:is([data-time='evening'], [data-time='night']) .progress-cabin-light { opacity: 1; }
+	.companion-media[data-christmas='true'] .progress-cabin-light::before {
+		background:
+			radial-gradient(ellipse 4% 12% at 8% 44%, rgb(255 179 98 / 0.25), transparent 95%),
+			radial-gradient(ellipse 4% 10% at 33% 44%, rgb(255 198 127 / 0.3), transparent 95%);
+	}
+	.companion-media[data-christmas='true'] .progress-cabin-light::after {
+		background:
+			radial-gradient(ellipse 15% 4% at 23% 29%, rgb(255 182 96 / 0.18), transparent 95%),
+			radial-gradient(ellipse 9% 5% at 58% 60%, rgb(255 182 96 / 0.2), transparent 95%);
 	}
 
 	/* Ojämna steg och långa platåer, så det aldrig blir en jämn puls: ljuset
@@ -2846,6 +2975,10 @@
 		animation-duration: 21s;
 		animation-delay: -14.2s;
 	}
+	.companion-media[data-christmas='true'] .progress-ripple--one { left: 80%; top: 62%; }
+	.companion-media[data-christmas='true'] .progress-ripple--two { left: 90%; top: 66%; }
+	.companion-media[data-christmas='true'] .progress-ripple--three { left: 76%; top: 71%; }
+	.companion-media[data-christmas='true'] :global(.world-presence-sign) { left: 84%; top: 68%; }
 
 	/* Spåren hör till scenens omgivning: ovanpå bakgrunden och de beständiga
 	   lagren, men alltid bakom bildens huvudmotiv och texten. */
@@ -3034,6 +3167,7 @@
 		.card,
 		.progress-tab-panel :global(.personal-reflection-card),
 		.progress-tab-panel :global(.lighter-days) { padding: 1.5rem; }
+		#progress-panel-insights :global(.lighter-days) { padding: min(1.5rem, 5vw); }
 		.companion-media::after { height: 62%; }
 		/* Samma långsamma vattenrörelse, men mjukare och mindre tydlig på den
 		   smalare beskärningen så reflexerna läser som ljus i vattnet. */

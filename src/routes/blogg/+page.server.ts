@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { getArticleDateLabel, getPublishedArticles } from '$lib/server/article-content';
-import { normalizeSoroArticleSlug, fetchSoroArticles } from '$lib/server/soro-articles';
+import { normalizeBlogArticleSlug } from '$lib/blog-article-slug';
 import { featuredPages } from '$lib/data/featured-pages';
 import { buildBlogIndexSeo } from '$lib/server/blog-index-seo';
 import type { PageServerLoad } from './$types';
@@ -98,11 +98,11 @@ function dedupeArticlesByHref<T extends { href: string }>(articles: T[]) {
 	return [...uniqueArticles.values()];
 }
 
-export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
+export const load: PageServerLoad = ({ url, setHeaders }) => {
 	// Bevarar den gamla ?post=-länken: redirecta direkt till /blogg/[slug] istället.
 	const legacyPost = url.searchParams.get('post');
 	if (legacyPost) {
-		const slug = normalizeSoroArticleSlug(legacyPost);
+		const slug = normalizeBlogArticleSlug(legacyPost);
 		if (slug) {
 			throw redirect(308, `/blogg/${encodeURIComponent(slug)}`);
 		}
@@ -140,15 +140,8 @@ export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
 		};
 	});
 
-	const { articles: soroArticles, loadError } = await fetchSoroArticles(fetch);
-	const soroIndexArticles = soroArticles
-		.map((article) => ({ ...article, href: `/blogg/${article.slug}` }))
+	const articles = dedupeArticlesByHref([...markdownArticles, ...curatedPages])
 		.sort((a, b) => Date.parse(b.isoDate) - Date.parse(a.isoDate));
-	const articles = dedupeArticlesByHref([
-		...markdownArticles,
-		...curatedPages,
-		...soroIndexArticles
-	]).sort((a, b) => Date.parse(b.isoDate) - Date.parse(a.isoDate));
 	const totalArticles = articles.length;
 	const totalPages = Math.max(1, Math.ceil(totalArticles / ARTICLES_PER_PAGE));
 	const currentPage = Math.min(requestedPage, totalPages);
@@ -160,9 +153,7 @@ export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
 	const startIndex = (currentPage - 1) * ARTICLES_PER_PAGE;
 	const paginatedArticles = articles.slice(startIndex, startIndex + ARTICLES_PER_PAGE);
 
-	if (!loadError) {
-		setHeaders({ 'cache-control': CACHE_CONTROL });
-	}
+	setHeaders({ 'cache-control': CACHE_CONTROL });
 
 	return {
 		title: 'Artiklar',
@@ -179,7 +170,7 @@ export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
 			previousPageHref: currentPage > 1 ? buildPagePath(url, currentPage - 1) : null,
 			nextPageHref: currentPage < totalPages ? buildPagePath(url, currentPage + 1) : null,
 			pageItems: buildPageItems(url, currentPage, totalPages)
-		},
-		loadError: loadError && markdownArticles.length === 0
+		}
+
 	};
 };

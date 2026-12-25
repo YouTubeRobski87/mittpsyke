@@ -23,7 +23,7 @@ vi.mock('$lib/server/diary-activity-days', () => ({
 	loadDiaryActivityDays: async () => ({})
 }));
 vi.mock('$lib/server/evening-checkin', () => ({
-	loadEveningPatternRows: async () => []
+	loadEveningPatternRows: async () => ({ rows: [], status: 'complete' })
 }));
 vi.mock('$lib/server/world-progress', () => ({
 	syncWorldProgress: async () => null
@@ -134,7 +134,7 @@ describe('Framstegs mall', () => {
 
 		expect(errorBlock).toContain('{PROGRESS_LOAD_ERROR_MESSAGE}');
 		expect(errorBlock).toContain('onclick={retryEntriesLoad}');
-		expect(errorBlock).not.toContain('Din utveckling börjar här');
+		expect(errorBlock).not.toContain('Din första återblick');
 	});
 
 	it('texten lovar inte att inget har raderats', () => {

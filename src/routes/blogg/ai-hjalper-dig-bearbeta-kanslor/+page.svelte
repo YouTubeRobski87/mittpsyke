@@ -147,7 +147,7 @@
 		</p>
 		<p>
 			Om du vill börja i liten skala kan du <a href="/dagbok">skriva av dig i dagboken</a>
-			eller <a href="/chat">sortera tankarna i chatten</a>. För mer bakgrund finns också
+			eller <a href="/chat">sortera tankarna i AI-chatten</a>. För mer bakgrund finns också
 			<a href="/guider/angest">guider om ångest</a> och
 			<a href="/guider/stress">fördjupning om stress</a>.
 		</p>

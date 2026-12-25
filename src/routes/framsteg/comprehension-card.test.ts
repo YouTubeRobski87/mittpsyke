@@ -10,7 +10,7 @@ const page = readFileSync(join(process.cwd(), 'src/routes/framsteg/+page.svelte'
 
 describe('Framstegs begriplighetskort', () => {
 	it('visar de två frågorna och tre riktiga knappar', () => {
-		expect(component).toContain('Var det tydligt vad Framsteg visar?');
+		expect(component).toContain('Var det tydligt vad Återblick visar?');
 		expect(component).toContain('Förstod du vad världen förändras av?');
 		expect(component).toContain("{ value: 'yes', label: 'Ja' }");
 		expect(component).toContain("{ value: 'partial', label: 'Delvis' }");
@@ -26,7 +26,7 @@ describe('Framstegs begriplighetskort', () => {
 		expect(component).not.toContain('<textarea');
 	});
 
-	it('är sekundärt placerat efter de centrala Framsteg-korten och bara för inloggade', () => {
+	it('är sekundärt placerat efter de centrala Återblick-korten och bara för inloggade', () => {
 		const evenings = page.indexOf('evening-patterns-card');
 		const card = page.indexOf('<FramstegComprehensionCard');
 		expect(evenings).toBeGreaterThan(-1);

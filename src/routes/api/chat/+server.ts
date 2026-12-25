@@ -1,8 +1,10 @@
 import { json } from '@sveltejs/kit';
+import { CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
+import { checkChatWrite } from '$lib/server/chat-write-gate';
 import { CONVERSATION_UNAVAILABLE_CODE } from '$lib/chat/chat-error-codes';
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
-import { hasHealthConsentInMetadata, hasSensitiveConsentHeader } from '$lib/consent';
+import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
 import { CHAT_CONTEXT_LIMIT, getChatContextMessages } from '$lib/state/chat-memory';
 import { resolveDeterministicRiskGuard } from '$lib/ai/crisis-guard';
 import {
@@ -35,6 +37,9 @@ import {
 import { recordMeaningfulReflectionMilestones } from '$lib/server/funnel-events';
 import { buildSupportChatSafetyInstructions } from '$lib/server/ai/safety-instructions';
 import { RateLimiter } from '$lib/server/rate-limit';
+import { resolveClientAddress } from '$lib/server/client-address';
+import { AI_QUOTA_HELP_LINE, aiQuotaResponseParts, consumeAIQuota, type AIQuotaSubject } from '$lib/server/ai-quota';
+import { AI_BUDGET_ERROR_CODE, AI_BUDGET_UNAVAILABLE_CODE } from '$lib/server/ai/spend';
 import { buildTopicHintInstruction, getTopicHint } from '$lib/ai/chat-topics';
 import { normalizeCategory, type SupportCategory } from '$lib/ai/chat-categories';
 import {
@@ -232,8 +237,18 @@ export function _resolveDeterministicChatGuard(message: string) {
 const CHAT_RATE_LIMIT_WINDOW_MS = 60_000;
 const CHAT_RATE_LIMIT_MAX_REQUESTS = 12;
 const chatRateLimiter = new RateLimiter(CHAT_RATE_LIMIT_WINDOW_MS, CHAT_RATE_LIMIT_MAX_REQUESTS);
-const CHAT_RATE_LIMIT_MESSAGE =
-	'Du skickar meddelanden lite för snabbt. Vänta en liten stund och skicka igen.';
+const GUEST_CHAT_TOTAL_TIMEOUT_MS = 30_000;
+
+/**
+ * Delat kostnadsskydd (minut, dygn och hela tjänsten) som gäller över omstarter
+ * och instanser. Returnerar ett 429-svar när gränsen är nådd, annars null.
+ */
+async function enforceChatQuota(subject: AIQuotaSubject): Promise<Response | null> {
+	const decision = await consumeAIQuota(subject);
+	if (decision.allowed) return null;
+	const { body, headers } = aiQuotaResponseParts(decision);
+	return json(body, { status: 429, headers });
+}
 
 function logAIError(
 	context: { guest: boolean; category: SupportCategory; conversationId: string | null },
@@ -427,56 +442,35 @@ function buildConversationTitle(input: string): string {
 	return firstWords.slice(0, 60).trim() || 'Samtal';
 }
 
-export const POST: RequestHandler = async ({ request, getClientAddress, cookies }) => {
-	if (!hasSensitiveConsentHeader(request)) {
-		return errorResponse('Consent required for sensitive AI features.', 403);
-	}
+export const GET: RequestHandler = () => json({
+	protocol: CHAT_PROTOCOL_VERSION,
+	paused: env.CHAT_WRITES_PAUSED === 'true',
+	revision: env.RENDER_GIT_COMMIT ?? null
+}, { headers: { 'cache-control': 'no-store' } });
 
+export const POST: RequestHandler = async (event) => {
+	const { request, cookies } = event;
+	// Innehållet läses först, så att krischecken kan gå före alla spärrar.
+	// Ett ogiltigt innehåll avvisas längre ner, i samma ordning som tidigare.
 	let parsedBody: unknown;
-
+	let invalidJson = false;
 	try {
 		parsedBody = await request.json();
 	} catch {
-		return errorResponse('Invalid JSON body.', 400);
+		invalidJson = true;
 	}
 
-	if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
-		return errorResponse('Invalid request body.', 400);
-	}
-
-	const body = parsedBody as {
-		message?: unknown;
-		category?: unknown;
-		conversationId?: unknown;
-		contextMessages?: unknown;
-		topicHint?: unknown;
-	};
-
-	// Valfri ämnesgenväg. Valideras mot den fasta listan innan den kan nå
-	// systemprompten - fritext härifrån får aldrig vävas in.
-	const topicHintId = getTopicHint(body.topicHint)?.id ?? null;
-
-	const message = typeof body.message === 'string' ? body.message.trim() : '';
-	if (!message) {
-		return errorResponse('No message provided', 400);
-	}
-
-	const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
-
-	if (message.length > MAX_CHAT_MESSAGE_LENGTH) {
-		return errorResponse(CHAT_MESSAGE_TOO_LONG_ERROR, 413, {
-			code: 'MESSAGE_TOO_LONG',
-			maxLength: MAX_CHAT_MESSAGE_LENGTH
-		});
-	}
-
+	const rawMessage = (parsedBody as { message?: unknown } | null | undefined)?.message;
+	const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
 	const token = getAccessToken(request.headers.get('authorization'));
 	const isGuestRequest = !token;
 
 	// ---------------------------------------------------------------------------
-	// Krischeck – avbryt AI-anrop och returnera säkerhetssvar om riskord hittas
+	// Krischeck – avbryt AI-anrop och returnera säkerhetssvar om riskord hittas.
+	// Körs före pausen, versionskontrollen och samtycket. Den är lokal, sparar
+	// inget och skickar inget vidare, så inget av dem får tysta krissvaret.
 	// ---------------------------------------------------------------------------
-	const guardResult = _resolveDeterministicChatGuard(message);
+	const guardResult = message.length <= MAX_CHAT_MESSAGE_LENGTH ? _resolveDeterministicChatGuard(message) : null;
 	if (guardResult) {
 		console.warn('[chat] deterministic risk guard matched', {
 			kind: guardResult.kind,
@@ -492,11 +486,48 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 	}
 	// ---------------------------------------------------------------------------
 
+	const rejection = checkChatWrite(request);
+	if (rejection) return rejection;
+	if (!hasSensitiveConsentHeader(request)) {
+		return errorResponse('Consent required for sensitive AI features.', 403);
+	}
+	if (invalidJson) {
+		return errorResponse('Invalid JSON body.', 400);
+	}
+
+	if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+		return errorResponse('Invalid request body.', 400);
+	}
+
+	const body = parsedBody as {
+		category?: unknown;
+		conversationId?: unknown;
+		contextMessages?: unknown;
+		topicHint?: unknown;
+	};
+
+	// Valfri ämnesgenväg. Valideras mot den fasta listan innan den kan nå
+	// systemprompten - fritext härifrån får aldrig vävas in.
+	const topicHintId = getTopicHint(body.topicHint)?.id ?? null;
+
+	if (!message) {
+		return errorResponse('No message provided', 400);
+	}
+
+	if (message.length > MAX_CHAT_MESSAGE_LENGTH) {
+		return errorResponse(CHAT_MESSAGE_TOO_LONG_ERROR, 413, {
+			code: 'MESSAGE_TOO_LONG',
+			maxLength: MAX_CHAT_MESSAGE_LENGTH
+		});
+	}
+
 	// Rate limit - placerad EFTER kris-/tredjepartschecken ovan så den aldrig
 	// kan blockera ett akut krissvar, men innan några Supabase- eller
 	// AI-anrop görs.
-	if (chatRateLimiter.consume(`ip:${getClientAddress()}`)) {
-		return errorResponse(CHAT_RATE_LIMIT_MESSAGE, 429);
+	const clientAddress = resolveClientAddress(event);
+	if (chatRateLimiter.consume(`ip:${clientAddress}`)) {
+		const { body, headers } = aiQuotaResponseParts({ allowed: false, scope: 'minute', retryAfterSeconds: 60 });
+		return json(body, { status: 429, headers });
 	}
 
 	if (!hasConfiguredTextProvider()) {
@@ -530,6 +561,10 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				});
 			}
 
+			const guestQuotaRejection = await enforceChatQuota({ kind: 'ip', id: clientAddress });
+			if (guestQuotaRejection) return guestQuotaRejection;
+
+			const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
 			const modelContext = contextMessages.map((row) => ({
 				role: row.role,
 				content: row.content
@@ -550,7 +585,13 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 			});
 
 			try {
-				const result = await generateAIText(generationRequest);
+				// Ett försök, så att besökaren inte väntar länge och samma svar inte
+				// kan kosta flera gånger.
+				const result = await generateAIText({
+					...generationRequest,
+					maxRetries: 0,
+					totalTimeoutMs: GUEST_CHAT_TOTAL_TIMEOUT_MS
+				});
 				return json({ reply: result.text, conversationId: null, mode: 'guest' });
 			} catch (error) {
 				const aiError =
@@ -586,10 +627,9 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				return errorResponse('Unauthorized.', 401);
 			}
 
-			// Serverägt samtycke för AI-chatten (scope chat_ai_support).
-			// Klientheadern och user_metadata är båda skrivbara av användaren och
-			// duger därför inte som säkerhetsbeslut. Grinden ligger före all
-			// lagring av meddelandet och före varje leverantörsanrop.
+			// Chattens AI-scope måste vara serverbeviljat. Hälsoposten hämtas
+			// separat från Auth och ersätter aldrig chattens scope. Den första
+			// kontrollen görs före lagring, därefter kontrolleras båda vid AI-anrop.
 			//
 			// Krisgrinden ovan är avsiktligt kvar före den här punkten: den är
 			// deterministisk, körs lokalt och skickar ingenting vidare. Ett
@@ -600,9 +640,26 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				return errorResponse('Server configuration error', 500);
 			}
 
-			if (!(await hasChatAiConsent(consentServiceClient, user.id))) {
-				return errorResponse('Consent required for sensitive AI features.', 403);
+			const consentRequired = () => errorResponse('Consent required for sensitive AI features.', 403);
+			const healthConsent = user.user_metadata?.health_data_processing_consent;
+			if (!hasHealthConsentRecord(healthConsent) || !(await hasChatAiConsent(consentServiceClient, user.id))) {
+				return consentRequired();
 			}
+
+			// getUser() hämtar aktuell Auth-data även med en äldre åtkomsttoken.
+			// Ett nytt samtycke får inte återuppta en pågående begäran från ett äldre val.
+			const hasCurrentConsent = async () => {
+				if (!(await hasChatAiConsent(consentServiceClient, user.id))) return false;
+				const { data: { user: current }, error } = await authClient.auth.getUser();
+				const record = current?.user_metadata?.health_data_processing_consent;
+				return !error && current?.id === user.id && hasHealthConsentRecord(record) &&
+					record.timestamp === healthConsent.timestamp;
+			};
+
+			// Kostnadsskyddet räknas per konto, efter samtyckeskontrollen och
+			// innan något sparas, så att ett nekat meddelande inte lagras.
+			const userQuotaRejection = await enforceChatQuota({ kind: 'user', id: user.id });
+			if (userQuotaRejection) return userQuotaRejection;
 
 			if (conversationId) {
 				const { data: existingConversation, error: existingConversationError } = await authClient
@@ -732,6 +789,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				CHAT_CONTEXT_LIMIT
 			);
 
+			const contextMessages = getChatContextMessages(body.contextMessages, CHAT_CONTEXT_LIMIT);
 			const contextSource = contextMessages.length > 0 ? 'client' : 'database';
 			const modelContext =
 				contextMessages.length > 0
@@ -749,7 +807,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 			// slagit på inställningen och redan lämnat samtycke för känsliga uppgifter.
 			const userMetadata = (user.user_metadata ?? {}) as Record<string, unknown>;
 			const diaryContextEnabled =
-				userMetadata.ai_diary_context_enabled === true && hasHealthConsentInMetadata(userMetadata);
+				userMetadata.ai_diary_context_enabled === true;
 			const diaryContextBlock = diaryContextEnabled
 				? formatDiaryContextForPrompt(
 						await loadRecentDiaryEntries(authClient, user.id),
@@ -772,15 +830,18 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				contextSource,
 				messages: completionMessages
 			});
+			if (!(await hasCurrentConsent())) return consentRequired();
 			let reply: string;
 			try {
-				const result = await generateAIText(generationRequest);
+				const result = await generateAIText({ ...generationRequest, maxRetries: 0 });
 				reply = result.text;
 			} catch (error) {
 				const aiError = error instanceof AITextGenerationError ? error : new AITextGenerationError('provider', 'AI-tjänsten kunde inte svara.');
 				logAIError({ guest: false, category, conversationId }, aiError);
 				throw aiError;
 			}
+
+			if (!(await hasCurrentConsent())) return consentRequired();
 
 			const { error: assistantMessageError } = await authClient.from('messages').insert({
 				conversation_id: conversationId,
@@ -812,7 +873,8 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 				void refreshUserMemories({
 					client: authClient,
 					userId: user.id,
-					history: memoryHistory
+					history: memoryHistory,
+					hasCurrentConsent
 				}).catch((err) =>
 					console.error('[chat] bakgrundsuppdatering av minne misslyckades', err)
 				);
@@ -837,15 +899,22 @@ export const POST: RequestHandler = async ({ request, getClientAddress, cookies 
 		// tekniskt fel - särskilja timeout/överbelastning så användaren förstår
 		// att det är tillfälligt och kan försöka igen.
 		if (err instanceof AITextGenerationError && err.code === 'timeout') {
-			return errorResponse('Svaret tog för lång tid just nu. Försök gärna igen om en liten stund.', 504);
+			return errorResponse(
+				'Svaret dröjde för länge, så vi avbröt. Det beror inte på dig. Din text finns kvar, så du kan försöka igen när du vill.',
+				504
+			);
 		}
 		if (err instanceof AITextGenerationError && err.code === 'rate_limit') {
 			return errorResponse('Tjänsten är hårt belastad just nu. Vänta en liten stund och försök igen.', 503);
 		}
 		// Slut på leverantörens kvot är inte överbelastning och går inte över av
 		// att vänta en stund. Neutral text utan leverantörsdetaljer.
-		if (err instanceof AITextGenerationError && err.code === 'quota') {
-			return errorResponse('Chatten är tillfälligt otillgänglig. Försök gärna igen senare.', 503);
+		if (err instanceof AITextGenerationError && err.providerCode === AI_BUDGET_ERROR_CODE) {
+			const { body, headers } = aiQuotaResponseParts({ allowed: false, scope: 'global', retryAfterSeconds: 3600 });
+			return json(body, { status: 429, headers });
+		}
+		if (err instanceof AITextGenerationError && (err.code === 'quota' || err.providerCode === AI_BUDGET_UNAVAILABLE_CODE)) {
+			return errorResponse(`Chatten är tillfälligt otillgänglig. Försök gärna igen senare. ${AI_QUOTA_HELP_LINE}`, 503);
 		}
 		return errorResponse('Något gick fel just nu. Försök gärna igen om en liten stund.', 500);
 	}

@@ -67,6 +67,7 @@ content:
         fields:
           - { name: title, label: Titel, type: string }
           - { name: url, label: URL, type: string }
+      - { name: preserveBlogUrl, label: Behåll befintlig bloggadress utan ämnesmapp, type: boolean, default: false }
       - { name: draft, label: Utkast, type: boolean, default: false }
       - { name: body, label: Innehåll, type: rich-text }
 

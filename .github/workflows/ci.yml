@@ -20,6 +20,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Kör migrationen mot en tillfällig PostgreSQL på byggmaskinen. Rör ingen
+      # annan databas och behöver inga hemligheter.
+      - name: AI cost guard database test
+        run: npm run test:ai-quota-db
       - name: AI Evaluation Suite
         run: npm run ai:eval
         env:
@@ -32,6 +36,18 @@ jobs:
           path: artifacts/ai-evaluation-report.md
           if-no-files-found: warn
       - run: npm run check
+      # Schemakontroll mot repots SQL-filer. Kräver ingen databas.
+      - name: Schema check (static)
+        run: npm run check:schema
+      # Schemakontroll mot produktionsdatabasen via PostgREST. Använder bara den
+      # publika nyckeln (samma som webbläsaren får) och läser inga rader.
+      # Obligatorisk: saknas repovariablerna eller går databasen inte att
+      # kontrollera blir steget rött. Ingen service role-nyckel behövs.
+      - name: Schema check (database, read-only)
+        env:
+          PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ vars.PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/check-schema.mjs --live
       # Säkerhetstestet för dagbokens HTML-sanering kräver riktig Chromium och
       # körs därför här, inte i produktionsbygget (Render saknar Chrome). Steget
       # blir rött om Chrome saknas, om filtret inte hittar testet eller om en

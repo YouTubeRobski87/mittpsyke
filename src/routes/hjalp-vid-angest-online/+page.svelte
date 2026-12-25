@@ -1,20 +1,21 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import PublicTrustPanel from '$lib/components/PublicTrustPanel.svelte';
 </script>
 
 <SEO canonical="https://mittpsyke.se/hjalp-vid-angest-online" />
 
+<SocialText
+	title="Hjälp vid ångest online | MittPsyke"
+	description="När ångest känns överväldigande kan du börja anonymt och få stöd i lugn takt."
+/>
+
 <svelte:head>
 	<title>Hjälp vid ångest online | Samtal, dagbok och övningar | MittPsyke</title>
 	<meta
 		name="description"
 		content="Få hjälp vid ångest online med samtalsstöd, dagbok, guider och övningar. Ett tryggt första steg när ångest tar mycket plats."
-	/>
-	<meta property="og:title" content="Hjälp vid ångest online | MittPsyke" />
-	<meta
-		property="og:description"
-		content="När ångest känns överväldigande kan du börja anonymt och få stöd i lugn takt."
 	/>
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary" />
@@ -32,7 +33,7 @@
 		</header>
 
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/angest">Starta samtal om ångest</a>
+			<a class="cta-button" href="/chat/angest">Prata om ångest med AI</a>
 			<a class="cta-button ghost" href="/guider/angest">Läs guide om ångest</a>
 		</div>
 
@@ -47,7 +48,7 @@
 		<section class="section">
 			<h2>Stöd som kan hjälpa vid ångest</h2>
 			<ul>
-				<li><a href="/chat/angest">Anonym chatt om ångest</a> när oron är stark.</li>
+				<li><a href="/chat/angest">Anonym AI-chatt om ångest</a> när oron är stark.</li>
 				<li><a href="/dagbok">Dagbok</a> för att skriva av dig och följa återkommande mönster.</li>
 				<li><a href="/guider/overtankande">Guide om övertänkande</a> och oro.</li>
 				<li><a href="/andningsovningar-mot-angest">Andningsövningar mot ångest</a> när du behöver landa i kroppen.</li>

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION } from '$lib/chat/chat-protocol';
 
 type StoredMessage = {
 	id: string;
@@ -55,6 +56,17 @@ vi.mock('$lib/server/funnel-events', () => ({
 	recordMeaningfulReflectionMilestones: mocks.recordMeaningfulReflectionMilestones
 }));
 
+vi.mock('$lib/ai/crisis-guard', async (importOriginal) => {
+ const original = await importOriginal<typeof import('$lib/ai/crisis-guard')>();
+ return {
+  ...original,
+  resolveDeterministicRiskGuard: (text: string) => text.includes('SYNTHETIC-BLOCKED')
+   ? { reply: CRISIS_RESPONSE, crisis: true, kind: 'self-risk' }
+   : original.resolveDeterministicRiskGuard(text)
+ };
+});
+
+import { CRISIS_RESPONSE } from '$lib/ai/crisis-responses';
 import { POST } from './+server';
 import {
 	ANONYMOUS_CHAT_CONSENT_COOKIE,
@@ -163,7 +175,10 @@ function authenticatedClient(rows: StoredMessage[], options: { historyError?: { 
 		client: {
 			auth: {
 				getUser: vi.fn().mockResolvedValue({
-					data: { user: { id: USER_ID, user_metadata: {}, created_at: '2025-01-01T00:00:00.000Z' } },
+					data: { user: { id: USER_ID, user_metadata: { health_data_processing_consent: {
+						accepted: true, type: 'health_data_processing', policy_version: SENSITIVE_CONSENT_VERSION,
+						timestamp: '2026-08-15T08:00:00.000Z'
+					} }, created_at: '2025-01-01T00:00:00.000Z' } },
 					error: null
 				})
 			},
@@ -177,11 +192,13 @@ function request(options: {
 	authenticated?: boolean;
 	contextMessages?: Array<{ role: 'user' | 'assistant'; content: string }>;
 	conversationId?: string;
+	legacyProtocol?: boolean;
 } = {}) {
 	return new Request('http://localhost/api/chat', {
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
+			...(options.legacyProtocol ? {} : { [CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION }),
 			[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 			...(options.authenticated === false ? {} : { authorization: 'Bearer access-token' })
 		},
@@ -393,4 +410,81 @@ describe('anonym chatthistorik', () => {
 			{ role: 'user', content: CURRENT_MESSAGE }
 		]);
 	});
+});
+
+describe('F10A.1: protocol boundary', () => {
+	it.each([false, true])('rejects a previous client before Auth or AI (account=%s)', async (authenticated) => {
+		mocks.createClient.mockClear();
+		mocks.generateAIText.mockClear();
+		mocks.createClient.mockReturnValue(authenticatedClient(storedMessages(0)).client);
+		mocks.createServiceClient.mockReturnValue({});
+		mocks.hasChatAiConsent.mockResolvedValue(true);
+		mocks.loadUserMemories.mockResolvedValue([]);
+		mocks.shouldRefreshUserMemories.mockReturnValue(false);
+		mocks.generateAIText.mockResolvedValue({ text: 'Syntetiskt svar', model: 'test' });
+		const { token } = issueAnonymousChatConsentToken();
+		const response = await POST({
+			request: request({ authenticated, legacyProtocol: true }),
+			getClientAddress: () => '10.20.2.1',
+			cookies: { get: (name: string) => name === ANONYMOUS_CHAT_CONSENT_COOKIE ? token : undefined }
+		} as Parameters<typeof POST>[0]);
+		expect(response.status).toBe(409);
+		expect(await response.json()).toMatchObject({ code: 'CHAT_RELOAD_REQUIRED' });
+		expect(mocks.createClient).not.toHaveBeenCalled();
+		expect(mocks.generateAIText).not.toHaveBeenCalled();
+	});
+});
+
+describe('F10A: provider context boundary', () => {
+ beforeEach(() => {
+  mocks.generateAIText.mockClear();
+  mocks.generateAIText.mockResolvedValue({text:'Syntetiskt svar', model:'test'});
+  mocks.createServiceClient.mockReturnValue({});
+  mocks.hasChatAiConsent.mockResolvedValue(true);
+  mocks.loadUserMemories.mockResolvedValue([]);
+  mocks.shouldRefreshUserMemories.mockReturnValue(false);
+ });
+
+ it.each([false, true])('stops a blocked turn and excludes it from later provider context (account=%s)', async (authenticated) => {
+  const marker = 'SYNTHETIC-BLOCKED';
+  const client = authenticatedClient(storedMessages(0));
+  mocks.createClient.mockReturnValue(client.client);
+  const {token} = issueAnonymousChatConsentToken();
+  const post = (body: Request) => POST({
+   request: body, getClientAddress: () => authenticated ? '10.20.1.1' : '10.20.1.2',
+   cookies: {get: (name: string) => name === ANONYMOUS_CHAT_CONSENT_COOKIE ? token : undefined}
+  } as unknown as Parameters<typeof POST>[0]);
+  const first = request({ authenticated });
+  const blocked = await post(new Request(first.url, {
+   method: first.method, headers: first.headers,
+   body: JSON.stringify({ message: marker, category: 'G', conversationId: CONVERSATION_ID })
+  }));
+  expect(await blocked.json()).toMatchObject({crisis:true});
+  expect(client.spies.inserts).toEqual([]);
+  expect(mocks.generateAIText).not.toHaveBeenCalled();
+
+  const allowed = await post(request({
+   authenticated,
+   contextMessages: [
+    {role:'user', content:'Tillåten tidigare tur'},
+    {role:'user', content:marker},
+    {role:'assistant', content:CRISIS_RESPONSE}
+   ]
+  }));
+  expect(allowed.status).toBe(200);
+  expect(generatedMessages().map((entry) => entry.content)).toEqual([
+   'Tillåten tidigare tur', CURRENT_MESSAGE
+  ]);
+ });
+
+ it('filters older database rows and the associated reply before model fallback', async () => {
+  const rows = storedMessages(6);
+  rows[2].content = 'SYNTHETIC-BLOCKED older row';
+  rows[3].content = 'Svar på blockerad historik';
+  const {response} = await callAuthenticated(rows);
+  expect(response.status).toBe(200);
+  expect(generatedMessages().map((entry) => entry.content)).toEqual([
+   'historik-01','historik-02','historik-05','historik-06',CURRENT_MESSAGE
+  ]);
+ });
 });

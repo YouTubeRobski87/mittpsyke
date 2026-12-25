@@ -1,16 +1,9 @@
 <script lang="ts">
-	import { CookingPot, ExternalLink, Gem, LifeBuoy } from 'lucide-svelte';
+	import { ExternalLink, Gem, LifeBuoy } from 'lucide-svelte';
 	import { trackHomeCtaClick } from '$lib/analytics';
 
-	// Samarbeten och rekommendationer på den publika startsidan. Bara de här
-	// tre domänerna, exakt som de är verifierade. Inga bilder från de externa
-	// sajterna, inga spårningsparametrar och ingen karusell.
-	//
-	// Märkningen följer hur relationen faktiskt ser ut. Stödlinjer.se drivs av
-	// samma avsändare som MittPsyke (står redan i trygghetssektionen), så det
-	// sägs öppet här också. Ofta bra efter är ett samarbete och Systrarna
-	// Halldin en rekommendation, ingen av dem betald. Ändras en relation ska
-	// etiketten ändras med den.
+	// Stödlinjer.se drivs av samma avsändare som MittPsyke.
+	// Systrarna Halldin är en obetald rekommendation.
 	type Recommendation = {
 		id: string;
 		href: string;
@@ -35,17 +28,6 @@
 	};
 
 	const others: Recommendation[] = [
-		{
-			id: 'oftabraefter',
-			href: 'https://oftabraefter.se/',
-			title: 'Ofta bra efter',
-			// Robbans besked 2026-11-18: ett samarbete, inte betalt.
-			label: 'Samarbete',
-			description:
-				'Få inspiration till middagen, hitta recept och ta vara på det som redan finns hemma. Enklare matplanering med mindre matsvinn.',
-			linkText: 'Upptäck Ofta bra efter',
-			icon: CookingPot
-		},
 		{
 			id: 'systrarnahalldin',
 			href: 'https://www.systrarnahalldin.com/',
@@ -94,16 +76,19 @@
 
 <section class="home-recommendations" aria-labelledby="recommendations-title">
 	<div class="rec-inner">
-		<p class="rec-kicker">Samarbeten &amp; rekommendationer</p>
+		<p class="rec-kicker">Rekommendationer</p>
 		<h2 id="recommendations-title">Fler platser att upptäcka</h2>
 		<p class="rec-intro">Webbplatser och initiativ som vi gärna vill lyfta fram.</p>
 
-		<ul class="rec-grid" role="list">
-			{@render card(featured, true)}
-			{#each others as item (item.id)}
-				{@render card(item, false)}
-			{/each}
-		</ul>
+		<details>
+			<summary class="home-toggle">Visa webbplatserna</summary>
+			<ul class="rec-grid" role="list">
+				{@render card(featured, true)}
+				{#each others as item (item.id)}
+					{@render card(item, false)}
+				{/each}
+			</ul>
+		</details>
 	</div>
 </section>
 
@@ -238,9 +223,7 @@
 		color: var(--home-text-muted);
 	}
 
-	/* Samma länkstil som startsidans .text-link, med 44 px träffyta. Länken
-	   ligger sist i kortet och skjuts ned så att korten på samma rad får
-	   länkarna i linje. */
+	/* Samma länkstil som startsidans .text-link, med 44 px träffyta. */
 	.rec-link {
 		display: inline-flex;
 		align-items: center;
@@ -259,16 +242,6 @@
 
 	.rec-link:hover {
 		text-decoration-thickness: 2px;
-	}
-
-	@media (min-width: 760px) {
-		.rec-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.rec-card--featured {
-			grid-column: 1 / -1;
-		}
 	}
 
 	:global(.dark) .home-recommendations {

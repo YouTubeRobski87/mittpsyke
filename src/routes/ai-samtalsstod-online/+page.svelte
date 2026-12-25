@@ -23,7 +23,7 @@
 		</header>
 
 		<div class="cta-container">
-			<a class="cta-button" href="/chat">Öppna chatten</a>
+			<a class="cta-button" href="/chat">Öppna AI-chatten</a>
 			<a class="cta-button ghost" href="/psykiskt-stod-online">Läs om psykiskt stöd online</a>
 		</div>
 
@@ -52,7 +52,7 @@
 				med chatten direkt eller läsa mer om hur tjänsten fungerar.
 			</p>
 			<p class="links-row">
-				<a href="/chat">Starta samtal</a>
+				<a href="/chat">Starta ett AI-samtal</a>
 				<a href="/dagbok">Skriv i dagboken</a>
 				<a href="/register">Skapa konto</a>
 			</p>

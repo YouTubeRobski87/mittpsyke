@@ -16,6 +16,7 @@
 	import {
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
+		createHealthConsentRecord,
 		grantSensitiveConsent,
 		type HealthConsentRecord
 	} from '$lib/consent';
@@ -28,30 +29,32 @@
 		CHAT_CONTEXT_LIMIT,
 		getChatHistoryStorageKey,
 		getChatTopic,
-		sanitizeChatMessages
+		getChatContextMessages,
+	getReusableChatMessages,
+	sanitizeChatMessages
 	} from '$lib/state/chat-memory';
 	import { supabase } from '$lib/supabase';
-	import { onMount, tick, untrack } from 'svelte';
+	import {
+		CHAT_HISTORY_CONFLICT, CHAT_PROTOCOL_HEADER, CHAT_PROTOCOL_VERSION, CHAT_RELOAD_MESSAGE,
+		CHAT_RELOAD_REQUIRED, INITIAL_CHAT_HISTORY_GENERATION, INITIAL_CHAT_HISTORY_WRITE_REVISION,
+		isChatHistoryVersion
+	} from '$lib/chat/chat-protocol';
+	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import type { ChatMessage } from '$lib/types';
 	import type { Session } from '@supabase/supabase-js';
-
-	type ChatHistoryRow = {
-		id: string;
-		user_id: string;
-		topic: string;
-		messages: unknown;
-		updated_at: string;
-	};
 
 	let {
 		category,
 		initialMessages = [],
 		initialConversationId = null,
+		initialOwnerUserId = null,
 		initialConsentMissing = false
 	}: {
 		category: string;
 		initialMessages?: ChatMessage[];
 		initialConversationId?: string | null;
+		/** Användaren vars session läste initialMessages. Annan användare: ignoreras. */
+		initialOwnerUserId?: string | null;
 		/** Servern vet redan att samtycke saknas (gäst utan samtyckescookie). */
 		initialConsentMissing?: boolean;
 	} = $props();
@@ -60,6 +63,9 @@
 	let input = $state('');
 	let sending = $state(false);
 	let chatError = $state('');
+	// Sant när AI-tjänsten eller servern inte kunde svara. Då visas vägar till
+	// mänskligt stöd bredvid felet.
+	let chatServiceDown = $state(false);
 	let savePromptHidden = $state<Record<number, boolean>>({});
 	let hasTrackedOpen = $state(false);
 	let hasTrackedFirstMessage = $state(false);
@@ -78,13 +84,34 @@
 	const consentGateVisible = $derived(consentStatusKnown && !hasSensitiveDataConsent);
 	let conversationId = $state<string | null>(null);
 	let historyNoticeVisible = $state(false);
+	let historySyncNotice = $state('');
 	let persistenceReady = $state(false);
+	let historySync = Promise.resolve();
+	let historyGeneration: string | null = null;
+	let historyWriteRevision: string | null = null;
+	let historyViewEpoch = 0;
 	let persistenceUserId = $state<string | null>(null);
 	let clearingHistory = $state(false);
 	let voiceBusy = $state(false);
 	let voiceInput = $state<VoiceInput>();
 	let autoSendVoice = $state(true);
 	let sendInFlight = false;
+	// Ökas varje gång privat chattinnehåll rensas (utloggning, kontobyte,
+	// avslutad session). Ett AI-svar som kommer tillbaka efter det kastas, så
+	// att det aldrig kan återställa en tidigare användares samtal.
+	let privacyEpoch = 0;
+	let inFlightRequest: AbortController | null = null;
+	// Vems samtal som visas. Autosparning sker bara när det är samma användare
+	// som den inloggade, så att ett gammalt samtal aldrig sparas på fel konto.
+	let messagesOwnerUserId: string | null = null;
+	// Sätts när kontots sparade historik inte gick att läsa. Då vet vi inte vad
+	// som finns på servern, och autosparningen får varken radera eller skriva
+	// över den (en tom eller gammal lista skulle annars ersätta den sparade
+	// historiken). Gäller tills historiken lästs utan fel igen.
+	let serverHistoryUnknown = false;
+	// Döljer samtalet medan sessionen kontrolleras efter att sidan visats igen
+	// från webbläsarens bakåt-cache.
+	let concealed = $state(false);
 	let speechSupported = $state(true);
 	let autoReadReplies = $state(false);
 	let sendWithEnter = $state(true);
@@ -108,6 +135,12 @@
 	const CONVERSATION_UNAVAILABLE_ERROR =
 		'Samtalet kunde inte öppnas. Skicka ditt meddelande igen så startar ett nytt samtal.';
 	const HISTORY_NOTICE = 'Tidigare samtal är laddat.';
+	const HISTORY_SYNC_UNCONFIRMED =
+		'Vi kunde inte bekräfta att de senaste ändringarna sparades på ditt konto. Ha gärna kvar sidan öppen om du vill läsa dem.';
+	const HISTORY_SYNC_CLEARED =
+		'Historiken har rensats i en annan session. De senaste ändringarna synkades inte till chatthistoriken.';
+	const HISTORY_SYNC_CONFLICT =
+		'Chatthistoriken på ditt konto har ändrats. Det här samtalet finns kvar här, men de senaste ändringarna har inte synkats.';
 	const legacyGuestHistoryTopics = ['angest', 'nedstamdhet', 'stress-oro', 'allmant'] as const;
 	const autoReadStorageKey = 'mittpsyke:chat-auto-read-replies';
 	const sendWithEnterStorageKey = 'mittpsyke:chat-send-with-enter';
@@ -293,7 +326,7 @@
 		writeStorageValue(autoSendVoiceStorageKey, String(enabled));
 	}
 
-	function readLocalHistory(userId: string | null = null) {
+	function readLocalHistory(userId: string, generation: string | null = null) {
 		if (!browser) return [];
 
 		const primaryKey = getChatHistoryStorageKey(chatTopic, userId);
@@ -307,7 +340,11 @@
 				if (!raw) continue;
 
 				const parsed = JSON.parse(raw);
-				const nextMessages = sanitizeChatMessages(parsed);
+				const storedGeneration = Array.isArray(parsed) ? INITIAL_CHAT_HISTORY_GENERATION : parsed?.generation;
+				const lastClear = readStorageValue(historyClearKey(userId));
+				const expectedGeneration = generation ?? lastClear;
+				if (expectedGeneration && storedGeneration !== expectedGeneration) continue;
+				const nextMessages = getReusableChatMessages(Array.isArray(parsed) ? parsed : parsed?.messages);
 				if (nextMessages.length > 0) return nextMessages;
 			} catch (error) {
 				console.error('Could not parse local chat history:', error);
@@ -326,7 +363,7 @@
 			return;
 		}
 
-		writeStorageValue(storageKey, JSON.stringify(nextMessages));
+		writeStorageValue(storageKey, JSON.stringify({ generation: historyGeneration, messages: nextMessages }));
 	}
 
 	function clearLegacyGuestHistory() {
@@ -343,143 +380,152 @@
 		}
 	}
 
-	async function getActiveChatHistoryUserId(expectedUserId: string | null, context: string) {
-		if (!expectedUserId) return null;
-
-		try {
-			const {
-				data: { session },
-				error
-			} = await supabase.auth.getSession();
-
-			if (error) {
-				logChatCleanupError(context, error);
-				return null;
-			}
-
-			const sessionUserId = session?.user?.id?.trim();
-			if (!session?.access_token || !sessionUserId || sessionUserId !== expectedUserId) {
-				return null;
-			}
-
-			return sessionUserId;
-		} catch (error) {
-			logChatCleanupError(context, error);
-			return null;
-		}
+	function historyClearKey(userId: string) {
+		return `mittpsyke:chat-cleared:${chatTopic}:${userId}`;
 	}
 
-	async function deletePersistedChatHistory(userId: string | null, context: string) {
-		const activeUserId = await getActiveChatHistoryUserId(userId, context);
-		if (!activeUserId) return;
-
-		try {
-			const { error } = await supabase
-				.from('chat_history')
-				.delete()
-				.eq('user_id', activeUserId)
-				.eq('topic', chatTopic);
-
-			if (error) {
-				logChatCleanupError(context, error);
-			}
-		} catch (error) {
-			logChatCleanupError(context, error);
+	async function historyRequest(method: 'GET' | 'DELETE', userId: string) {
+		const { data: { session }, error } = await supabase.auth.getSession();
+		if (error || !session?.access_token || session.user.id !== userId) throw new Error('Session changed');
+		const response = await fetch(`/api/chat/history?topic=${chatTopic}`, {
+			method,
+			headers: { Authorization: `Bearer ${session.access_token}` },
+			cache: 'no-store',
+			signal: AbortSignal.timeout(10_000)
+		});
+		if (!response.ok) throw new Error('History unavailable');
+		const data = await response.json();
+		if (!isChatHistoryVersion(data?.generation) || !isChatHistoryVersion(data?.writeRevision)) {
+			throw new Error('Invalid history response');
 		}
+		return { generation: data.generation, writeRevision: data.writeRevision, messages: getReusableChatMessages(data.messages) };
 	}
 
 	async function loadPersistedHistory(userId: string | null) {
-		if (!userId) {
-			return {
-				messages: [],
-				loadedFromMemory: false
-			};
-		}
-
-		const localMessages = readLocalHistory(userId);
-
+		if (!userId) return { messages: [], loadedFromMemory: false, failed: false, generation: null, writeRevision: null };
 		try {
-			const { data, error } = await supabase
-				.from('chat_history')
-				.select('id, user_id, topic, messages, updated_at')
-				.eq('user_id', userId)
-				.eq('topic', chatTopic)
-				.maybeSingle();
-
-			if (error) {
-				throw error;
+			const clearKey = historyClearKey(userId);
+			const lastClear = readStorageValue(clearKey);
+			const stored = await historyRequest('GET', userId);
+			if (lastClear && readStorageValue(clearKey) === lastClear && stored.generation !== lastClear) {
+				writeStorageValue(clearKey, stored.generation);
 			}
-
-			const nextMessages = sanitizeChatMessages((data as ChatHistoryRow | null)?.messages);
-			if (nextMessages.length > 0) {
-				return {
-					messages: nextMessages,
-					loadedFromMemory: true
-				};
-			}
-
-			return {
-				messages: localMessages,
-				loadedFromMemory: localMessages.length > 0
-			};
-		} catch (error) {
-			console.error('Could not load Supabase chat history, using local fallback:', error);
-			return {
-				messages: localMessages,
-				loadedFromMemory: localMessages.length > 0
-			};
+			const messages = stored.messages.length > 0 ? stored.messages : readLocalHistory(userId, stored.generation);
+			return { messages, loadedFromMemory: messages.length > 0, failed: false,
+				generation: stored.generation, writeRevision: stored.writeRevision };
+		} catch {
+			const messages = readLocalHistory(userId);
+			return { messages, loadedFromMemory: messages.length > 0, failed: true, generation: null, writeRevision: null };
 		}
 	}
 
-	async function persistHistory(nextMessages: ChatMessage[], userId: string | null) {
-		// Gästläge är avsiktligt sessionsbaserat: ingen chatttext skrivs till
-		// webbläsarens lokala lagring eller till Supabase utan inloggat konto.
-		if (!userId) return;
+	function persistHistory(nextMessages: ChatMessage[], userId: string, accessToken: string) {
+		if (!browser) return;
+		if (persistenceUserId !== userId) return;
 
-		const normalized = sanitizeChatMessages(nextMessages);
-
+		const normalized = getReusableChatMessages(nextMessages);
+		if (normalized.length === 0) return;
+		if (!persistenceReady || messagesOwnerUserId !== userId) {
+			historySyncNotice ||= HISTORY_SYNC_UNCONFIRMED;
+			return;
+		}
+		const generation = historyGeneration;
+		const lastClear = readStorageValue(historyClearKey(userId));
+		if (lastClear && lastClear !== generation) {
+			historySyncNotice ||= HISTORY_SYNC_UNCONFIRMED;
+			return;
+		}
 		writeLocalHistory(normalized, userId);
 
-		try {
-			if (normalized.length === 0) {
-				await deletePersistedChatHistory(userId, 'persist-empty-history');
-				return;
-			}
-
-			const { error } = await supabase.from('chat_history').upsert(
-				{
-					user_id: userId,
-					topic: chatTopic,
-					messages: normalized,
-					updated_at: new Date().toISOString()
-				},
-				{ onConflict: 'user_id,topic' }
-			);
-
-			if (error) throw error;
-		} catch (error) {
-			console.error('Could not sync chat history to Supabase, local fallback kept:', error);
-			writeLocalHistory(normalized, userId);
+		// A failed read must never overwrite the existing server history.
+		if (serverHistoryUnknown || !generation || !historyWriteRevision) {
+			historySyncNotice ||= HISTORY_SYNC_UNCONFIRMED;
+			return;
 		}
+		const epoch = privacyEpoch;
+		const viewEpoch = historyViewEpoch;
+		const topic = chatTopic;
+		const isCurrentSync = () =>
+			persistenceReady && epoch === privacyEpoch && persistenceUserId === userId &&
+			viewEpoch === historyViewEpoch && topic === chatTopic && generation === historyGeneration;
+		historySync = historySync.then(async () => {
+			const writeRevision = historyWriteRevision;
+			if (!isCurrentSync() || serverHistoryUnknown || !writeRevision) return;
+			try {
+				const response = await fetch('/api/chat/history', {
+					method: 'PUT',
+					headers: {
+						'Content-Type': 'application/json',
+						[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
+						Authorization: `Bearer ${accessToken}`
+					},
+					body: JSON.stringify({ topic, generation, writeRevision, messages: normalized }),
+					signal: AbortSignal.timeout(10_000)
+				});
+				if (!isCurrentSync()) return;
+				if (response.status === 200 || response.status === 409) {
+					const result = await response.json().catch(() => null);
+					if (!isCurrentSync()) return;
+					if (response.status === 200 && isChatHistoryVersion(result?.writeRevision) &&
+						result.writeRevision !== writeRevision) {
+						historyWriteRevision = result.writeRevision;
+						historySyncNotice = '';
+						return;
+					}
+					if (response.status === 409 && result?.code === CHAT_HISTORY_CONFLICT) {
+						historyWriteRevision = null;
+						historySyncNotice = HISTORY_SYNC_CONFLICT;
+						return;
+					}
+					if (response.status === 409 && result?.code === 'CHAT_HISTORY_STALE') {
+						historyGeneration = null;
+						historyWriteRevision = null;
+						serverHistoryUnknown = true;
+						historySyncNotice = HISTORY_SYNC_CLEARED;
+						return;
+					}
+					if (response.status === 409 && result?.code === CHAT_RELOAD_REQUIRED) {
+						historySyncNotice = `${HISTORY_SYNC_UNCONFIRMED} ${CHAT_RELOAD_MESSAGE}`;
+						return;
+					}
+				}
+				historySyncNotice = HISTORY_SYNC_UNCONFIRMED;
+			} catch {
+				if (isCurrentSync()) historySyncNotice = HISTORY_SYNC_UNCONFIRMED;
+			}
+		});
 	}
 
 	async function clearHistory() {
-		voiceInput?.cancel();
-		stopSpeaking();
+		clearPrivateChatState();
 		clearingHistory = true;
-		chatError = '';
-		input = '';
-		messages = [];
-		savePromptHidden = {};
-		historyNoticeVisible = false;
-		conversationId = null;
+		const epoch = privacyEpoch;
+		const viewEpoch = historyViewEpoch;
+		const isCurrentClear = () => epoch === privacyEpoch && viewEpoch === historyViewEpoch;
 
 		writeLocalHistory([], null);
-		if (persistenceUserId) {
-			writeLocalHistory([], persistenceUserId);
-			await deletePersistedChatHistory(persistenceUserId, 'clear-history');
+		const userId = persistenceUserId;
+		if (userId) {
+			const clearKey = historyClearKey(userId);
+			writeLocalHistory([], userId);
+			historyGeneration = null;
+			serverHistoryUnknown = true;
+			try {
+				const cleared = await historyRequest('DELETE', userId);
+				if (isCurrentClear() && persistenceUserId === userId) {
+					writeStorageValue(clearKey, cleared.generation);
+					messagesOwnerUserId = userId;
+					historyGeneration = cleared.generation;
+					historyWriteRevision = cleared.writeRevision;
+					serverHistoryUnknown = false;
+					persistenceReady = true;
+				}
+			} catch {
+				if (isCurrentClear()) chatError = 'Historiken kunde inte rensas från kontot. Försök igen.';
+			}
 		}
 
+		if (!isCurrentClear()) return;
 		await goto(page.url.pathname, {
 			replaceState: true,
 			noScroll: true,
@@ -498,31 +544,59 @@
 
 		async function bootstrapHistory() {
 			stopSpeaking();
+			historyViewEpoch += 1;
+			historySync = Promise.resolve();
 			persistenceReady = false;
+			clearingHistory = false;
 			chatError = '';
+			historySyncNotice = '';
 			savePromptHidden = {};
 			historyNoticeVisible = false;
 
+			const epoch = privacyEpoch;
 			const seededMessages = sanitizeChatMessages(initialMessages);
+			const seededOwner = initialOwnerUserId;
+			const seededConversationId = initialConversationId;
 			const {
 				data: { session }
 			} = await supabase.auth.getSession();
 
-			if (cancelled) return;
+			if (cancelled || epoch !== privacyEpoch) return;
 
-			persistenceUserId = session?.user.id ?? null;
+			const sessionUserId = session?.user.id ?? null;
+			persistenceUserId = sessionUserId;
 			isAnonymous = !session;
 			if (!session) clearLegacyGuestHistory();
 
-			if (seededMessages.length > 0 || initialConversationId) {
+			// Ett samtal från adressen visas bara för den användare vars session
+			// läste det.
+			const seedBelongsToSession = Boolean(sessionUserId && seededOwner === sessionUserId);
+
+			if (seedBelongsToSession && (seededMessages.length > 0 || seededConversationId)) {
 				messages = seededMessages;
-				conversationId = initialConversationId;
+				messagesOwnerUserId = sessionUserId;
+				// Ett uttryckligen öppnat samtal använder ämnets aktuella raderingsgeneration.
+				const persisted = await loadPersistedHistory(sessionUserId);
+				if (cancelled || epoch !== privacyEpoch || persistenceUserId !== sessionUserId) return;
+				historyGeneration = persisted.generation;
+				historyWriteRevision = persisted.writeRevision;
+				serverHistoryUnknown = persisted.failed;
+				conversationId = seededConversationId;
 				historyNoticeVisible = seededMessages.length > 0;
 			} else {
-				const persisted = await loadPersistedHistory(session?.user.id ?? null);
-				if (cancelled) return;
+				const persisted = await loadPersistedHistory(sessionUserId);
+				if (cancelled || epoch !== privacyEpoch || persistenceUserId !== sessionUserId) return;
+				// Sessionen kan ha bytts medan historiken lästes
+				const {
+					data: { session: latest }
+				} = await supabase.auth.getSession();
+				if (cancelled || epoch !== privacyEpoch || (latest?.user.id ?? null) !== sessionUserId) return;
 
 				messages = persisted.messages;
+				messagesOwnerUserId = sessionUserId;
+				historyGeneration = persisted.generation;
+				historyWriteRevision = persisted.writeRevision;
+				serverHistoryUnknown = persisted.failed;
 				conversationId = null;
 				historyNoticeVisible = persisted.loadedFromMemory;
 
@@ -578,9 +652,50 @@
 			data: { subscription }
 		} = supabase.auth.onAuthStateChange((_event, session) => {
 			isAnonymous = !session;
-			persistenceUserId = session?.user.id ?? null;
+			void handleAuthUser(session?.user.id ?? null);
 			void syncSensitiveConsent(session);
 		});
+
+		// Bakåtknappen kan visa sidan från webbläsarens cache utan att något
+		// körs om. Kontrollera då sessionen igen innan innehållet får synas.
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (!event.persisted) return;
+			concealed = true;
+			void supabase.auth
+				.getSession()
+				.then(async ({ data }) => {
+					isAnonymous = !data.session;
+					await handleAuthUser(data.session?.user.id ?? null);
+					void syncSensitiveConsent(data.session);
+				})
+				.finally(() => {
+					concealed = false;
+				});
+		};
+		// Döljer samtalet innan sidan läggs i bakåt-cachen, så att det inte syns
+		// när sidan visas igen förrän sessionen är kontrollerad.
+		const onPageHide = (event: PageTransitionEvent) => {
+			if (!event.persisted || messages.length === 0) return;
+			flushSync(() => {
+				concealed = true;
+			});
+		};
+		function onHistoryClear(event: StorageEvent) {
+			const userId = persistenceUserId;
+			if (!userId || event.key !== historyClearKey(userId) || !event.newValue ||
+				event.newValue === historyGeneration) return;
+			const draft = input;
+			clearPrivateChatState();
+			input = draft;
+			messagesOwnerUserId = userId;
+			historyGeneration = event.newValue;
+			historyWriteRevision = INITIAL_CHAT_HISTORY_WRITE_REVISION;
+			serverHistoryUnknown = false;
+			persistenceReady = true;
+		}
+		window.addEventListener('storage', onHistoryClear);
+		window.addEventListener('pageshow', onPageShow);
+		window.addEventListener('pagehide', onPageHide);
 
 		void supabase.auth.getSession().then(({ data }) => {
 			void syncSensitiveConsent(data.session);
@@ -606,6 +721,12 @@
 				window.speechSynthesis.removeEventListener('voiceschanged', loadSpeechVoices);
 			}
 			subscription.unsubscribe();
+			window.removeEventListener('storage', onHistoryClear);
+			window.removeEventListener('pageshow', onPageShow);
+			window.removeEventListener('pagehide', onPageHide);
+			inFlightRequest?.abort();
+			historyViewEpoch += 1;
+			persistenceReady = false;
 		};
 	});
 
@@ -615,11 +736,6 @@
 			showAccountNudge = true;
 			void trackEvent('view_chat_nudge');
 		}
-	});
-
-	$effect(() => {
-		if (!browser || !persistenceReady || clearingHistory) return;
-		void persistHistory(messages, persistenceUserId);
 	});
 
 	async function send() {
@@ -635,14 +751,20 @@
 
 		sendInFlight = true;
 		sending = true;
+		chatServiceDown = false;
 		stopSpeaking();
 		let userMessageAdded = false;
+		let responseStatus: number | null = null;
+		const epoch = privacyEpoch;
+		const controller = new AbortController();
+		inFlightRequest = controller;
 
 		try {
 			const {
 				data: { session }
 			} = await supabase.auth.getSession();
-			const contextMessages = sanitizeChatMessages(messages, CHAT_CONTEXT_LIMIT);
+			if (epoch !== privacyEpoch) return;
+			const contextMessages = getChatContextMessages(messages, CHAT_CONTEXT_LIMIT);
 
 			messages.push({ role: 'user', content: text });
 			userMessageAdded = true;
@@ -654,6 +776,7 @@
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
+					[CHAT_PROTOCOL_HEADER]: CHAT_PROTOCOL_VERSION,
 					[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
 					...(session ? { Authorization: `Bearer ${session.access_token}` } : {})
 				},
@@ -662,9 +785,11 @@
 					category,
 					conversationId: session ? conversationId : null,
 					contextMessages
-				})
+				}),
+				signal: controller.signal
 			});
 
+			responseStatus = res.status;
 			const data = (await res.json().catch(() => null)) as
 				| {
 						reply?: string;
@@ -674,6 +799,9 @@
 						code?: string;
 				  }
 				| null;
+
+			// Sessionen avslutades eller kontot byttes medan svaret väntades in.
+			if (epoch !== privacyEpoch) return;
 
 			if (!res.ok) {
 				if (res.status === 413 || data?.code === 'MESSAGE_TOO_LONG') {
@@ -717,6 +845,9 @@
 
 			const assistantReply =
 				data?.reply && data.reply.trim() ? data.reply : GENERIC_CHAT_ERROR;
+			if (data?.crisis === true) {
+				messages[messages.length - 1].crisis = true;
+			}
 			const assistantMessageIndex = messages.length;
 			const shouldFollowReply = isFollowingLatestMessage();
 
@@ -726,6 +857,10 @@
 				crisis: data?.crisis ?? false
 			});
 
+			if (!data?.crisis && data?.reply?.trim() && session?.user?.id && session.access_token) {
+				persistHistory(messages, session.user.id, session.access_token);
+			}
+
 			await tick();
 			if (shouldFollowReply) scrollToBottom();
 			if (autoReadReplies) {
@@ -733,21 +868,87 @@
 				void speakReply(assistantReply, assistantMessageIndex);
 			}
 		} catch (error) {
+			// Avbrutet av utloggning eller kontobyte: inget får återställas.
+			if (epoch !== privacyEpoch) return;
 			const lastMessage = messages[messages.length - 1];
 			if (userMessageAdded && lastMessage?.role === 'user' && lastMessage.content === text) {
 				messages = messages.slice(0, -1);
 			}
 
+			chatServiceDown = responseStatus === null || responseStatus >= 500;
+			// Utan svar från servern är felet webbläsarens egen, engelska text.
 			chatError =
-				error instanceof Error && error.message.trim().length > 0
+				responseStatus !== null && error instanceof Error && error.message.trim().length > 0
 					? error.message
 					: GENERIC_CHAT_ERROR;
 			if (!input.trim()) input = text;
 
 		} finally {
-			sendInFlight = false;
-			sending = false;
+			if (inFlightRequest === controller) inFlightRequest = null;
+			// Efter en rensning har clearPrivateChatState redan återställt läget,
+			// och ett nytt meddelande kan ha skickats.
+			if (epoch === privacyEpoch) {
+				sendInFlight = false;
+				sending = false;
+			}
 		}
+	}
+
+	/**
+	 * Tar bort allt privat chattinnehåll ur vyn och minnet: renderade
+	 * meddelanden, utkast, väntande AI-svar och uppläsning. Lokal lagring
+	 * rensas separat (clearAccountChatHistory i layouten).
+	 */
+	function clearPrivateChatState() {
+		privacyEpoch += 1;
+		inFlightRequest?.abort();
+		inFlightRequest = null;
+		voiceInput?.cancel();
+		stopSpeaking();
+		// Stoppar autosparningen så att den tomma listan inte skrivs över någon
+		// annans sparade historik.
+		persistenceReady = false;
+		historyGeneration = null;
+		historyWriteRevision = null;
+		historySync = Promise.resolve();
+		messages = [];
+		messagesOwnerUserId = null;
+		conversationId = null;
+		input = '';
+		chatError = '';
+		historySyncNotice = '';
+		savePromptHidden = {};
+		historyNoticeVisible = false;
+		showAccountNudge = false;
+		clearingHistory = false;
+		sendInFlight = false;
+		sending = false;
+	}
+
+	/**
+	 * Körs när auth-läget ändras, även i andra flikar och när en sida visas
+	 * igen från webbläsarens bakåt-cache. Byts eller försvinner användaren
+	 * rensas samtalet. Ett nytt konto får sin egen historik laddad.
+	 */
+	async function handleAuthUser(nextUserId: string | null) {
+		const previous = persistenceUserId;
+		if (!previous || previous === nextUserId) {
+			persistenceUserId = nextUserId;
+			return;
+		}
+		clearPrivateChatState();
+		persistenceUserId = nextUserId;
+		if (!nextUserId) return;
+		const epoch = privacyEpoch;
+		const persisted = await loadPersistedHistory(nextUserId);
+		if (epoch !== privacyEpoch || persistenceUserId !== nextUserId) return;
+		messages = persisted.messages;
+		messagesOwnerUserId = nextUserId;
+		historyGeneration = persisted.generation;
+		historyWriteRevision = persisted.writeRevision;
+		serverHistoryUnknown = persisted.failed;
+		historyNoticeVisible = persisted.loadedFromMemory;
+		persistenceReady = true;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -799,7 +1000,7 @@
 			data: { session }
 		} = await supabase.auth.getSession();
 
-		if (!session) return;
+		if (!session) throw new Error('Samtycket kunde inte sparas.');
 
 		const { error } = await supabase.auth.updateUser({
 			data: {
@@ -807,14 +1008,12 @@
 			}
 		});
 
-		if (!error) {
-			await supabase.auth.refreshSession();
-		}
+		if (error) throw new Error('Samtycket kunde inte sparas.');
 	}
 
 	/**
 	 * Servern är facit i båda lägena, men på två skilda sätt:
-	 *   inloggad → raden i user_ai_consents (V3.2)
+	 *   inloggad → aktuellt hälsosamtycke i Auth och separat chatt-scope
 	 *   gäst     → den signerade HttpOnly-cookien (V3.3)
 	 *
 	 * localStorage används fortfarande av äldre ytor, men styr inte längre om
@@ -851,16 +1050,14 @@
 		// sitt meddelande, och chatten förblir låst (fail-closed). Inget nedan
 		// körs förrän servern beviljat samtycket.
 		await requestChatAiConsent(fetch, session?.access_token ?? null);
-		hasSensitiveDataConsent = true;
+		if (session) await persistUserConsent(createHealthConsentRecord());
 
-		// localStorage och user_metadata skrivs kvar för äldre ytor
-		// (analys, framsteg, insikter, incheckningen), men är inte
-		// auktorisation för AI-anropet. Skrivs först när servern beviljat,
-		// så en avvisad begäran aldrig lämnar en lokal post efter sig.
+		// Den lokala hälsoposten finns kvar för andra ytor. Den skrivs först
+		// efter godkänt AI-scope och, för konton, sparat hälsosamtycke i Auth.
 		// Gästens lokala post behövs så att en gäst som samtyckt i chatten inte
 		// tillfrågas igen på de äldre ytorna.
-		const consent = grantSensitiveConsent();
-		if (session) void persistUserConsent(consent);
+		grantSensitiveConsent();
+		hasSensitiveDataConsent = true;
 	}
 
 	/**
@@ -906,14 +1103,19 @@
 	<div
 		bind:this={chatLog}
 		class="chat-messages flex-1 overflow-y-auto px-4 pt-2 pb-3 space-y-2"
+		style:visibility={concealed ? 'hidden' : undefined}
 		aria-live="polite"
 		aria-busy={sending}
 	>
 		{#if messages.length === 0}
 			<div class="text-center mt-2">
 				<p class="chat-empty-copy text-sm opacity-70">
-					AI-stödet kan hjälpa dig att resonera och sätta ord på det du tänker. Det ersätter inte vård
-					eller en människa att prata med.
+					{#if consentGateVisible}
+						Här kan du sätta ord på dina tankar.
+					{:else}
+						AI-stödet kan hjälpa dig att resonera och sätta ord på det du tänker. Det ersätter inte vård
+						eller en människa att prata med.
+					{/if}
 				</p>
 			</div>
 		{/if}
@@ -1021,7 +1223,8 @@
 				<ConsentGate
 					title="Innan du chattar med AI"
 					dataLabel="Meddelanden du väljer att skicka i chatten"
-					serviceLabel="MittPsyke och OpenAI för att skapa ett svar"
+					serviceLabel="MittPsyke och OpenAI"
+					purposeLabel="för att skapa ett svar"
 					requireExplicitConfirmation
 					confirmationLabel="Jag samtycker uttryckligen till att MittPsyke och OpenAI behandlar meddelanden jag väljer att skicka i chatten för att kunna ge ett svar här, och att chatten sparar ett kort AI-minne när jag är inloggad."
 					showEmergencyGuidance
@@ -1134,9 +1337,25 @@
 		     = false, så inuti grenen hade meddelandet aldrig kunnat visas. -->
 		{#if chatError}
 			<div class="mb-2 rounded-[var(--radius-card)] border border-rose-300/70 bg-rose-50 dark:bg-rose-900/20 px-3 py-2 text-sm">
-				<p id="chat-error-text" class="text-rose-900 dark:text-rose-100">{chatError}</p>
+				<p id="chat-error-text" role="alert" class="text-rose-900 dark:text-rose-100">{chatError}</p>
+				{#if chatServiceDown && currentSupportLevel !== 'acute'}
+					<div role="group" aria-label="Stöd av en människa" class="mt-2">
+						<p>Vill du prata med någon nu? Vid akut fara, ring 112.</p>
+						<div class="mt-2 flex flex-wrap gap-2">
+							<a href="tel:112" class="support-chip support-chip-urgent">Ring 112</a>
+							<a href="tel:90101" class="support-chip support-chip-mind">Mind 90101</a>
+							<a href="https://stodlinjer.se" target="_blank" rel="noopener noreferrer" class="support-chip">Se stödlinjer</a>
+						</div>
+					</div>
+				{/if}
 			</div>
 		{/if}
+
+		<div role="status" aria-atomic="true" style:visibility={concealed ? 'hidden' : undefined}>
+			{#if historySyncNotice}
+				<p class="mb-2 px-1 text-sm text-slate-700 dark:text-slate-200">{historySyncNotice}</p>
+			{/if}
+		</div>
 
 		{#if hasSensitiveDataConsent}
 			<VoiceInput
@@ -1154,7 +1373,7 @@
 		</div>
 
 		{#if hasSensitiveDataConsent}
-			<div class="composer-row flex gap-2">
+			<div class="composer-row flex gap-2" style:visibility={concealed ? 'hidden' : undefined}>
 				<label class="sr-only" for="chat-message">Skriv ditt meddelande</label>
 				<textarea
 					id="chat-message"
@@ -1916,6 +2135,11 @@
 			overflow-y: auto;
 			overscroll-behavior: contain;
 			-webkit-overflow-scrolling: touch;
+		}
+
+		.consent-intro-view :global(.consent-gate :is(a, summary)) {
+			/* Lämna plats för AI-raden och de fasta samtyckesvalen vid tabbning. */
+			scroll-margin-block: 3rem min(18rem, 55vh);
 		}
 
 		/* Över .chat-input-area, som har z-index: 30 i app.css. */

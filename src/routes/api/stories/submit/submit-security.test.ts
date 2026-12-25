@@ -75,7 +75,9 @@ async function submit(form: FormData, clientIp = '203.0.113.42') {
 	return POST({
 		request: new Request('http://localhost/api/stories/submit', {
 			method: 'POST',
-			headers: { 'x-forwarded-for': `${clientIp}, 198.51.100.1` },
+			// Klienten kan skriva den vänstra delen av X-Forwarded-For själv. Bara
+			// kantens CF-Connecting-IP är betrodd när appen kör på Render.
+			headers: { 'x-forwarded-for': `192.0.2.99, ${clientIp}, 198.51.100.1`, 'cf-connecting-ip': clientIp },
 			body: form
 		}),
 		getClientAddress: () => '192.0.2.10'
@@ -90,6 +92,7 @@ beforeEach(() => {
 	moderationCalls = 0;
 	for (const key of Object.keys(mockEnv)) delete mockEnv[key];
 	mockEnv.STORY_RATE_LIMIT_SALT = VALID_SALT;
+	mockEnv.RENDER = 'true';
 });
 
 describe('inlämning av anonym berättelse', () => {
@@ -118,6 +121,7 @@ describe('inlämning av anonym berättelse', () => {
 		expect(insertCalls).toHaveLength(1);
 		expect(insertCalls[0]).toMatchObject({ ip_hash: expectedHash });
 		expect(insertCalls[0]).not.toHaveProperty('ip');
+		expect(equalityCalls).not.toContainEqual(['ip_hash', hashStoryIp('192.0.2.99')]);
 		expect(insertCalls[0]).not.toHaveProperty('raw_ip');
 		expect(insertCalls[0]).not.toHaveProperty('ip_address');
 		expect(Object.values(insertCalls[0])).not.toContain(clientIp);

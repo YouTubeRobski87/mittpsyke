@@ -18,6 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 
 	return {
+		sceneStartedAt: Date.now(),
 		// Samma additiva underlag som Mitt Hem redan läser för bond. Det används
 		// enbart för ett lugnare urval av befintliga idle-beteenden i stugan.
 		companionDaily,

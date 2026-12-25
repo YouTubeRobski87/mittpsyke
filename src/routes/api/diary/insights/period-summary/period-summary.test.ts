@@ -6,7 +6,7 @@ import { createHealthConsentRecord, SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_
 import type { PeriodSummaryPreview } from '$lib/progress-period-summary';
 import { GET, POST } from './+server';
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), consent: vi.fn(), rows: vi.fn(), generate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), consent: vi.fn(), rows: vi.fn(), generate: vi.fn(), quota: vi.fn() }));
 vi.mock('$lib/server/supabase-admin', () => ({
 	createTokenClient: () => ({ auth: { getUser: mocks.user } }),
 	createServiceClient: () => ({})
@@ -14,6 +14,7 @@ vi.mock('$lib/server/supabase-admin', () => ({
 vi.mock('$lib/server/diary-ai-consent', () => ({ hasDiaryAiConsent: mocks.consent }));
 vi.mock('$lib/server/ai/text-generation', () => ({ generateAIText: mocks.generate }));
 vi.mock('$lib/server/progress-rows', () => ({ loadSummaryRows: mocks.rows }));
+vi.mock('$lib/server/ai-quota', () => ({ consumeAIQuota: mocks.quota }));
 
 // Varje test får ett eget konto, så begränsningen per konto inte läcker mellan testerna.
 let sequence = 0;
@@ -73,10 +74,20 @@ beforeEach(() => {
 	mocks.consent.mockResolvedValue(true);
 	mocks.rows.mockResolvedValue({ rows, truncated: false, error: null });
 	mocks.generate.mockResolvedValue({ text: JSON.stringify(goodAnswer) });
+	mocks.quota.mockResolvedValue({ allowed: true });
 });
 afterEach(() => vi.useRealTimers());
 
 describe('förhandsvisning', () => {
+	it.each([3, 5])('lämnar inte ut texter eller omfattning efter återkallelse (%i rader)', async count => {
+		mocks.rows.mockResolvedValue({ rows: rows.slice(0, count), truncated: false, error: null });
+		mocks.user.mockResolvedValueOnce(auth(createHealthConsentRecord())).mockResolvedValueOnce(auth(null));
+		const response = await call('GET');
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ reason: 'health-consent' });
+		expect(mocks.generate).not.toHaveBeenCalled();
+	});
+
 	it('visar omfånget och exakt de texter som skulle skickas, utan AI-anrop', async () => {
 		const { data } = await preview();
 		expect(data).toMatchObject({ entryCount: 5, availableCount: 5, excludedCount: 0, capped: false, firstDate: '2026-11-10', lastDate: '2026-11-14' });
@@ -161,11 +172,34 @@ describe('sammanfattning', () => {
 		]);
 		expect(result.paragraphs[1][1].sources[0].entryId).toBe('entry-4');
 		expect(result.question).toBe('Vad gör stunderna vid sjön för dig?');
+		expect(result.context).toEqual({
+			ai_summary: 'Du skriver om sömn.\n\nDu skrev [citat utelämnat].',
+			ai_question: goodAnswer.question
+		});
 		expect(result.basis.entryCount).toBe(5);
+		expect(result.identity).toEqual({
+			summary_id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+			generated_at: expect.any(String),
+			first_date: result.basis.firstDate,
+			last_date: result.basis.lastDate
+		});
 		const [request] = mocks.generate.mock.calls[0];
 		const sent = JSON.parse(request.messages[0].content);
 		expect(sent.map((entry: { text: string }) => entry.text)).toEqual(texts);
 		expect(request.messages[0].content).not.toContain(userId());
+	});
+
+	it('utesluter även omarkerade utdrag ur sparversionen av både text och fråga', async () => {
+		const { input } = await preview();
+		mocks.generate.mockResolvedValueOnce({ text: JSON.stringify({
+			paragraphs: ['Du skriver om sömn [1].', 'Jag vill komma ihåg stunden vid sjön [5].'],
+			question: 'Vad betyder Jag vill komma ihåg stunden vid sjön?'
+		}) });
+		const result = await (await call('POST', input)).json();
+		expect(result.context).toEqual({
+			ai_summary: 'Du skriver om sömn.\n\n[dagboksutdrag utelämnat]',
+			ai_question: '[dagboksutdrag utelämnat]'
+		});
 	});
 
 	it('skickar aldrig anteckningar som valts bort och kontrollerar svaret mot resten', async () => {
@@ -289,5 +323,25 @@ describe('sammanfattning', () => {
 		// Nästa dygn i Stockholm går det igen.
 		vi.setSystemTime(new Date('2026-11-19T12:00:00Z'));
 		expect((await call('POST', input)).status).toBe(200);
+	});
+
+	it('räknar inte dagens försök när det delade kostnadsskyddet nekar', async () => {
+		const { input } = await preview();
+		mocks.quota.mockResolvedValue({ allowed: false, scope: 'minute', retryAfterSeconds: 30 });
+		for (let minute = 0; minute < 6; minute++) {
+			vi.setSystemTime(new Date(`2026-11-18T12:0${minute}:00Z`));
+			const response = await call('POST', input);
+			expect(response.status).toBe(429);
+			expect(await response.json()).toEqual({ reason: 'rate-limit' });
+		}
+		expect(mocks.generate).not.toHaveBeenCalled();
+
+		// När skyddet släpper finns alla fem försöken kvar, och direkt (ingen spärrminut).
+		mocks.quota.mockResolvedValue({ allowed: true });
+		for (let minute = 6; minute <= 10; minute++) {
+			vi.setSystemTime(new Date(`2026-11-18T12:${String(minute).padStart(2, '0')}:00Z`));
+			expect((await call('POST', input)).status).toBe(200);
+		}
+		expect(mocks.generate).toHaveBeenCalledTimes(5);
 	});
 });

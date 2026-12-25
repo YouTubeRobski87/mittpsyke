@@ -1,3 +1,7 @@
+import { moodSegments, MOOD_CHANGE_THRESHOLD, dailyAverage, dailyMeans, sufficientMood, MIN_MOOD_DAYS, MIN_MOOD_SAMPLES, type PeriodComparison } from '$lib/progress-mood';
+import { readHelpfulTags } from '$lib/diary-helpful';
+import { HELPFUL_REMINDER_OPTIONS, type HelpfulReminder } from '$lib/progress-helpful-reminders';
+import type { ProgressWindow } from '$lib/progress-window';
 import { shiftDateKey, stockholmTodayKey, toStockholmDateKey } from '$lib/stockholm-date';
 import { TOPICS, detectTopicLabels, type DiaryInsightRow } from '$lib/server/diary-insight-analysis';
 import {
@@ -18,9 +22,9 @@ export type ProgressPeriodDays = 30 | 90 | 180;
 export type AnalysisConfidence = 'strong' | 'moderate' | 'weak' | 'insufficient';
 export type TrendDirection = 'clearly-higher' | 'somewhat-higher' | 'unchanged' | 'somewhat-lower' | 'clearly-lower' | 'insufficient';
 
-export const MIN_TREND_SAMPLES_PER_SEGMENT = 4;
-export const MIN_MONTH_SAMPLES = 4;
-export const MIN_MONTH_ACTIVE_DAYS = 3;
+export const MIN_TREND_SAMPLES_PER_SEGMENT = MIN_MOOD_SAMPLES;
+export const MIN_MONTH_SAMPLES = MIN_MOOD_SAMPLES;
+export const MIN_MONTH_ACTIVE_DAYS = MIN_MOOD_DAYS;
 // Ett tema visas först när det förekommer minst MIN_THEME_COUNT gånger under
 // minst MIN_THEME_WEEKS olika veckor. Trösklarna delas med sidans förklaring.
 export { MIN_THEME_COUNT, MIN_THEME_WEEKS };
@@ -131,6 +135,7 @@ export type ProgressAnalysis = {
 	coverage: ProgressCoverage;
 	moodSummary: MoodSummary;
 	trend: TrendAnalysis;
+	comparison: PeriodComparison | null;
 	variability: { direction: 'steadier' | 'more-varied' | 'unchanged' | 'insufficient'; first: number | null; last: number | null; confidence: AnalysisConfidence };
 	recentComparison: { difference: number | null; recentCount: number; previousCount: number; confidence: AnalysisConfidence };
 	monthly: MonthlyMood[];
@@ -142,6 +147,7 @@ export type ProgressAnalysis = {
 	 * redan klarat dem.
 	 */
 	recurringThemes: RecurringTheme[];
+	windows: ProgressWindow[];
 	themeMoodAssociations: ThemeMoodAssociation[];
 	recovery: { lowCount: number; followedCount: number; recoveredCount: number; confidence: AnalysisConfidence };
 	weekdayPattern: { weekday: string; difference: number; count: number; confidence: Exclude<AnalysisConfidence, 'insufficient'> } | null;
@@ -228,12 +234,15 @@ export function filterProgressRows<T extends DiaryInsightRow>(rows: T[], periodD
 function prepare(rows: ProgressAnalysisRow[], overrides: ProgressThemeOverrides = {}) {
 	const moods: MoodRecord[] = [];
 	const texts: TextRecord[] = [];
+	const helpful: { date: string; items: HelpfulReminder[] }[] = [];
 	const activeDays = new Set<string>();
 	let relevantEntryCount = 0;
 	for (const row of rows) {
 		const date = toStockholmDateKey(row.created_at);
 		if (!date) continue;
 		activeDays.add(date);
+		const items = readHelpfulTags(row.tags);
+		if (items.length) helpful.push({ date, items });
 		const mood = clampMood(row.mood);
 		if (mood !== null) moods.push({ date, mood });
 		const text = typeof row.text === 'string' ? row.text.trim() : '';
@@ -249,62 +258,52 @@ function prepare(rows: ProgressAnalysisRow[], overrides: ProgressThemeOverrides 
 			if (mood !== null) relevantEntryCount += 1;
 		}
 	}
-	return { moods: moods.sort((a, b) => a.date.localeCompare(b.date)), texts: texts.sort((a, b) => a.date.localeCompare(b.date)), activeDays, relevantEntryCount };
+	return { helpful, moods: moods.sort((a, b) => a.date.localeCompare(b.date)), texts: texts.sort((a, b) => a.date.localeCompare(b.date)), activeDays, relevantEntryCount };
 }
 
-type TimeSegments = { first: MoodRecord[]; last: MoodRecord[]; firstLabel: string; lastLabel: string };
+type TimeSegments = ReturnType<typeof comparisonSegments>;
 
-/**
- * The comparison windows are fixed calendar ranges. A burst of entries on one
- * day must never move the beginning or end of a user's period.
- */
-function comparisonSegments(moods: MoodRecord[], periodDays: ProgressPeriodDays, now: Date): TimeSegments {
+function comparisonSegments(moods: MoodRecord[], periodDays: ProgressPeriodDays, now: Date, incomplete: boolean) {
 	const { start, end } = getProgressPeriodBounds(periodDays, now);
-	const segmentDays = periodDays === 30 ? 14 : Math.floor(periodDays / 3);
-	const firstEnd = shiftDateKey(start, segmentDays - 1);
-	const lastStart = shiftDateKey(end, -(segmentDays - 1));
+	const parts = moodSegments(moods, start, end, periodDays);
 	return {
-		first: moods.filter((item) => item.date >= start && item.date <= firstEnd),
-		last: moods.filter((item) => item.date >= lastStart && item.date <= end),
-		firstLabel: `${dateLabel(start)}–${dateLabel(firstEnd)}`,
-		lastLabel: `${dateLabel(lastStart)}–${dateLabel(end)}`
+		...parts,
+		comparable: !incomplete && parts.comparable,
+		dayCount: Math.min(parts.firstDays.length, parts.lastDays.length),
+		firstLabel: `${dateLabel(start)}–${dateLabel(parts.firstEnd)}`,
+		lastLabel: `${dateLabel(parts.lastStart)}–${dateLabel(end)}`
 	};
 }
 
 function trendFrom(segments: TimeSegments): TrendAnalysis {
-	if (
-		segments.first.length < MIN_TREND_SAMPLES_PER_SEGMENT ||
-		segments.last.length < MIN_TREND_SAMPLES_PER_SEGMENT
-	) {
+	if (!segments.comparable) {
 		return { direction: 'insufficient', firstAverage: null, lastAverage: null, difference: null, confidence: 'insufficient' };
 	}
-	const firstAverage = average(segments.first.map((item) => item.mood))!;
-	const lastAverage = average(segments.last.map((item) => item.mood))!;
+	const firstAverage = average(segments.firstDays.map(day => day.mood))!;
+	const lastAverage = average(segments.lastDays.map(day => day.mood))!;
 	const difference = lastAverage - firstAverage;
-	const direction: TrendDirection = difference >= 0.9 ? 'clearly-higher' : difference >= 0.35 ? 'somewhat-higher' : difference <= -0.9 ? 'clearly-lower' : difference <= -0.35 ? 'somewhat-lower' : 'unchanged';
-	return { direction, firstAverage, lastAverage, difference, confidence: confidence(Math.min(segments.first.length, segments.last.length), difference) };
+	const direction: TrendDirection = difference >= 0.9 ? 'clearly-higher' : difference >= MOOD_CHANGE_THRESHOLD ? 'somewhat-higher' : difference <= -0.9 ? 'clearly-lower' : difference <= -MOOD_CHANGE_THRESHOLD ? 'somewhat-lower' : 'unchanged';
+	return { direction, firstAverage, lastAverage, difference, confidence: confidence(segments.dayCount, difference) };
 }
 
 function variabilityFrom(segments: TimeSegments) {
-	if (
-		segments.first.length < MIN_TREND_SAMPLES_PER_SEGMENT ||
-		segments.last.length < MIN_TREND_SAMPLES_PER_SEGMENT
-	) {
+	if (!segments.comparable) {
 		return { direction: 'insufficient' as const, first: null, last: null, confidence: 'insufficient' as const };
 	}
-	const first = standardDeviation(segments.first.map((item) => item.mood));
-	const last = standardDeviation(segments.last.map((item) => item.mood));
+	const first = standardDeviation(segments.firstDays.map((item) => item.mood));
+	const last = standardDeviation(segments.lastDays.map((item) => item.mood));
 	if (first === null || last === null) return { direction: 'insufficient' as const, first, last, confidence: 'insufficient' as const };
 	const difference = last - first;
-	return { direction: difference >= 0.45 ? 'more-varied' as const : difference <= -0.45 ? 'steadier' as const : 'unchanged' as const, first, last, confidence: confidence(Math.min(segments.first.length, segments.last.length), difference) };
+	return { direction: difference >= 0.45 ? 'more-varied' as const : difference <= -0.45 ? 'steadier' as const : 'unchanged' as const, first, last, confidence: confidence(segments.dayCount, difference) };
 }
 
-function findNotablePeriods(moods: MoodRecord[]) {
+function findNotablePeriods(moods: MoodRecord[], periodEnd: string) {
 	const windows = moods.map((anchor) => {
 		const end = shiftDateKey(anchor.date, 13);
+		if (end > periodEnd) return null;
 		const samples = moods.filter((item) => item.date >= anchor.date && item.date <= end);
 		return samples.length >= 4
-			? { start: anchor.date, end, mean: average(samples.map((item) => item.mood))!, count: samples.length }
+			? { start: anchor.date, end, mean: dailyAverage(samples)!, count: samples.length }
 			: null;
 	}).filter((window): window is { start: string; end: string; mean: number; count: number } => window !== null);
 	if (!windows.length) return { best: null, worst: null };
@@ -338,23 +337,21 @@ function monthKeysInRange(start: string, end: string): string[] {
 function buildMonthlyMood(moods: MoodRecord[], start: string, end: string): MonthlyMood[] {
 	const byMonth = new Map<string, MoodRecord[]>();
 	for (const mood of moods) byMonth.set(mood.date.slice(0, 7), [...(byMonth.get(mood.date.slice(0, 7)) ?? []), mood]);
-	// A rolling 180-day range can touch seven named calendar months when both
-	// endpoints land mid-month. The six most recent blocks are the clearest
-	// half-year view; the exact full range remains available in coverage.
-	return monthKeysInRange(start, end).slice(-6).map((month) => {
+	return monthKeysInRange(start, end).map((month) => {
 		const samples = byMonth.get(month) ?? [];
-		const activeDays = new Set(samples.map((item) => item.date)).size;
+		const dayValues = dailyMeans(samples).map(day => day.mood);
+		const activeDays = dayValues.length;
 		const status: MonthlyMood['status'] =
-			samples.length === 0 ? 'missing' : samples.length >= MIN_MONTH_SAMPLES && activeDays >= MIN_MONTH_ACTIVE_DAYS ? 'sufficient' : 'thin';
+			samples.length === 0 ? 'missing' : sufficientMood(samples) ? 'sufficient' : 'thin';
 		return {
 			month,
 			label: monthLabel(month),
 			entryCount: samples.length,
 			activeDays,
 			status,
-			mean: status === 'sufficient' ? average(samples.map((item) => item.mood)) : null,
-			median: status === 'sufficient' ? median(samples.map((item) => item.mood)) : null,
-			standardDeviation: status === 'sufficient' ? standardDeviation(samples.map((item) => item.mood)) : null
+			mean: status === 'sufficient' ? average(dayValues) : null,
+			median: status === 'sufficient' ? median(dayValues) : null,
+			standardDeviation: status === 'sufficient' ? standardDeviation(dayValues) : null
 		};
 	});
 }
@@ -406,7 +403,10 @@ function buildLongPeriodSummary(
 	variability: ProgressAnalysis['variability']
 ): string | null {
 	if (periodDays !== 180) return null;
-	if (coverage.truncated || coverage.coveredMonths < 3) {
+	if (coverage.truncated) {
+		return 'Hela underlaget kunde inte hämtas, så någon tydlig riktning går inte att se.';
+	}
+	if (trend.direction === 'insufficient') {
 		return 'Underlaget är ojämnt fördelat över halvåret, så någon tydlig riktning går inte att se ännu.';
 	}
 	if (trend.direction === 'clearly-higher' || trend.direction === 'somewhat-higher') {
@@ -421,7 +421,7 @@ function buildLongPeriodSummary(
 	if (variability.direction === 'steadier') {
 		return 'Halvåret har varit jämnare i den senare delen av de registreringar som har tillräckligt underlag.';
 	}
-	return 'Ditt halvår ser ganska stabilt ut i de registreringar som har tillräckligt underlag.';
+	return 'Dagsmedelvärdena ligger i snitt på ungefär samma nivå i början och slutet av halvåret.';
 }
 
 /**
@@ -460,6 +460,37 @@ function buildRecurringTheme(
 	};
 }
 
+// Lika långa intervall, även över månadsskiften och sommartid.
+function buildWindows(
+	start: string, period: ProgressPeriodDays, moods: MoodRecord[], texts: TextRecord[], themes: RecurringTheme[],
+	helpful: ReturnType<typeof prepare>['helpful']
+): ProgressWindow[] {
+	const length = period === 30 ? 10 : 30;
+	return Array.from({ length: period / length }, (_, index) => {
+		const from = shiftDateKey(start, index * length);
+		const end = shiftDateKey(from, length - 1);
+		const inside = ({ date }: { date: string }) => date >= from && date <= end;
+		const samples = moods.filter(inside);
+		const values = samples.map(item => item.mood);
+		const entries = texts.filter(inside);
+		const marked = helpful.filter(inside);
+		return {
+			start: from, end,
+			mean: dailyAverage(samples),
+			range: values.length ? { min: Math.min(...values), max: Math.max(...values) } : null,
+			days: new Set(samples.map(item => item.date)).size,
+			samples: samples.length,
+			entries: entries.length,
+			helpful: HELPFUL_REMINDER_OPTIONS.map(item => ({
+				item, count: marked.filter(row => row.items.includes(item)).length
+			})).filter(row => row.count > 0),
+			themes: themes.map(({ label }) => ({
+				label, count: entries.filter(item => item.themes.includes(label)).length
+			}))
+		};
+	});
+}
+
 export function buildProgressAnalysis(
 	rows: ProgressAnalysisRow[],
 	periodDays: ProgressPeriodDays,
@@ -467,24 +498,37 @@ export function buildProgressAnalysis(
 	options: { truncated?: boolean; themeOverrides?: ProgressThemeOverrides } = {}
 ): ProgressAnalysis {
 	const filtered = filterProgressRows(rows, periodDays, now);
-	const { moods, texts, activeDays, relevantEntryCount } = prepare(filtered, options.themeOverrides);
-	const values = moods.map((item) => item.mood);
-	const moodDays = new Set(moods.map((item) => item.date));
+	const { helpful, moods, texts, activeDays, relevantEntryCount } = prepare(filtered, options.themeOverrides);
+	const daily = dailyMeans(moods);
+	const rawValues = moods.map(item => item.mood);
+	const values = daily.map(item => item.mood);
+	const moodDays = new Set(daily.map(item => item.date));
 	const mean = average(values);
-	const segments = comparisonSegments(moods, periodDays, now);
+	const incomplete = options.truncated === true;
+	const segments = comparisonSegments(moods, periodDays, now, incomplete);
 	const trend = trendFrom(segments);
+	const comparison: PeriodComparison | null = trend.difference === null ? null : {
+		firstLabel: segments.firstLabel,
+		lastLabel: segments.lastLabel,
+		firstAverage: trend.firstAverage!,
+		lastAverage: trend.lastAverage!,
+		difference: trend.difference,
+		direction: trend.direction === 'unchanged' ? 'level' : trend.difference > 0 ? 'higher' : 'lower'
+	};
 	const variability = variabilityFrom(segments);
 	const insights: ProgressInsight[] = [];
 	const coverage = buildCoverage(filtered, moods, texts, activeDays, periodDays, now, options.truncated === true);
 	const moodSummary: MoodSummary = {
 		entryCount: moods.length, activeDays: moodDays.size, activeWeeks: new Set([...moodDays].map(isoWeek)).size,
-		mean, median: median(values), min: values.length ? Math.min(...values) : null, max: values.length ? Math.max(...values) : null,
+		mean, median: median(values),
+		min: rawValues.length ? Math.min(...rawValues) : null,
+		max: rawValues.length ? Math.max(...rawValues) : null,
 		standardDeviation: standardDeviation(values),
 		lowShare: values.length ? values.filter((value) => value <= 4).length / values.length : null,
 		middleShare: values.length ? values.filter((value) => value > 4 && value < 7).length / values.length : null,
 		highShare: values.length ? values.filter((value) => value >= 7).length / values.length : null
 	};
-	const periods = findNotablePeriods(moods);
+	const periods = findNotablePeriods(incomplete ? [] : daily, coverage.periodEnd);
 
 	if (trend.direction !== 'insufficient') {
 		const directionCopy: Record<Exclude<TrendDirection, 'insufficient'>, string> = {
@@ -492,14 +536,14 @@ export function buildProgressAnalysis(
 		};
 		const title = trend.direction === 'unchanged' ? 'Ingen tydlig långsiktig riktning' : `Senare delen ligger ${directionCopy[trend.direction]}`;
 		const description = trend.direction === 'unchanged'
-			? `Måendet har varierat, men början och slutet av ${periodLabel(periodDays)} ligger ungefär på samma nivå.`
+			? `Början och slutet av ${periodLabel(periodDays)} ligger ungefär på samma nivå.`
 			: `Den senare delen av ${periodLabel(periodDays)} ligger ${directionCopy[trend.direction]} än början i dina registreringar.`;
-		insights.push(insight('trend', 'development', title, description, `Jämförelsen bygger på ${segments.first.length} registreringar ${segments.firstLabel} och ${segments.last.length} registreringar ${segments.lastLabel}: ${format(trend.firstAverage!)} respektive ${format(trend.lastAverage!)} av 10.`, Math.min(segments.first.length, segments.last.length), trend.difference!, trend.direction === 'unchanged' ? 84 : 100));
+		insights.push(insight('trend', 'development', title, description, `Jämförelsen bygger på ${segments.first.length} svar på ${segments.firstDays.length} dagar ${segments.firstLabel} och ${segments.last.length} svar på ${segments.lastDays.length} dagar ${segments.lastLabel}: ${format(trend.firstAverage!)} respektive ${format(trend.lastAverage!)} av 10.`, segments.dayCount, trend.difference!, trend.direction === 'unchanged' ? 84 : 100));
 	}
 
 	if (variability.direction !== 'insufficient' && variability.direction !== 'unchanged') {
 		const steadier = variability.direction === 'steadier';
-		insights.push(insight('variability', 'stability', steadier ? 'Registreringarna har blivit jämnare' : 'Registreringarna har blivit mer växlande', steadier ? 'Den senare delen av perioden ligger närmare sin egen nivå än början.' : 'Den senare delen av perioden svänger mer runt sin egen nivå än början.', `Spridningen är ${format(variability.first!)} i perioden ${segments.firstLabel} och ${format(variability.last!)} i ${segments.lastLabel}.`, Math.min(segments.first.length, segments.last.length), variability.last! - variability.first!, steadier ? 88 : 90));
+		insights.push(insight('variability', 'stability', steadier ? 'Registreringarna har blivit jämnare' : 'Registreringarna har blivit mer växlande', steadier ? 'Den senare delen av perioden ligger närmare sin egen nivå än början.' : 'Den senare delen av perioden svänger mer runt sin egen nivå än början.', `Spridningen är ${format(variability.first!)} i perioden ${segments.firstLabel} och ${format(variability.last!)} i ${segments.lastLabel}.`, segments.dayCount, variability.last! - variability.first!, steadier ? 88 : 90));
 	}
 
 	const today = stockholmTodayKey(now);
@@ -507,21 +551,19 @@ export function buildProgressAnalysis(
 	const previousStart = shiftDateKey(today, -27);
 	const recent = moods.filter((item) => item.date >= recentStart);
 	const previous = moods.filter((item) => item.date >= previousStart && item.date < recentStart);
-	const recentDifference = recent.length >= 4 && previous.length >= 4 ? average(recent.map((item) => item.mood))! - average(previous.map((item) => item.mood))! : null;
-	const recentComparison = { difference: recentDifference, recentCount: recent.length, previousCount: previous.length, confidence: recentDifference === null ? 'insufficient' as const : confidence(Math.min(recent.length, previous.length), recentDifference) };
-	if (periodDays === 30 && recentDifference !== null && Math.abs(recentDifference) >= MEANINGFUL_MOOD_DIFFERENCE) {
-		const higher = recentDifference > 0;
-		insights.push(insight('recent', 'development', higher ? 'De senaste två veckorna ligger högre' : 'De senaste två veckorna ligger lägre', higher ? 'Dina senaste registreringar ligger högre på skalan än de två veckorna före.' : 'Dina senaste registreringar ligger lägre på skalan än de två veckorna före.', `${recent.length} registreringar de senaste 14 dagarna har snitt ${format(average(recent.map((item) => item.mood))!)}, jämfört med ${previous.length} registreringar och ${format(average(previous.map((item) => item.mood))!)} före.`, Math.min(recent.length, previous.length), recentDifference, 98));
-	}
+	const recentDifference = !incomplete && sufficientMood(recent) && sufficientMood(previous) ? dailyAverage(recent)! - dailyAverage(previous)! : null;
+	const recentComparison = { difference: recentDifference, recentCount: recent.length, previousCount: previous.length, confidence: recentDifference === null ? 'insufficient' as const : confidence(Math.min(dailyMeans(recent).length, dailyMeans(previous).length), recentDifference) };
+	// Den rankade trendinsikten använder alltid de fasta periodkanterna.
+	// Två angränsande veckopar får inte ersätta periodens riktning.
 	if (periodDays >= 90 && periods.best && periods.worst && periods.best.mean - periods.worst.mean >= MEANINGFUL_MOOD_DIFFERENCE) {
 		const better = periods.best;
 		const heavier = periods.worst;
-		insights.push(insight('notable-period', 'period', 'Tydligare högre och lägre delar syns', `En tvåveckorsdel från ${dateLabel(better.start)} till ${dateLabel(better.end)} ligger högre än den tyngsta jämförbara delen av perioden.`, `Den högre delen bygger på ${better.count} registreringar med snitt ${format(better.mean)}, jämfört med ${format(heavier.mean)} i delen ${dateLabel(heavier.start)} till ${dateLabel(heavier.end)}.`, Math.min(better.count, heavier.count), better.mean - heavier.mean, 87));
+		insights.push(insight('notable-period', 'period', 'Tydligare högre och lägre delar syns', `En tvåveckorsdel från ${dateLabel(better.start)} till ${dateLabel(better.end)} ligger högre än den tyngsta jämförbara delen av perioden.`, `Den högre delen bygger på ${better.count} dagar med snitt ${format(better.mean)}, jämfört med ${format(heavier.mean)} i delen ${dateLabel(heavier.start)} till ${dateLabel(heavier.end)}.`, Math.min(better.count, heavier.count), better.mean - heavier.mean, 87));
 	}
 
 	const monthly = periodDays === 180 ? buildMonthlyMood(moods, coverage.periodStart, coverage.periodEnd) : [];
 	const sufficientMonths = monthly.filter((month): month is MonthlyMood & { mean: number; median: number } => month.status === 'sufficient' && month.mean !== null && month.median !== null);
-	if (sufficientMonths.length >= 3) {
+	if (!incomplete && sufficientMonths.length >= 3) {
 		const highest = [...sufficientMonths].sort((a, b) => b.mean - a.mean)[0];
 		const lowest = [...sufficientMonths].sort((a, b) => a.mean - b.mean)[0];
 		if (highest.mean - lowest.mean >= MEANINGFUL_MOOD_DIFFERENCE) insights.push(insight('months', 'period', `${highest.label[0].toLocaleUpperCase('sv-SE')}${highest.label.slice(1)} låg högst`, `${highest.label[0].toLocaleUpperCase('sv-SE')}${highest.label.slice(1)} har periodens högsta registrerade måendenivå bland månader med tillräckligt underlag.`, `${highest.entryCount} registreringar gav snitt ${format(highest.mean)}, jämfört med ${format(lowest.mean)} i ${lowest.label}.`, Math.min(highest.entryCount, lowest.entryCount), highest.mean - lowest.mean, 92));
@@ -530,7 +572,7 @@ export function buildProgressAnalysis(
 	}
 
 	const textThemeCounts = new Map<string, { count: number; first: number; second: number; weeks: Set<string> }>();
-	const splitDate = shiftDateKey(stockholmTodayKey(now), -Math.floor(periodDays / 2));
+	const splitDate = shiftDateKey(coverage.periodStart, periodDays / 2);
 	for (const text of texts) for (const theme of text.themes) {
 		const current = textThemeCounts.get(theme) ?? { count: 0, first: 0, second: 0, weeks: new Set<string>() };
 		current.count += 1;
@@ -544,28 +586,33 @@ export function buildProgressAnalysis(
 		.filter(([, value]) => value.count >= MIN_THEME_COUNT && value.weeks.size >= MIN_THEME_WEEKS)
 		.sort((a, b) => b[1].count - a[1].count)
 		.map(([label, value]) => ({ label, count: value.count, weekCount: value.weeks.size, firstHalfCount: value.first, secondHalfCount: value.second }));
-	const recurringThemes = themes
+	const recurringThemes = incomplete ? [] : themes
 		.slice(0, MAX_RECURRING_THEMES)
 		.map((theme) => buildRecurringTheme(theme, texts))
 		.filter((theme): theme is RecurringTheme => theme !== null);
-	if (themes[0]) insights.push(insight('theme', 'recurring', `${themes[0].label} återkommer i dina texter`, `Temat finns i ${themes[0].count} av dina sparade texter ${periodLabel(periodDays)}.`, `${themes[0].label} förekommer i ${themes[0].firstHalfCount} texter i början och ${themes[0].secondHalfCount} senare i perioden.`, themes[0].count, themes[0].count / Math.max(texts.length, 1), 82));
-	if (periodDays >= 90) for (const theme of themes) {
-		const firstTotal = texts.filter((item) => item.date < splitDate).length;
-		const secondTotal = texts.length - firstTotal;
+	const firstTotal = texts.filter(item => item.date < splitDate).length;
+	const secondTotal = texts.length - firstTotal;
+	if (!incomplete && themes[0]) {
+		const theme = themes[0];
+		insights.push(insight('theme', 'recurring', `${theme.label} återkommer i dina texter`,
+			`Temat finns i ${theme.count} av ${texts.length} texter ${periodLabel(periodDays)}.`,
+			`Temat nämns i texter från ${theme.weekCount} olika veckor.`,
+			theme.count, theme.count / texts.length, 82));
+	}
+	if (periodDays >= 90 && !incomplete) for (const theme of themes) {
 		if (theme.firstHalfCount < 2 || theme.secondHalfCount < 2 || firstTotal === 0 || secondTotal === 0) continue;
 		const difference = theme.secondHalfCount / secondTotal - theme.firstHalfCount / firstTotal;
 		if (Math.abs(difference) >= 0.15) insights.push(insight(`theme-change:${theme.label}`, 'change', difference > 0 ? `${theme.label} tar mer plats senare` : `${theme.label} tar mindre plats senare`, difference > 0 ? `Temat förekommer oftare i den senare delen av ${periodLabel(periodDays)}.` : `Temat förekommer mer sällan i den senare delen av ${periodLabel(periodDays)}.`, `${theme.secondHalfCount} av ${secondTotal} texter senare i perioden jämfört med ${theme.firstHalfCount} av ${firstTotal} i början.`, Math.min(theme.firstHalfCount, theme.secondHalfCount), difference, 74));
 	}
 
-	const moodsByDay = new Map<string, number[]>();
-	for (const mood of moods) moodsByDay.set(mood.date, [...(moodsByDay.get(mood.date) ?? []), mood.mood]);
+	const moodsByDay = new Map(daily.map(day => [day.date, day.mood]));
 	const themeDays = new Map<string, Set<string>>();
 	for (const text of texts) for (const theme of text.themes) { const days = themeDays.get(theme) ?? new Set<string>(); days.add(text.date); themeDays.set(theme, days); }
 	const associations: ThemeMoodAssociation[] = [];
 	for (const [theme, days] of themeDays) {
 		const matchingDates = [...days].filter((date) => moodsByDay.has(date));
-		const withTheme = matchingDates.map((date) => average(moodsByDay.get(date)!)!);
-		const withoutTheme = [...moodsByDay.entries()].filter(([date]) => !days.has(date)).map(([, dayMoods]) => average(dayMoods)!);
+		const withTheme = matchingDates.map((date) => moodsByDay.get(date)!);
+		const withoutTheme = [...moodsByDay.entries()].filter(([date]) => !days.has(date)).map(([, mood]) => mood);
 		if (matchingDates.length < MIN_THEME_ASSOCIATION_DAYS || withoutTheme.length < MIN_ASSOCIATION_COMPARISON_DAYS) continue;
 		if (new Set(matchingDates.map(isoWeek)).size < MIN_THEME_WEEKS) continue;
 		const themeAverage = average(withTheme); const baselineAverage = average(withoutTheme);
@@ -583,29 +630,30 @@ export function buildProgressAnalysis(
 	const recoveryBaseline = mean;
 	const lowThreshold = recoveryBaseline === null ? null : Math.min(recoveryBaseline - 1, median(values) ?? recoveryBaseline);
 	let lowCount = 0; let followedCount = 0; let recoveredCount = 0;
-	if (lowThreshold !== null && moods.length >= 8) for (let index = 0; index < moods.length - 1; index += 1) {
-		if (moods[index].mood > lowThreshold) continue;
+	if (!incomplete && lowThreshold !== null && daily.length >= 8) for (let index = 0; index < daily.length - 1; index += 1) {
+		if (daily[index].mood > lowThreshold) continue;
 		lowCount += 1;
-		const next = moods.slice(index + 1).find((candidate) => candidate.date > moods[index].date);
+		const next = daily.slice(index + 1).find((candidate) => candidate.date > daily[index].date);
 		if (!next) continue;
-		const days = Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${moods[index].date}T12:00:00Z`)) / DAY_MS);
+		const days = Math.round((Date.parse(`${next.date}T12:00:00Z`) - Date.parse(`${daily[index].date}T12:00:00Z`)) / DAY_MS);
 		if (days > 7) continue;
 		followedCount += 1;
 		if (next.mood >= recoveryBaseline! - 0.25) recoveredCount += 1;
 	}
 	const recoveryConfidence: AnalysisConfidence = followedCount >= 4 ? confidence(followedCount, recoveredCount / followedCount) : 'insufficient';
 	const recovery = { lowCount, followedCount, recoveredCount, confidence: recoveryConfidence };
-	if (followedCount >= 4 && recoveredCount / followedCount >= 0.65) insights.push(insight('recovery', 'recovery', 'Lägre registreringar rör sig ofta tillbaka', 'Efter lägre registreringar har nästa registrering ofta rört sig tillbaka mot din vanliga nivå inom några dagar.', `${recoveredCount} av ${followedCount} lägre registreringar med en ny registrering inom sju dagar följdes av ett värde nära periodens snitt.`, followedCount, recoveredCount / followedCount, 76));
+	if (followedCount >= 4 && recoveredCount / followedCount >= 0.65) insights.push(insight('recovery', 'recovery', 'Lägre registreringar rör sig ofta tillbaka', 'Efter lägre dagsmedelvärden har nästa registrerade dag ofta rört sig tillbaka mot din vanliga nivå inom några dagar.', `${recoveredCount} av ${followedCount} lägre dagsmedelvärden med en ny registrering inom sju dagar följdes av ett värde nära periodens snitt.`, followedCount, recoveredCount / followedCount, 76));
 
 	let weekdayPattern: ProgressAnalysis['weekdayPattern'] = null;
-	if (mean !== null) {
+	if (!incomplete && mean !== null) {
 		const byWeekday = new Map<number, number[]>();
-		for (const mood of moods) byWeekday.set(weekday(mood.date), [...(byWeekday.get(weekday(mood.date)) ?? []), mood.mood]);
+		for (const mood of daily) byWeekday.set(weekday(mood.date), [...(byWeekday.get(weekday(mood.date)) ?? []), mood.mood]);
 		const overallMedian = median(values) ?? mean;
 		const candidates = [...byWeekday.entries()].filter(([, values]) => values.length >= MIN_WEEKDAY_SAMPLES).map(([day, dayValues]) => ({ day, values: dayValues, difference: average(dayValues)! - mean, medianDifference: (median(dayValues) ?? mean) - overallMedian })).filter((item) => Math.abs(item.difference) >= 0.75 && Math.abs(item.medianDifference) >= 0.6).sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
-		if (candidates[0]) { const candidate = candidates[0]; weekdayPattern = { weekday: WEEKDAY_NAMES[candidate.day], difference: candidate.difference, count: candidate.values.length, confidence: confidence(candidate.values.length, candidate.difference) }; insights.push(insight('weekday', 'time', `Dina ${weekdayPattern.weekday} sticker ut`, `Registreringarna på ${weekdayPattern.weekday} ligger ${candidate.difference > 0 ? 'något högre' : 'något lägre'} än ditt genomsnitt under perioden.`, `${candidate.values.length} registreringar på ${weekdayPattern.weekday} har snitt ${format(average(candidate.values)!)}, jämfört med ${format(mean)} för hela perioden.`, candidate.values.length, candidate.difference, 70)); }
+		if (candidates[0]) { const candidate = candidates[0]; weekdayPattern = { weekday: WEEKDAY_NAMES[candidate.day], difference: candidate.difference, count: candidate.values.length, confidence: confidence(candidate.values.length, candidate.difference) }; insights.push(insight('weekday', 'time', `Dina ${weekdayPattern.weekday} sticker ut`, `Registreringarna på ${weekdayPattern.weekday} ligger ${candidate.difference > 0 ? 'något högre' : 'något lägre'} än ditt genomsnitt under perioden.`, `${candidate.values.length} dagar på ${weekdayPattern.weekday} har snitt ${format(average(candidate.values)!)}, jämfört med ${format(mean)} för hela perioden.`, candidate.values.length, candidate.difference, 70)); }
 	}
 
-	const ranked = insights.sort((a, b) => b.rank - a.rank || (a.confidence === 'strong' ? -1 : 1)).filter((item, index, all) => all.findIndex((other) => other.category === item.category) === index).slice(0, periodDays === 30 ? 3 : 4);
-	return { periodDays, periodLabel: periodLabel(periodDays), longPeriodSummary: buildLongPeriodSummary(periodDays, coverage, trend, variability), coverage, moodSummary, trend, variability, recentComparison, monthly, periods, themes, recurringThemes, themeMoodAssociations: associations, recovery, weekdayPattern, insights: ranked, halfYearSummary: periodDays === 180 ? ranked.slice(0, 4) : [], relevantEntryCount, lowConfidence: relevantEntryCount < LOW_CONFIDENCE_ENTRY_LIMIT };
+	const ranked = incomplete ? [] : insights.sort((a, b) => b.rank - a.rank || (a.confidence === 'strong' ? -1 : 1)).filter((item, index, all) => all.findIndex((other) => other.category === item.category) === index).slice(0, periodDays === 30 ? 3 : 4);
+	const windows = coverage.truncated ? [] : buildWindows(coverage.periodStart, periodDays, moods, texts, recurringThemes, helpful);
+	return { periodDays, comparison, windows, periodLabel: periodLabel(periodDays), longPeriodSummary: buildLongPeriodSummary(periodDays, coverage, trend, variability), coverage, moodSummary, trend, variability, recentComparison, monthly, periods, themes, recurringThemes, themeMoodAssociations: incomplete ? [] : associations, recovery, weekdayPattern, insights: ranked, halfYearSummary: periodDays === 180 ? ranked.slice(0, 4) : [], relevantEntryCount, lowConfidence: relevantEntryCount < LOW_CONFIDENCE_ENTRY_LIMIT };
 }

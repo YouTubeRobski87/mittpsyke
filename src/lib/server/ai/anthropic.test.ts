@@ -17,6 +17,7 @@ vi.mock('@anthropic-ai/sdk', () => {
 	return { default: Anthropic };
 });
 import { callClaude, streamClaudeText } from './anthropic';
+import { meteredFetch } from './spend';
 
 const response = { content: [{ type: 'text', text: 'Svar' }], usage: { input_tokens: 2, output_tokens: 1 }, stop_reason: 'end_turn' };
 const request = { label: 'synthetic-test', system: 'Test', prompt: 'Test', maxTokens: 2000 };
@@ -49,7 +50,7 @@ describe.each(['vanligt anrop', 'strömmande anrop'] as const)('Claude-kompatibi
 	it('behåller Opus som standard med adaptive thinking, tokentak och timeout', async () => {
 		await run();
 		expect(sent()).toMatchObject({ model: CLAUDE_MODELS.deep, max_tokens: 2000, system: 'Test', thinking: { type: 'adaptive' }, output_config: { effort: 'low' } });
-		expect(mocks.client).toHaveBeenCalledWith({ apiKey: 'synthetic-test-key', timeout: 20_000 });
+		expect(mocks.client).toHaveBeenCalledWith({ apiKey: 'synthetic-test-key', timeout: 20_000, fetch: meteredFetch });
 	});
 	it('behåller uttrycklig effort för Opus', async () => {
 		await run(CLAUDE_MODELS.deep, 'high');
@@ -63,6 +64,14 @@ describe.each(['vanligt anrop', 'strömmande anrop'] as const)('Claude-kompatibi
 		expect(sent().max_tokens).toBe(2000);
 	});
 });
+it('stänger av SDK-omtag när varje försök kräver samtyckeskontroll', async () => {
+	await callClaude({ ...request, maxRetries: 0 });
+	expect(mocks.create).toHaveBeenCalledWith(
+		expect.not.objectContaining({ maxRetries: expect.anything() }),
+		{ maxRetries: 0 }
+	);
+});
+
 it('returnerar fortfarande null vid fel och vid refusal', async () => {
 	mocks.create.mockRejectedValueOnce(new Error('synthetic failure'));
 	await expect(callClaude(request)).resolves.toBeNull();

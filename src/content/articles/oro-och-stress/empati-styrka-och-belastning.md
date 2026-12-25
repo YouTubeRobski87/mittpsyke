@@ -1,8 +1,7 @@
 ---
 type: article
-title: Empati – när omtanke blir en styrka och en belastning
-description: Empati hjälper oss att förstå andra, men stark medkänsla kan
-  också bli utmattande. Läs hur du kan bry dig utan att bära allt själv.
+title: Empati och egna gränser – när omtanke om andra tar kraft
+description: Läs om empati, medkänsla och hur du kan visa omtanke när din egen ork är begränsad.
 image: /uploads/empati-styrka-och-belastning.png
 imageAlt: En person finns närvarande som stöd för en vän.
 date: 2026-07-26
@@ -24,9 +23,11 @@ relatedArticles:
     url: https://mittpsyke.se/blogg/amne/oro-och-stress/aterhamtning-efter-manga-intryck
 draft: false
 ---
-# Empati – när omtanke blir en styrka och en belastning
+# Empati och egna gränser – när omtanke om andra tar kraft
 
-Att en vän gråter i telefonen och du känner en klump i magen, som om det var din egen sorg. Att en kollega har en tung dag och du bär med dig stämningen resten av dagen. Många känner igen den här typen av upplevelser. Det är empati i praktiken – förmågan att känna med andra – och den kan vara både en gåva och en tung börda att bära.
+Du kan lyssna när en vän har det svårt och samtidigt säga hur mycket du orkar just nu. Om en vän ringer sent kan du till exempel säga ”Jag vill höra hur du har det. Jag kan prata en liten stund nu, eller ringa i morgon när jag har mer tid.”
+
+Om du märker att du fortsätter tänka på samtalet efteråt, prova att fråga dig ”Vad kan jag hjälpa till med, och vad behöver jag själv just nu?” Vill du ha fler ord att börja med finns exempel på [hur du kan sätta gränser i vardagen](/blogg/satta-granser).
 
 ## Empati, sympati och medkänsla – vad är skillnaden?
 
@@ -71,7 +72,7 @@ Det betyder inte att personen ska sluta bry sig om sina vänner. Det kan snarare
 
 ## Att lyssna utan att lösa allt
 
-En av de mest hjälpsamma sakerna man kan göra för någon i kris är att bara lyssna, utan att direkt försöka fixa problemet. De flesta som berättar om något svårt vill i första hand bli hörda, inte nödvändigtvis få en lösning på plats.
+En av de mest hjälpsamma sakerna man kan göra för någon i kris är att bara lyssna, utan att direkt försöka fixa problemet. Om du är osäker på vad personen behöver kan du fråga.
 
 Att fråga "vad behöver du just nu – någon att lyssna, eller hjälp att hitta en lösning?" ger den andra personen möjlighet att styra samtalet, och avlastar dig från att gissa dig till rätt roll.
 

@@ -19,15 +19,15 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		return json({ error: 'Server configuration error.' }, { status: 500 });
 	}
 
-	if (!(await hasDailyQuestionAiConsent(serviceClient, user.id))) {
-		return json(
-			{
-				error: 'Consent required for sensitive diary AI features.',
-				code: 'DIARY_AI_CONSENT_REQUIRED'
-			},
-			{ status: 403 }
-		);
-	}
+	const consentRequired = () => json(
+		{
+			error: 'Consent required for sensitive diary AI features.',
+			code: 'DIARY_AI_CONSENT_REQUIRED'
+		},
+		{ status: 403 }
+	);
+	const hasConsent = () => hasDailyQuestionAiConsent(serviceClient, user.id);
+	if (!(await hasConsent())) return consentRequired();
 
 	// Att öppna sidan får inte i sig skicka dagbokskontext till Anthropic.
 	// Utan ?generate=true läses bara användarens egen, redan sparade rad - ingen
@@ -48,7 +48,8 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		});
 	}
 
-	const result = await getOrCreateDailyQuestion(locals.supabase, user);
+	const result = await getOrCreateDailyQuestion(locals.supabase, user, hasConsent);
+	if (!result) return consentRequired();
 
 	return json({
 		id: result.question.id || null,

@@ -1,11 +1,15 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import CompanionPose from '$lib/components/CompanionPose.svelte';
 	import DraftContinuityCard from '$lib/components/DraftContinuityCard.svelte';
 	import LocalEntriesImportPrompt from '$lib/components/LocalEntriesImportPrompt.svelte';
 	import EveningCheckinFlow from '$lib/components/evening/EveningCheckinFlow.svelte';
 	import SleepModePanel from '$lib/components/evening/SleepModePanel.svelte';
+	import AdventCalendarDialog from '$lib/components/evening/AdventCalendarDialog.svelte';
+	import ChristmasCabinDetails from '$lib/components/evening/ChristmasCabinDetails.svelte';
+	import { getAdventDay } from '$lib/christmas-advent';
+	import { createMotionAwareness } from '$lib/motionAwareness.svelte';
 	import WorldColoringExercise from '$lib/components/WorldColoringExercise.svelte';
 	import AmbientWorld from '$lib/components/world/AmbientWorld.svelte';
 	import CompanionDailyCard from '$lib/components/world/CompanionDailyCard.svelte';
@@ -23,8 +27,7 @@
 	import type { LivingWorldEffect } from '$lib/worldScene';
 	import {
 		COMPANION,
-		getProgressCompanionDayState,
-		type ProgressCompanionDayState
+		getProgressCompanionDayState
 	} from '$lib/progressCompanion';
 	import { getLivingWorldScene, type LivingWorldScene } from '$lib/worldScene';
 	import { getEveningLampCssVariables } from '$lib/evening-lamp';
@@ -42,6 +45,12 @@
 		'/images/scenes/cabin-interior-evening-resting-veranda-v1-1200.webp 1200w',
 		'/images/scenes/cabin-interior-evening-resting-veranda-v1.webp 1672w'
 	].join(', ');
+	const CHRISTMAS_IMAGE = '/images/evening/interior/christmas/christmas-cabin-interior.webp';
+	const CHRISTMAS_SRCSET = [
+		'/images/evening/interior/christmas/christmas-cabin-interior-800.webp 800w',
+		'/images/evening/interior/christmas/christmas-cabin-interior-1200.webp 1200w',
+		`${CHRISTMAS_IMAGE} 1672w`
+	].join(', ');
 
 	// Sovsäcken är ett permanent scenobjekt och delar placeringsram med sin
 	// hotspot. Den är inte kopplad till progression eller EveningInteriorMemory.
@@ -55,6 +64,12 @@
 		'/images/scenes/cabin-veranda-evening-v1-800.webp 800w',
 		'/images/scenes/cabin-veranda-evening-v1-1200.webp 1200w',
 		'/images/scenes/cabin-veranda-evening-v1.webp 1672w'
+	].join(', ');
+	const CHRISTMAS_VERANDA_IMAGE = '/images/evening/interior/christmas/christmas-cabin-veranda.webp';
+	const CHRISTMAS_VERANDA_SRCSET = [
+		'/images/evening/interior/christmas/christmas-cabin-veranda-800.webp 800w',
+		'/images/evening/interior/christmas/christmas-cabin-veranda-1200.webp 1200w',
+		`${CHRISTMAS_VERANDA_IMAGE} 1672w`
 	].join(', ');
 
 	// Samma vattenringar som på /framsteg: klassen `.water-ripple-loop` och
@@ -103,9 +118,17 @@
 			companionDaily: CompanionDailyState | null;
 			interiorMemory: EveningInteriorMemory;
 			hasEveningCheckinToday?: boolean;
+			sceneStartedAt: number;
 		};
 	}>();
-	let sceneDate = $state(new Date());
+	let sceneDate = $state(new Date(untrack(() => data.sceneStartedAt)));
+	const dayState = $derived(getProgressCompanionDayState(sceneDate));
+	const adventDay = $derived(getAdventDay(sceneDate));
+	const isChristmas = $derived(adventDay > 0);
+	const motion = createMotionAwareness();
+	let adventDialog: { open: () => void; close: () => void } | undefined = $state();
+	let adventOpen = $state(false);
+	let eveningExit: HTMLAnchorElement | undefined = $state();
 	let completionSignal = $state(0);
 	let savedInteriorMemory = $state<EveningInteriorMemory | null>(null);
 	let interiorMemoryIntroduction = $state(0);
@@ -114,7 +137,6 @@
 	let checkinStarted = $state(false);
 	let checkinDeclined = $state(false);
 	let eveningFlowRegion = $state<HTMLElement | null>(null);
-	let dayState = $state<ProgressCompanionDayState>(getProgressCompanionDayState());
 	const interiorMemory = $derived(savedInteriorMemory ?? data.interiorMemory);
 	const hasInteriorBook = $derived(interiorMemory.hasBook);
 	const hasInteriorRug = $derived(interiorMemory.hasRug);
@@ -199,6 +221,19 @@
 		sceneView = next;
 	}
 
+	function openAdvent() {
+		if (!adventDialog) return;
+		adventDialog.open();
+		adventOpen = true;
+	}
+
+	$effect(() => {
+		if (!isChristmas && adventOpen) {
+			adventDialog?.close();
+			eveningExit?.focus();
+		}
+	});
+
 	// Tappar användaren behörigheten hamnar hen alltid inne igen.
 	$effect(() => {
 		if (!hasVeranda && sceneView !== 'interior') sceneView = 'interior';
@@ -258,11 +293,15 @@
 
 	onMount(() => {
 		if (window.location.hash === '#evening-activities') sleepStage = 'source';
-		const timer = window.setInterval(() => {
+		const updateSceneDate = () => {
 			sceneDate = new Date();
-			dayState = getProgressCompanionDayState(sceneDate);
-		}, 60_000);
-		return () => window.clearInterval(timer);
+		};
+		const timer = window.setInterval(updateSceneDate, 60_000);
+		window.addEventListener('focus', updateSceneDate);
+		return () => {
+			window.clearInterval(timer);
+			window.removeEventListener('focus', updateSceneDate);
+		};
 	});
 </script>
 
@@ -288,23 +327,36 @@
 	<div class="evening-experience">
 		<div class="evening-scene-column">
 		<div class="evening-intro-layout">
-		<section class="evening-scene" data-time={dayState} data-view={sceneView} data-sleep={isSleepMode ? 'on' : 'off'} style={getEveningLampCssVariables(dayState)} aria-label={sceneLabel}>
-		<a class="evening-exit" href="/framsteg">
+		<section class="evening-scene" data-time={dayState} data-view={sceneView} data-sleep={isSleepMode ? 'on' : 'off'} data-christmas={isChristmas} data-christmas-paused={adventOpen || !motion.isActive || motion.reducedMotion} style={getEveningLampCssVariables(dayState)} aria-label={sceneLabel}>
+		<a class="evening-exit" href="/framsteg" bind:this={eveningExit}>
 			<span class="evening-exit-icon" aria-hidden="true">←</span>
 			<span>Lämna Kvällstugan</span>
 		</a>
-		<div class="scene-layer" class:is-active={!isVerandaView} aria-hidden={isVerandaView}>
+		<div class="scene-layer" class:is-active={!isVerandaView} aria-hidden={isVerandaView} inert={isVerandaView}>
 			<img
 				class="evening-scene-image"
-				srcset={CABIN_SRCSET}
+				srcset={isChristmas ? CHRISTMAS_SRCSET : CABIN_SRCSET}
 				sizes="(max-width: 899px) calc(100vw - 20px), 860px"
-				src={CABIN_IMAGE}
+				src={isChristmas ? CHRISTMAS_IMAGE : CABIN_IMAGE}
 				alt=""
 				aria-hidden="true"
 				width="1672"
 				height="941"
 				decoding="async"
 			/>
+			{#if isChristmas && !isVerandaView}
+				<ChristmasCabinDetails
+					scene={worldScene}
+					moving={!isSleepMode && !adventOpen}
+					hasBook={hasInteriorBook}
+					{hasVeranda}
+					canSleep={sleepStage === 'closed' && !isColoringActivity}
+					{openAdvent}
+					openVeranda={() => setSceneView('veranda')}
+					openSleep={openSleepMode}
+				/>
+			{/if}
+			{#if !isChristmas}
 			<div class="cabin-window-view" aria-hidden="true">
 				<AmbientWorld
 					scene={worldScene}
@@ -380,6 +432,7 @@
 				     orörda. Finns bara när boken faktiskt syns. -->
 				<a class="scene-object scene-object-book" href="/dagbok" aria-label="Öppna min dagbok"></a>
 			{/if}
+			{/if}
 			<CompanionPose
 				class="evening-companion interior-companion"
 				companionId={companionId}
@@ -392,7 +445,7 @@
 			<!-- Samma kosmetiska "pust" som tidigare bara syntes på Mitt Hem efter ett
 			     svar på dagens fråga. Ren dekoration, ingen egen state. -->
 			<CompanionWorldResponse class="evening-world-response" signal={dailyQuestion.worldResponseSignal} />
-			{#if hasVeranda && !isVerandaView}
+			{#if !isChristmas && hasVeranda && !isVerandaView}
 				<!-- Tyst hotspot över verandadörren. Ingen synlig knapp, ingen
 				     markering - dörren är sin egen affordans. -->
 				<button
@@ -403,12 +456,12 @@
 				></button>
 			{/if}
 		</div>
-		<div class="scene-layer" class:is-active={isVerandaView} aria-hidden={!isVerandaView}>
+		<div class="scene-layer" class:is-active={isVerandaView} aria-hidden={!isVerandaView} inert={!isVerandaView}>
 			<img
 				class="evening-scene-image"
-				srcset={VERANDA_SRCSET}
+				srcset={isChristmas ? CHRISTMAS_VERANDA_SRCSET : VERANDA_SRCSET}
 				sizes="(max-width: 899px) calc(100vw - 20px), 860px"
-				src={VERANDA_IMAGE}
+				src={isChristmas ? CHRISTMAS_VERANDA_IMAGE : VERANDA_IMAGE}
 				alt=""
 				aria-hidden="true"
 				width="1672"
@@ -417,8 +470,15 @@
 				decoding="async"
 			/>
 			{#if isVerandaView}
+				{#if isChristmas && !isSleepMode}
+					<AmbientWorld scene={worldScene} visibleEffects={[]} visibleEventKinds={[]} snow />
+					<div class="christmas-veranda-lake" class:paused={!motion.isActive} aria-hidden="true">
+						<WaterLayer effects={LAKE_RIPPLES} variationSeed={`veranda:${worldScene.localDateKey}`} wind={worldScene.wind} />
+					</div>
+				{/if}
 				<button
 					class="scene-door scene-door-in"
+					class:scene-door-in-christmas={isChristmas}
 					type="button"
 					aria-label="Gå in i stugan"
 					onclick={() => setSceneView('interior')}
@@ -433,6 +493,9 @@
 		     pointer-events: none, så dörr- och bokytorna under är oförändrade. -->
 		<div class="sleep-focus" aria-hidden="true"></div>
 		</section>
+		{#if isChristmas || adventOpen}
+			<AdventCalendarDialog day={adventDay} bind:this={adventDialog} onClose={() => (adventOpen = false)} />
+		{/if}
 
 			<section class="evening-reassurance" aria-labelledby="evening-reassurance-title">
 				<h2 id="evening-reassurance-title">Balder, din följeslagare</h2>
@@ -663,6 +726,7 @@
 		border-radius: 1.25rem;
 		background: #17110e;
 	}
+	.evening-scene[data-christmas='true'] { min-height: 0; }
 	.evening-scene::before {
 		content: '';
 		position: absolute;
@@ -675,6 +739,26 @@
 	}
 	/* Lampskenet hör till interiören - ute på verandan finns ingen bordslampa. */
 	.evening-scene[data-view='veranda']::before { opacity: 0; }
+	.evening-scene[data-christmas='true']::before {
+		background:
+			radial-gradient(ellipse 9% 25% at 63% 45%, rgb(255 185 92 / var(--cabin-lamp-glow-opacity, 0.2)), transparent 94%),
+			radial-gradient(ellipse 6% 12% at 44% 26%, rgb(255 204 130 / 0.12), transparent 95%);
+		animation-duration: 16s;
+	}
+	.evening-scene[data-christmas='true'][data-view='veranda']::before {
+		background:
+			radial-gradient(ellipse 5% 10% at 37% 25%, rgb(255 181 94 / var(--cabin-lamp-glow-opacity, 0.2)), transparent 95%),
+			radial-gradient(ellipse 7% 6% at 54% 54%, rgb(255 185 103 / 0.18), transparent 95%),
+			radial-gradient(ellipse 4% 8% at 66% 60%, rgb(255 197 119 / 0.14), transparent 95%);
+		opacity: var(--cabin-lamp-idle-opacity, 0.72);
+	}
+	.evening-scene[data-christmas='true'][data-christmas-paused='true']::before {
+		animation-play-state: paused;
+	}
+	.evening-scene[data-christmas='true'][data-sleep='on']::before {
+		animation: none;
+		opacity: 0;
+	}
 	.evening-scene::after {
 		content: '';
 		position: absolute;
@@ -764,6 +848,16 @@
 	/* Returdörren mätt i den färdiga verandabilden: den glasade dörren går från
 	   y 4 % ned till trallen på y 86 %, inte bara till 60 % som specen antog. */
 	.scene-door-in { left: 6%; top: 6%; width: 13%; height: 78%; }
+	/* Julverandans dörr och öppna vattenyta, mätta i 800 × 450-bilden. */
+	.scene-door-in-christmas { left: 2%; top: 7%; width: 12.5%; height: 84%; }
+	.christmas-veranda-lake {
+		position: absolute;
+		z-index: 1;
+		inset: 44.5% 7% 30% 73%;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.christmas-veranda-lake.paused :global(.world-effect) { animation-play-state: paused; }
 	.cabin-window-view {
 		position: absolute;
 		z-index: 1;
@@ -800,6 +894,13 @@
 		margin: 0;
 	}
 	.evening-scene :global(.interior-companion[data-companion='bear']) { left: 8%; bottom: 1%; width: min(30%, 280px); }
+	/* Julbildens vänstra förgrund har redan en vilande hund och ett bord. */
+	.evening-scene[data-christmas='true'] :global(.interior-companion),
+	.evening-scene[data-christmas='true'] :global(.interior-companion[data-companion='bear']) {
+		left: 69%;
+		bottom: 0;
+		width: min(17%, 170px);
+	}
 	/* Samma djupband som lampskenet: bakom följeslagaren (z 3), framför
 	   scenbilden. Rent kosmetiskt, precis som på Mitt Hem tidigare. */
 	.evening-scene :global(.evening-world-response) {
@@ -886,6 +987,9 @@
 	}
 	/* Bara inne i stugan. Ute på verandan finns ingen sovplats att lysa upp. */
 	.evening-scene[data-sleep='on'][data-view='interior'] .sleep-focus { opacity: 1; }
+	.evening-scene[data-christmas='true'] .sleep-focus {
+		background: radial-gradient(ellipse 45% 59% at 15% 71%, transparent, rgb(5 4 8 / 0.6));
+	}
 	.evening-scene[data-sleep='on']::before { opacity: 0.55; }
 	.evening-scene[data-sleep='on'] :global(.interior-companion),
 	.evening-scene[data-sleep='on'] .interior-memory-rug,
@@ -1051,6 +1155,35 @@
 	@media (max-width: 640px) {
 		.evening-page { width: min(100% - 1.25rem, 44rem); padding-top: 0.45rem; }
 		.evening-scene { min-height: 180px; border-radius: 1rem; }
+		.evening-exit {
+			isolation: isolate;
+			top: 0.25rem;
+			right: 0.5rem;
+			gap: 0.25rem;
+			padding: 0 0.55rem;
+			border: 0;
+			background: none;
+			box-shadow: none;
+			backdrop-filter: none;
+			font-size: 0.7rem;
+		}
+		.evening-exit::before {
+			content: '';
+			position: absolute;
+			inset: 8px 0;
+			z-index: -1;
+			border: 1px solid rgb(247 226 194 / 0.24);
+			border-radius: inherit;
+			background: rgb(20 18 20 / 0.76);
+			pointer-events: none;
+		}
+		.evening-exit:hover { background: none; }
+		.evening-exit:hover::before { background: rgb(35 29 29 / 0.9); }
+		.evening-exit-icon { font-size: 0.82rem; }
+		.evening-scene[data-christmas='true'][data-view='interior'] .evening-exit {
+			left: 0.5rem;
+			right: auto;
+		}
 		.evening-scene :global(.interior-companion) { left: 8%; bottom: 1%; width: min(32%, 175px); }
 		.evening-scene :global(.interior-companion[data-companion='bear']) { left: 6%; bottom: 0; width: min(37%, 190px); }
 		/* Något större på liten skärm, men med samma faktiska fönsterbänk som på desktop. */
@@ -1069,7 +1202,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.evening-scene::before { animation: none; }
+		.evening-scene::before,
+		.evening-scene[data-christmas='true']::before { animation: none; }
 		.interior-memory-book.introducing { animation: none; }
 		.interior-memory-rug.introducing { animation: none; }
 		.interior-memory-blanket.introducing { animation: none; }

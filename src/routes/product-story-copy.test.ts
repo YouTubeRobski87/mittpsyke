@@ -8,6 +8,7 @@ const aboutPage = projectFile('./om-mittpsyke/+page.svelte');
 const howPage = projectFile('./sa-fungerar-mittpsyke/+page.svelte');
 const chatPage = projectFile('../lib/components/ChatPage.svelte');
 const layout = projectFile('./+layout.svelte');
+const siteStructuredData = projectFile('../lib/site-structured-data.ts');
 
 describe('MittPsykes produktberättelse och dataflöden', () => {
 	it('beskriver skrivande, sparande och mönster som produktens sammanhang', () => {
@@ -82,8 +83,9 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 		expect(aboutPage).toContain('<a href="/integritet">Läs integritetspolicyn</a>');
 		// Chatten är en av fyra delar, inte positioneringen.
 		expect(text).not.toMatch(/AI-baserat (stöd|samtalsstöd)|Trygg chat|KBT|psykoedukation|grounding|Kvällslugn|Kvällsstugan|profilbild|avatar/i);
-		// Synlig text, utan skript, stilar, kommentarer och attribut.
+		// Integritetsavsnittet behöver namnge gästchatt och kontochatt. Kontrollera positioneringen före det avsnittet.
 		const visible = aboutPage
+			.slice(0, aboutPage.indexOf('aria-labelledby="privacy-title"'))
 			.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '')
 			.replace(/<[^>]+>/g, ' ');
 		expect((visible.match(/chatt/gi) ?? []).length).toBeLessThanOrEqual(4);
@@ -92,7 +94,8 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 	it('beskriver inte den lokala dagboken som AI-driven i global metadata', () => {
 		// Den globala beskrivningen kommer från positioningCopy: dagboken först,
 		// chatten som ett valfritt tillägg, aldrig en AI-driven dagbok.
-		expect(layout.match(/description: positioningCopy\.structuredData/g)).toHaveLength(2);
+		expect(layout).toContain('buildSiteJsonLd(');
+		expect(siteStructuredData.match(/description: positioningCopy\.structuredData/g)).toHaveLength(2);
 		expect(positioningCopy.structuredData).toContain('Kravlös digital dagbok');
 		expect(positioningCopy.structuredData).toContain('Med valfri AI-chatt');
 		expect(layout).not.toContain('AI-driven dagbok');

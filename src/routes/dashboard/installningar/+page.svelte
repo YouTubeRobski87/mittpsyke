@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+	import { clearAccountChatHistory, getLocalStorageSafely } from '$lib/state/chat-memory';
 	import SEO from '$lib/components/SEO.svelte';
 	import { goto } from '$app/navigation';
 	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
@@ -6,6 +7,7 @@
 	import { supabase } from '$lib/supabase';
 	import {
 		getSensitiveConsentRecord,
+		notifyDiaryAiWithdrawal,
 		revokeSensitiveConsent,
 		type HealthConsentRecord
 	} from '$lib/consent';
@@ -25,6 +27,8 @@
 	// Display name
 	let displayName = $state('');
 	let birthday = $state('');
+	// Fältet visas bara för den som redan har sparat en födelsedag.
+	let hasSavedBirthday = $state(false);
 	let nameSaving = $state(false);
 	let nameMessage = $state('');
 
@@ -94,7 +98,7 @@
 
 	let exportLoading = $state(false);
 	let exportMessage = $state('');
-	let exportMessageType = $state<'success' | 'error'>('success');
+	let exportMessageType = $state<'success' | 'warning' | 'error'>('success');
 
 	/**
 	 * Hämtar exporten från servern och sparar den som fil. exportLoading spärrar
@@ -123,18 +127,27 @@
 				return;
 			}
 
+			// Servern markerar en export där någon del inte gick att hämta. Den får
+			// aldrig presenteras som fullständig.
+			const complete = response.headers.get('X-Export-Complete') !== 'false';
 			const blob = await response.blob();
 			const url = URL.createObjectURL(blob);
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `mittpsyke-data-${new Date().toISOString().slice(0, 10)}.json`;
+			link.download = `mittpsyke-data-${new Date().toISOString().slice(0, 10)}${complete ? '' : '-ofullstandig'}.json`;
 			document.body.appendChild(link);
 			link.click();
 			link.remove();
 			URL.revokeObjectURL(url);
 
-			exportMessageType = 'success';
-			exportMessage = 'Din data har laddats ner.';
+			if (complete) {
+				exportMessageType = 'success';
+				exportMessage = 'Din data har laddats ner.';
+			} else {
+				exportMessageType = 'warning';
+				exportMessage =
+					'Exporten är ofullständig. Vissa delar kunde inte hämtas just nu. Filen innehåller det som gick att hämta, och fältet saknade_delar visar vad som saknas. Försök igen senare eller kontakta oss.';
+			}
 		} catch {
 			exportMessageType = 'error';
 			exportMessage = 'Kunde inte nå servern. Försök igen.';
@@ -200,6 +213,7 @@
 			const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
 			displayName = typeof meta.display_name === 'string' ? meta.display_name : '';
 			birthday = typeof meta.birthday === 'string' ? meta.birthday : '';
+			hasSavedBirthday = birthday !== '';
 			profileTheme = typeof meta.profile_theme === 'string' ? meta.profile_theme : 'neutral';
 			weeklyGoalType = typeof meta.weekly_goal_type === 'string' ? meta.weekly_goal_type : 'diary_3_week';
 			dashboardWidget = typeof meta.dashboard_widget === 'string' ? meta.dashboard_widget : 'dagbok';
@@ -413,6 +427,7 @@
 				return;
 			}
 
+			notifyDiaryAiWithdrawal();
 			diaryAiConsentGranted = false;
 			diaryAiConsentMessage = 'Samtycket för AI-reflektioner i dagboken har återkallats.';
 			diaryAiConsentMessageType = 'success';
@@ -504,7 +519,7 @@
 
 		// Save to Supabase user metadata (no extra table needed)
 		const { error } = await supabase.auth.updateUser({
-			data: { display_name: trimmed, birthday: birthday.trim() }
+			data: { display_name: trimmed, ...(hasSavedBirthday ? { birthday: birthday.trim() } : {}) }
 		});
 
 		nameSaving = false;
@@ -513,6 +528,7 @@
 			nameMessage = 'N\u00e5got gick fel. F\u00f6rs\u00f6k igen.';
 			nameMessageType = 'error';
 		} else {
+			hasSavedBirthday = hasSavedBirthday && birthday.trim() !== '';
 			nameMessage = 'Sparat ✓';
 			nameMessageType = 'success';
 			setTimeout(() => { nameMessage = ''; }, 3000);
@@ -642,6 +658,9 @@
 		deleteMessageType = 'success';
 		deleteConfirm = '';
 
+		// Kontot finns inte längre, så dess chatthistorik ska inte ligga kvar i
+		// webbläsaren. Gästdagbok och inställningar rörs inte.
+		clearAccountChatHistory(getLocalStorageSafely());
 		await supabase.auth.signOut();
 		setTimeout(() => {
 			window.location.href = '/';
@@ -685,15 +704,20 @@
 				</button>
 			</div>
 
-			<label class="field-label" for="birthday">Födelsedag</label>
-			<input
-				id="birthday"
-				type="date"
-				bind:value={birthday}
-				class="text-input"
-				max={new Date().toISOString().slice(0, 10)}
-			/>
-			<p class="field-hint birthday-hint">Används för ditt dagliga horoskop 🔮</p>
+			{#if hasSavedBirthday}
+				<label class="field-label" for="birthday">Födelsedag</label>
+				<input
+					id="birthday"
+					type="date"
+					bind:value={birthday}
+					class="text-input"
+					max={new Date().toISOString().slice(0, 10)}
+					aria-describedby="birthday-hint"
+				/>
+				<p class="field-hint birthday-hint" id="birthday-hint">
+					Används inte längre, eftersom horoskopet är borttaget. Vill du ta bort uppgiften kan du tömma fältet och spara.
+				</p>
+			{/if}
 
 			{#if nameMessage}
 				<p class="feedback {nameMessageType}">{nameMessage}</p>
@@ -1272,6 +1296,14 @@
 
 	.feedback.success {
 		color: hsl(var(--success-foreground));
+	}
+
+	.feedback.warning {
+		color: #92400e;
+	}
+
+	:global(.dark) .feedback.warning {
+		color: #fcd34d;
 	}
 
 	.feedback.error {

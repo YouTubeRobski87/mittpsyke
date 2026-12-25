@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dataflowCopy } from '$lib/dataflow-copy';
 	import SEO from '$lib/components/SEO.svelte';
 	import CabinProof from '$lib/components/home/CabinProof.svelte';
 	import ProgressExamplePreview from '$lib/components/progress/ProgressExamplePreview.svelte';
@@ -46,10 +47,10 @@
 	<section class="home-hero" aria-labelledby="hero-title">
 		<div class="home-inner hero-grid">
 			<div class="hero-copy">
-				<h1 id="hero-title">Se vad som återkommer i det du skriver.</h1>
+				<h1 id="hero-title">Skriv av dig i din egen takt.</h1>
 				<p class="lead">
-					Skriv av dig och spara det du vill. Med tiden samlar MittPsyke det som återkommer i
-					dina egna ord, i din egen takt.
+					Skriv i dagboken eller chatta med AI utan konto.
+					Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
 				</p>
 				<div class="hero-actions">
 					<div class="hero-write-choice">
@@ -74,8 +75,7 @@
 							Chatta med AI
 						</a>
 						<p id="hero-chat-info" class="cta-micro">
-							Meddelanden du skickar i gästchatten går till OpenAI för att skapa ett svar.
-							MittPsyke sparar inte innehållet i gästchatten.
+							{dataflowCopy.guestChat.aiTransfer} MittPsyke sparar ingen gästchatthistorik.
 							<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
 						</p>
 					</div>
@@ -102,8 +102,8 @@
 					 49 px (390 × 664), vilket åt upp en del av vinsten från #109. Här står
 					 den efter bilden på mobil och under texten på bred skärm. -->
 				<p class="partner-line">
-					MittPsyke och <a class="cta-micro-link" href="https://stodlinjer.se/">Stödlinjer.se</a> – två
-					kompletterande vägar till stöd.
+					Vill du prata med en människa? Hitta stöd på
+					<a class="cta-micro-link" href="https://stodlinjer.se/">Stödlinjer.se</a>.
 				</p>
 				<!-- Gränsdragningen ("inte vård", 112) står samlad i trygghetssektionen
 					 längre ner, och layoutens sidfot upprepar 112/1177 på varje sida. -->
@@ -117,39 +117,26 @@
 		</div>
 	</div>
 
-	<!-- 2. Kärnloopen kommer direkt efter heron, före kontosektionen.
-		 Ersätter de två tidigare sektionerna "Skillnaden mot
-		 ett anteckningsblock" och "Efter ett tag syns mönstren", som sa halva
-		 berättelsen var. Stegen är kontrollerade mot produkten: steg 2 säger vad
-		 som gäller utan konto (GuestQuickEntry autosparar till localStorage,
-		 diary-draft.ts) och med konto (inlägg sparas bara när du väljer det). -->
+	<!-- 2. Dagboken i tre steg -->
 	<section class="home-section section-alt" aria-labelledby="how-title">
 		<div class="home-inner">
 			<div class="narrow">
-				<h2 id="how-title">Fyra steg, och sedan börjar det om</h2>
-				<p>
-					I ett anteckningsblock ligger det du skrivit kvar, men du får själv leta upp det. Här möter
-					det dig igen, och dagboken blir ett reflektionsverktyg över tid.
-				</p>
+				<h2 id="how-title">Så fungerar dagboken</h2>
 			</div>
 			<!-- role="list" behåller listsemantiken i Safari, som annars tappar den
 				 när list-style tas bort. -->
 			<ol class="place-map how-steps" role="list">
 				<li>
-					<h3>Skriv.</h3>
-					<p>Några ord eller en hel sida. Det finns inget rätt sätt.</p>
+					<h3>Skriv några ord</h3>
+					<p>Prova att börja med ”Just nu tänker jag på …”</p>
 				</li>
 				<li>
-					<h3>Spara det du vill.</h3>
-					<p>Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto kan du spara det du väljer och följa mönster över tid.</p>
+					<h3>Spara det du vill</h3>
+					<p>Med konto väljer du vilka inlägg du vill spara.</p>
 				</li>
 				<li>
-					<h3>Kom tillbaka när du vill.</h3>
-					<p>Ingenting börjar om för att det gått en tid.</p>
-				</li>
-				<li>
-					<h3>Se vad som återkommer.</h3>
-					<p>Dina egna ord sammanställda — ingen mätning av hur du sköter dig.</p>
+					<h3>Se vad som återkommer</h3>
+					<p>I Återblick ser du teman i dina sparade inlägg över tid.</p>
 				</li>
 			</ol>
 		</div>
@@ -316,7 +303,7 @@
 		</div>
 	</section>
 
-	<!-- 8. Samarbeten och rekommendationer. Sist i huvudinnehållet, direkt före
+	<!-- 8. Rekommendationer. Sist i huvudinnehållet, direkt före
 		 sidfoten. Länkarna finns bara här och upprepas inte i sidfoten. -->
 	<HomeRecommendations />
 </div>
@@ -372,7 +359,7 @@
 
 	.home-hero,
 	.home-section {
-		padding: clamp(2.2rem, 6vw, 3.8rem) 1.25rem;
+		padding: clamp(1.5rem, 6vw, 3.8rem) 1.25rem;
 		background: var(--home-section-bg);
 		color: var(--home-text-soft);
 	}
@@ -553,11 +540,6 @@
 	}
 
 	/* ── Så fungerar det ── */
-	/* Återanvänder platskartans form. Fyra steg ryms inte i tre kolumner, så
-	   de ligger två och två på mellanbredder och på en rad först när varje
-	   steg får plats utan att texten bryts i smala remsor. Siffran gör
-	   ordningen skanningsbar; den är dekor (ol:en bär numreringen) och
-	   döljs därför för skärmläsare med alt-texten "". */
 	.how-steps {
 		counter-reset: how-step;
 	}
@@ -565,24 +547,25 @@
 	.how-steps li::before {
 		counter-increment: how-step;
 		content: counter(how-step) / '';
-		display: block;
-		margin-bottom: 0.3rem;
+		float: left;
+		margin: 0.2rem 0.6rem 0 0;
 		font-family: var(--font-heading);
 		font-size: 0.82rem;
 		font-weight: 700;
 		color: var(--home-text-cool);
 	}
 
-	@media (min-width: 760px) {
-		.how-steps {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+	.home :global(summary.home-toggle) {
+		min-height: 44px;
+		padding-block: 0.7rem;
+		color: var(--home-link);
+		font-weight: 600;
+		cursor: pointer;
 	}
 
-	@media (min-width: 1100px) {
-		.how-steps {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
+	.home :global(summary.home-toggle:focus-visible) {
+		outline: 2px solid currentColor;
+		outline-offset: 3px;
 	}
 
 	.home-example-band {

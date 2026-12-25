@@ -281,7 +281,7 @@
 					     insikt, bara att det som återkommer kan bli synligt. Tanken du
 					     skriver läses inte av den sektionen. -->
 					<p class="evening-hint">
-						Sparade kvällar samlas i Framsteg, där det som återkommer kan börja synas med tiden.
+						Sparade kvällar samlas i Återblick, där det som återkommer kan börja synas med tiden.
 					</p>
 					<div class="evening-actions evening-actions--stacked">
 						<button class="evening-primary" type="button" disabled={saving} onclick={saveAndFinish}>

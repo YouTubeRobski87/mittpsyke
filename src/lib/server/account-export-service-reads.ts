@@ -1,0 +1,112 @@
+import { createServiceClient, isUuid } from '$lib/server/supabase-admin';
+import { readAllPages } from '$lib/server/export-pagination';
+
+// Strikt avgränsad serverläsning enbart för kontoexporten. AI-samtycken och
+// forumrapporter saknar egen SELECT-policy. Egna reflektioner blir osynliga
+// för den vanliga klienten när hälsosamtycket återkallas.
+// - Bara de fasta frågorna nedan. Inga tabellnamn, kolumner eller filter
+//   kommer utifrån.
+// - userId ska komma från auth.getUser() i anroparen. Det kontrolleras som
+//   UUID och används som enda filter.
+// - Raderna kontrolleras igen efter läsningen. En rad med annan ägare kastar
+//   fel i stället för att returneras.
+// - Ägarkolumnen tas bort ur svaret.
+// - Forumrapporter returneras utan modereringsfält (resolved_at) och utan id:n
+//   för det rapporterade innehållet, som kan peka på andra personer.
+// - Fel loggas aldrig här. Anroparen loggar bara delens namn och felkod.
+// Modulen ligger under $lib/server och kan därför aldrig hamna i klientkoden.
+
+export const AI_CONSENT_EXPORT_COLUMNS = ['scope', 'status', 'policy_version', 'granted_at', 'revoked_at', 'updated_at'] as const;
+export const FORUM_REPORT_EXPORT_COLUMNS = ['id', 'reason', 'details', 'created_at'] as const;
+
+export const REFLECTION_EXPORT_COLUMNS = ['summary_id', 'generated_at', 'first_date', 'last_date', 'content', 'ai_summary', 'ai_question'] as const;
+
+type Row = Record<string, unknown>;
+
+export class ExportServiceReadError extends Error {
+	constructor(
+		message: string,
+		public readonly code?: string
+	) {
+		super(message);
+		this.name = 'ExportServiceReadError';
+	}
+}
+
+function requireClient() {
+	const client = createServiceClient();
+	if (!client) throw new ExportServiceReadError('service client saknas', 'no_service_client');
+	return client;
+}
+
+function assertUserId(userId: string) {
+	if (typeof userId !== 'string' || !isUuid(userId)) {
+		throw new ExportServiceReadError('ogiltigt användar-id', 'invalid_user_id');
+	}
+}
+
+/** Kontrollerar ägaren på varje rad och tar bort ägarkolumnen. */
+function ownRowsOnly(rows: Row[] | null, ownerColumn: string, userId: string): Row[] {
+	return (rows ?? []).map((row) => {
+		if (row[ownerColumn] !== userId) {
+			throw new ExportServiceReadError('rad med fel ägare', 'owner_mismatch');
+		}
+		const { [ownerColumn]: _owner, ...rest } = row;
+		return rest;
+	});
+}
+
+export async function readOwnAiConsents(userId: string): Promise<Row[]> {
+	assertUserId(userId);
+	const { data, error } = await requireClient()
+		.from('user_ai_consents')
+		.select('user_id, scope, status, policy_version, granted_at, revoked_at, updated_at')
+		.eq('user_id', userId)
+		.order('scope', { ascending: true });
+	if (error) throw new ExportServiceReadError('läsfel', error.code);
+	return ownRowsOnly(data as unknown as Row[] | null, 'user_id', userId);
+}
+
+export async function readOwnSummaryReflections(userId: string): Promise<Row[]> {
+	assertUserId(userId);
+	const client = requireClient();
+	const rows = await readAllPages<Row>(async (from, to) => {
+		const page = await client
+			.from('period_summary_reflections')
+			.select('user_id, ' + REFLECTION_EXPORT_COLUMNS.join(', '), { count: 'exact' })
+			.eq('user_id', userId)
+			.order('generated_at', { ascending: true })
+			.order('summary_id', { ascending: true })
+			.range(from, to)
+			.returns<Row[]>();
+		if (page.error) throw new ExportServiceReadError('läsfel', page.error.code);
+		if (!Array.isArray(page.data)) throw new ExportServiceReadError('saknade rader', 'missing_rows');
+		return { data: ownRowsOnly(page.data, 'user_id', userId), count: page.count, error: null };
+	});
+	if (new Set(rows.map(row => row.summary_id)).size !== rows.length) {
+		throw new ExportServiceReadError('överlappande sidor', 'duplicate_rows');
+	}
+	return rows;
+}
+
+export async function readOwnForumReports(userId: string): Promise<Row[]> {
+	assertUserId(userId);
+	const client = requireClient();
+	// Sidvis med kontroll av radantal, som övriga delar av exporten.
+	let rows: Row[];
+	try {
+		rows = await readAllPages<Row>((from, to) =>
+			client
+				.from('forum_reports')
+				.select('reporter_id, id, reason, details, created_at', { count: 'exact' })
+				.eq('reporter_id', userId)
+				.order('created_at', { ascending: true })
+				.order('id', { ascending: true })
+				.range(from, to)
+				.returns<Row[]>()
+		);
+	} catch (error) {
+		throw new ExportServiceReadError('läsfel', (error as { code?: string } | null)?.code);
+	}
+	return ownRowsOnly(rows, 'reporter_id', userId);
+}

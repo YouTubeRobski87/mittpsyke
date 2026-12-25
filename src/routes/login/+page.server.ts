@@ -14,6 +14,11 @@ export const actions: Actions = {
 
 		const { error } = await locals.supabase.auth.signInWithPassword({ email, password });
 
+		// Supabase ger den här koden först när lösenordet stämmer.
+		if (error?.code === 'email_not_confirmed') {
+			return fail(401, { error: 'Bekräfta din e-postadress först. Öppna länken i mejlet vi skickade.' });
+		}
+
 		if (error) {
 			return fail(401, { error: 'Fel e-post eller lösenord.' });
 		}

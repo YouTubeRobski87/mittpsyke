@@ -1,23 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getPublishedArticles } from '$lib/server/article-content';
 import { load } from './+page.server';
 
-// Soro-artiklarna hämtas över nätet och ska inte påverka det här testet. En
-// fetch som misslyckas ger { articles: [], loadError: true } i fetchSoroArticles,
-// vilket isolerar testet till de markdown-artiklar som finns i repot.
-const failingFetch: typeof fetch = () => Promise.reject(new Error('Soro avstängt i test'));
-
 type BlogIndexEvent = Parameters<typeof load>[0];
 
-function createEvent(page: number, fetcher: typeof fetch = failingFetch): BlogIndexEvent {
+function createEvent(page: number): BlogIndexEvent {
 	const url = new URL('https://www.mittpsyke.se/blogg');
 	if (page > 1) url.searchParams.set('page', String(page));
 
 	return {
 		url,
-		fetch: fetcher,
 		setHeaders: () => {}
 	} as unknown as BlogIndexEvent;
 }
@@ -106,37 +100,10 @@ describe('/blogg index-laddaren', () => {
 		expect(incomplete).toEqual([]);
 	});
 
-	it('deduplicerar normaliserade Soro-destinationer före paginering och behåller den nyaste', async () => {
-		const soroArticles = [
-			{
-				id: 'older',
-				title: 'Äldre kvällsångest',
-				slug: 'Kvallsangest',
-				excerpt: 'Äldre ingress',
-				date: '2026-04-27',
-				isoDate: '2026-04-27'
-			},
-			{
-				id: 'newer',
-				title: 'Nyare kvällsångest',
-				slug: 'kvallsangest',
-				excerpt: 'Nyare ingress',
-				date: '2099-06-26',
-				isoDate: '2099-06-26'
-			}
-		];
-		const fetcher = vi.fn().mockResolvedValue(
-			new Response(`var SORO_ARTICLES = ${JSON.stringify(soroArticles)};`)
-		) as unknown as typeof fetch;
-		const result = (await load(createEvent(1, fetcher))) as IndexPageData;
-		const matching = result.articles.filter((item) => item.href.toLocaleLowerCase('sv') === '/blogg/kvallsangest');
-
-		expect(matching).toHaveLength(1);
-		expect(matching[0]?.title).toBe('Nyare kvällsångest');
-		expect(result.pagination.totalArticles).toBe(getPublishedArticles().length + 2);
-		expect(result.pagination.totalPages).toBe(
-			Math.ceil(result.pagination.totalArticles / 12)
-		);
+	it('visar den återställda adressen en gång utan externa anrop', async () => {
+		const { hrefs } = await loadAllIndexHrefs();
+		expect(hrefs.filter((url) => url === '/blogg/anonym-dagbok-online')).toHaveLength(1);
+		expect(hrefs).not.toContain('/blogg/amne/dagbok-och-reflektion/anonym-dagbok-online');
 	});
 });
 

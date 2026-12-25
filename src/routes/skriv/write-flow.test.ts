@@ -66,3 +66,9 @@ describe('/skriv-flödet', () => {
 		expect(layout).toContain("href: '/dagbok/checkin#skriv-sjalv', label: 'Skriv'");
 	});
 });
+
+it('låter läsaren prova skrivfrågorna utan att tappa vägen till dagboken', () => {
+	const guide = read('../guider/dagbok-och-reflektion/+page.svelte');
+	expect(guide).toContain('href="/skriv"');
+	expect(guide).toContain('href="/dagbok"');
+});

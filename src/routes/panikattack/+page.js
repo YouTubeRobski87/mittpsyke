@@ -1,7 +1,7 @@
 export const load = () => {
   return {
-    title: 'Hjälp vid panikattacker – prata anonymt',
+    title: 'Hjälp vid panikattacker – chatta med AI utan konto',
     description:
-      'Få stöd för panikattacker och plötslig rädsla. Prata anonymt med AI-baserat samtalsstöd dygnet runt. Lugn, ärlig och tillgänglig hjälp.'
+      'Få stöd vid panikattacker och plötslig rädsla. Chatta med AI-baserat samtalsstöd utan konto. Inte vård eller akut hjälp – vid akut fara ring 112.'
   };
 };

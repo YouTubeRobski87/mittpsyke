@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { getAgeRangeLabel, getGenderLabel } from '$lib/data/anonymous-stories';
@@ -85,15 +86,21 @@
 
 		expandedStoryIds = next;
 	}
+
+	const pageTitle = "Anonyma berättelser om psykisk hälsa | MittPsyke";
+	const pageDescription =
+		"Läs anonyma berättelser om psykisk hälsa hos MittPsyke, eller dela din egen berättelse i lugn takt.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/anonyma-berattelser" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Anonyma berättelser om psykisk hälsa | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Läs anonyma berättelser om psykisk hälsa hos MittPsyke, eller dela din egen berättelse i lugn takt."
+		content={pageDescription}
 	/>
 	{@html `<script type="application/ld+json">${jsonLdScript}<\/script>`}
 </svelte:head>
@@ -106,7 +113,7 @@
 			<p class="eyebrow">Anonyma berättelser</p>
 			<h1 class="text-2xl sm:text-3xl font-semibold mb-4">Berättelser från andra som känt något liknande</h1>
 			<p>
-				Här samlas anonyma berättelser om psykisk hälsa. De är inte råd eller vård, men
+				Här läser du berättelser om psykisk hälsa som MittPsykes redaktion har granskat och publicerat. De är inte råd eller vård, men
 				kan vara ett lugnt sätt att känna igen sig och inte behöva bära allt ensam.
 			</p>
 		</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, tick } from 'svelte';
 	import { browser } from '$app/environment';
 	import {
 		trackAccountOfferSeen,
@@ -72,7 +72,7 @@
 	let draftOnDevice = $state(false);
 	let draftSavedAt = $state<number | null>(null);
 	const retrospectThresholdCopy = $derived(describeRetrospectThreshold(retrospect));
-	let containerEl = $state<HTMLElement | null>(null);
+	let resumeButton = $state<HTMLButtonElement | null>(null);
 	let textareaEl = $state<HTMLTextAreaElement | null>(null);
 	let accountOfferEl = $state<HTMLElement | null>(null);
 	let lastSavedValue = '';
@@ -119,19 +119,27 @@
 	}
 
 	/** Lägger undan det som skrivits och öppnar en tom yta. */
-	function startNewEntry() {
+	async function startNewEntry() {
 		persistIfDirty();
+		// Byt inte till en tom yta om utkastet saknas i den lokala historiken.
+		const previous = (savedEntryFromPreviousVisit || entry).trim();
+		if (previous && !readLocalEntries().some((item) => item.text === previous)) {
+			storageFailed = true;
+			return;
+		}
 		entry = '';
 		lastSavedValue = '';
 		currentEntryId = null;
 		writeCurrentLocalEntryId(null);
 		clearDiaryDraft();
+		storageFailed = false;
 		savedEntryFromPreviousVisit = '';
 		showSavedEntryPrompt = false;
 		confirmClearAll = false;
 		saveStatus = 'idle';
 		markDraftStored(null, false);
 		localEntries = readLocalEntries();
+		await tick();
 		textareaEl?.focus();
 	}
 
@@ -163,7 +171,7 @@
 		if (match) openLocalEntry(match);
 	}
 
-	function clearAllLocalEntries() {
+	async function clearAllLocalEntries() {
 		// Rensar historiken och alla utkastnycklar, även den äldre
 		// `mittpsyke_temp_entry`. Annars hade migreringen kunnat lyfta tillbaka
 		// den gamla texten vid nästa sidladdning.
@@ -179,14 +187,12 @@
 		confirmClearAll = false;
 		saveStatus = 'idle';
 		markDraftStored(null, false);
+		await tick();
 		textareaEl?.focus();
 	}
 
 	function applyStarter(prefix: string) {
 		// Startfrågan fyller bara i en början. Texten går alltid att skriva över.
-		if (showSavedEntryPrompt) {
-			clearSavedEntry({ keepCurrentText: true });
-		}
 		entry = prefix ? `${prefix}${entry.trimStart()}` : entry;
 		saveStatus = 'idle';
 		textareaEl?.focus();
@@ -201,9 +207,6 @@
 	}
 
 	function handleInput() {
-		if (showSavedEntryPrompt) {
-			clearSavedEntry({ keepCurrentText: true });
-		}
 		if (!hasStartedTracking && entry.trim().length > 0) {
 			hasStartedTracking = true;
 			trackAnonymousWriteStarted();
@@ -213,7 +216,8 @@
 		}
 	}
 
-	function continuePreviousEntry() {
+	async function continuePreviousEntry() {
+		confirmClearAll = false;
 		entry = savedEntryFromPreviousVisit;
 		lastSavedValue = savedEntryFromPreviousVisit;
 		savedEntryFromPreviousVisit = '';
@@ -222,6 +226,7 @@
 		// Klockslaget för det tidigare besöket visas inte: raden säger bara
 		// att utkastet finns här.
 		markDraftStored(null, entry.trim().length > 0);
+		await tick();
 		textareaEl?.focus();
 	}
 
@@ -231,17 +236,15 @@
 		persistIfDirty();
 	}
 
-	function clearSavedEntry(options: { keepCurrentText?: boolean } = {}) {
+	function clearSavedEntry() {
 		if (!browser) return;
 
 		clearDiaryDraft();
 
-		if (!options.keepCurrentText) {
-			entry = '';
-		}
+		entry = '';
 		savedEntryFromPreviousVisit = '';
 		showSavedEntryPrompt = false;
-		lastSavedValue = options.keepCurrentText ? '' : entry;
+		lastSavedValue = '';
 		saveStatus = 'idle';
 		markDraftStored(null, false);
 		textareaEl?.focus();
@@ -282,6 +285,11 @@
 		// textfältet tidigare kvar under viewporten eftersom komponentens överkant
 		// skrollades fram och fokus sedan förbjöds att flytta vyn.
 		const scrollTimer = setTimeout(() => {
+			if (showSavedEntryPrompt) {
+				resumeButton?.focus({ preventScroll: true });
+				resumeButton?.scrollIntoView({ block: 'center', behavior: 'instant' });
+				return;
+			}
 			textareaEl?.focus({ preventScroll: true });
 			textareaEl?.scrollIntoView({ block: 'center', behavior: 'instant' });
 		}, 100);
@@ -321,102 +329,111 @@
 <section
 	id="guest-entry"
 	class="guest-entry"
-	bind:this={containerEl}
-	aria-label="Snabbantecknings-yta"
+	aria-label="Skriv i dagboken"
 >
 	<div class="guest-entry-card">
 		<header class="guest-entry-header">
-			<h2>Skriv av dig direkt</h2>
-			<p class="meta">
-				{dataflowCopy.anonymousDiary.storage} {dataflowCopy.anonymousDiary.transfer}
-				{#if saveStatus === 'saved' && entry.length > 0}
-					<span class="status-pill" aria-live="polite">Lokalt utkast</span>
-				{/if}
-			</p>
-			<p class="meta">
-				Utkastet finns normalt kvar när du laddar om sidan eller stänger webbläsaren.
-				I privat läge kan det försvinna när du stänger webbläsaren.
-			</p>
+			<h2>{showSavedEntryPrompt ? 'Ditt senaste utkast' : 'Skriv av dig'}</h2>
+			{#if saveStatus === 'saved' && draftOnDevice && !storageFailed}
+				<span class="status-pill" aria-live="polite">Lokalt utkast</span>
+			{/if}
+			<p class="meta">{dataflowCopy.anonymousDiary.short}</p>
+			<details class="writing-help">
+				<summary>Hur fungerar lokala utkast?</summary>
+				<p class="meta">{dataflowCopy.anonymousDiary.storage} {dataflowCopy.anonymousDiary.transfer}</p>
+				<p class="meta">
+					Utkastet finns normalt kvar när du laddar om sidan eller stänger webbläsaren.
+					I privat läge kan det försvinna när du stänger webbläsaren.
+				</p>
+			</details>
 		</header>
 
 		{#if showSavedEntryPrompt}
-			<div class="saved-entry-prompt" role="status" aria-live="polite">
-				<p>Du skrev något senast. Vill du fortsätta där du var eller börja på nytt?</p>
+			<div class="saved-entry-prompt">
+				<p>Du har ett utkast i den här webbläsaren. Vill du fortsätta skriva?</p>
 				<div class="saved-entry-actions">
-					<button type="button" class="prompt-primary-action" onclick={continuePreviousEntry}>
+					<button type="button" class="prompt-primary-action" bind:this={resumeButton} onclick={continuePreviousEntry}>
 						Fortsätt där jag var
 					</button>
-					<button type="button" class="prompt-secondary-action" onclick={() => clearSavedEntry()}>
+					<button type="button" class="prompt-secondary-action" onclick={startNewEntry}>
 						Börja på nytt
 					</button>
 				</div>
 			</div>
-		{/if}
+			{#if storageFailed}
+				<p role="alert">Utkastet saknas i historiken. Välj ”Fortsätt där jag var” för att ta vara på texten.</p>
+			{/if}
+		{:else}
+			{#if !entry.trim() && !promptQuestion}
+				<details class="writing-help">
+					<summary>Vill du ha hjälp att börja?</summary>
+					<div class="starter-row">
+						{#each STARTERS as starter}
+							<button type="button" class="starter-chip" onclick={() => applyStarter(starter.prefix)}>
+								{starter.label}
+							</button>
+						{/each}
+					</div>
+				</details>
+			{/if}
 
-		<div class="starters">
-			<p class="starters-label" id="guest-entry-starters-label">Vill du ha en början?</p>
-			<div class="starter-row" role="group" aria-labelledby="guest-entry-starters-label">
-				{#each STARTERS as starter}
-					<button type="button" class="starter-chip" onclick={() => applyStarter(starter.prefix)}>
-						{starter.label}
+			{#if promptQuestion}
+				<div class="prompt-question">
+					<p id="guest-entry-prompt-question">
+						<span class="prompt-question-label">En fråga, om du vill ha en:</span>
+						{promptQuestion}
+					</p>
+					<button
+						type="button"
+						class="prompt-question-dismiss"
+						onclick={() => {
+							promptQuestion = '';
+							textareaEl?.focus();
+						}}
+					>
+						Dölj frågan
 					</button>
-				{/each}
-			</div>
-		</div>
+				</div>
+			{/if}
 
-		{#if promptQuestion}
-			<div class="prompt-question">
-				<p id="guest-entry-prompt-question">
-					<span class="prompt-question-label">En fråga, om du vill ha en:</span>
-					{promptQuestion}
+			<textarea
+				bind:this={textareaEl}
+				bind:value={entry}
+				oninput={handleInput}
+				placeholder="Skriv fritt. En mening räcker."
+				rows="8"
+				aria-label="Din dagboksanteckning"
+				aria-describedby={promptQuestion ? 'guest-entry-prompt-question' : undefined}
+			></textarea>
+
+			{#if storageFailed}
+				<p class="storage-warning" role="status" aria-live="polite">
+					Det gick inte att spara lokalt. Texten finns kvar här, men kan försvinna om sidan stängs.
 				</p>
-				<button
-					type="button"
-					class="prompt-question-dismiss"
-					onclick={() => {
-						promptQuestion = '';
-						textareaEl?.focus();
-					}}
-				>
-					Dölj frågan
-				</button>
-			</div>
+			{:else if draftOnDevice && entry.trim().length > 0}
+				<p class="draft-status">
+					{describeLocalDraftStatus(draftSavedAt)}
+					Öppna dagboken här igen och välj ”Fortsätt där jag var”.
+				</p>
+			{/if}
+
+			{#if entry.length > 0}
+				<div class="entry-actions">
+					<button type="button" class="entry-action-primary" onclick={startNewEntry}>
+						Nytt inlägg
+					</button>
+					<button type="button" class="clear-entry-link" onclick={() => clearSavedEntry()}>
+						Rensa texten
+					</button>
+				</div>
+			{/if}
 		{/if}
 
-		<textarea
-			bind:this={textareaEl}
-			bind:value={entry}
-			oninput={handleInput}
-			placeholder="Några rader räcker."
-			rows="8"
-			aria-label="Din snabbanteckning"
-			aria-describedby={promptQuestion ? 'guest-entry-prompt-question' : undefined}
-		></textarea>
-
-		{#if storageFailed}
-			<p class="storage-warning" role="status" aria-live="polite">
-				Det gick inte att spara lokalt. Texten finns kvar här, men kan försvinna om sidan stängs.
-			</p>
-		{:else if draftOnDevice && entry.trim().length > 0}
-			<!-- Ligger under skrivytan så att den syns medan man skriver på en
-			     liten skärm. Märket i rubriken sköter uppläsningen. -->
-			<p class="draft-status">{describeLocalDraftStatus(draftSavedAt)}</p>
-		{/if}
-
-		<div class="entry-actions">
-			<button type="button" class="entry-action-primary" onclick={startNewEntry}>
-				Nytt inlägg
-			</button>
-			<button type="button" class="clear-entry-link" onclick={() => clearSavedEntry()}>
-				Rensa texten
-			</button>
-		</div>
-
-		{#if retrospectThresholdCopy}
+		{#if retrospectThresholdCopy && !showSavedEntryPrompt}
 			<p class="retrospect-threshold">{retrospectThresholdCopy}</p>
 		{/if}
 
-		{#if retrospect.status !== 'not-enough'}
+		{#if !showSavedEntryPrompt && retrospect.status !== 'not-enough'}
 			<!-- Lokal återblick. Räknas i webbläsaren ur inläggen nedan: inget
 			     API, ingen AI, ingen text i något event. -->
 			<section class="local-retrospect" aria-labelledby="local-retrospect-heading">
@@ -476,26 +493,28 @@
 					också kunna läsa dem. De {MAX_LOCAL_ENTRIES} senaste sparas, äldre faller bort.
 				</p>
 
-				<ul class="local-history-list">
-					{#each localEntries as item (item.id)}
-						<li>
-							<button
-								type="button"
-								class="local-history-item"
-								class:is-open={item.id === currentEntryId}
-								aria-current={item.id === currentEntryId ? 'true' : undefined}
-								onclick={() => openLocalEntry(item)}
-							>
-								<span class="local-history-date">
-									{formatLocalEntryDate(item.updatedAt)}
-									{#if item.id === currentEntryId}<span class="local-history-open">Öppet nu</span>{/if}
-								</span>
-								<span class="local-history-preview">{localEntryPreview(item.text)}</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
+				{#if !showSavedEntryPrompt}
+					<ul class="local-history-list">
+						{#each localEntries as item (item.id)}
+							<li>
+								<button
+									type="button"
+									class="local-history-item"
+									class:is-open={item.id === currentEntryId}
+									aria-current={item.id === currentEntryId ? 'true' : undefined}
+									onclick={() => openLocalEntry(item)}
+								>
+									<span class="local-history-date">
+										{formatLocalEntryDate(item.updatedAt)}
+										{#if item.id === currentEntryId}<span class="local-history-open">Öppet nu</span>{/if}
+									</span>
+									<span class="local-history-preview">{localEntryPreview(item.text)}</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
 
+				{/if}
 				<div class="local-history-footer">
 					{#if confirmClearAll}
 						<p class="local-history-confirm" role="status" aria-live="polite">
@@ -578,6 +597,7 @@
 	}
 
 	.status-pill {
+		justify-self: start;
 		display: inline-flex;
 		align-items: center;
 		padding: 0.15rem 0.55rem;
@@ -910,9 +930,17 @@
 		border-radius: 4px;
 	}
 
-	.starters {
-		display: grid;
-		gap: 0.5rem;
+	.writing-help summary {
+		min-height: 2.75rem;
+		padding-block: 0.65rem;
+		font-size: 0.95rem;
+		cursor: pointer;
+	}
+
+	.writing-help summary:focus-visible,
+	.saved-entry-actions button:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 3px;
 	}
 
 	/* Skrivfrågan: en lugn rad, inte en ruta som kräver svar. */
@@ -950,12 +978,6 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 		cursor: pointer;
-	}
-
-	.starters-label {
-		margin: 0;
-		font-size: 0.86rem;
-		color: hsl(var(--muted-foreground));
 	}
 
 	.starter-row {

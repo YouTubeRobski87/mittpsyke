@@ -58,7 +58,9 @@ describe('gemensam positionering', () => {
 	});
 
 	it('den globala strukturerade datan använder samma beskrivning', () => {
-		const layout = read('./+layout.svelte');
-		expect(layout.match(/description: positioningCopy\.structuredData/g)).toHaveLength(2);
+		// Layouten renderar grafen från site-structured-data.ts.
+		expect(read('./+layout.svelte')).toContain('buildSiteJsonLd(');
+		const structuredData = read('../lib/site-structured-data.ts');
+		expect(structuredData.match(/description: positioningCopy\.structuredData/g)).toHaveLength(2);
 	});
 });

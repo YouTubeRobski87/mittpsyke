@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import { collectSearchContent } from '$lib/server/search-index';
 import { normalizeForSearch, rankResults, type RankedResult } from '$lib/server/search-ranking';
 import { RateLimiter } from '$lib/server/rate-limit';
+import { resolveClientAddress } from '$lib/server/client-address';
 import type { RequestHandler } from './$types';
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,7 @@ function positiveInteger(value: unknown, fallback: number) {
 	return Math.max(1, Number.parseInt(String(value ?? fallback), 10) || fallback);
 }
 
-function runSearch(input: SearchInput, getClientAddress: () => string) {
+function runSearch(input: SearchInput, clientAddress: () => string) {
 	const rawQuery = typeof input.q === 'string' ? input.q.slice(0, MAX_QUERY_LENGTH) : '';
 	const query = normalizeForSearch(rawQuery);
 	const page = positiveInteger(input.page, 1);
@@ -46,7 +47,7 @@ function runSearch(input: SearchInput, getClientAddress: () => string) {
 		return json({ results: [], page, pageSize, total: 0, mode: 'empty' });
 	}
 
-	if (searchRateLimiter.consume(`ip:${getClientAddress()}`)) {
+	if (searchRateLimiter.consume(`ip:${clientAddress()}`)) {
 		return json(
 			{ error: 'För många sökningar just nu. Vänta en liten stund och försök igen.' },
 			{ status: 429, headers: { 'cache-control': 'no-store' } }
@@ -70,20 +71,25 @@ function runSearch(input: SearchInput, getClientAddress: () => string) {
 	);
 }
 
-export const POST: RequestHandler = async ({ request, getClientAddress }) => {
+export const POST: RequestHandler = async (event) => {
+	const { request } = event;
 	let input: SearchInput;
 	try {
 		input = (await request.json()) as SearchInput;
 	} catch {
 		return json({ error: 'Ogiltig sökning.' }, { status: 400, headers: { 'cache-control': 'no-store' } });
 	}
-	return runSearch(input, getClientAddress);
+	return runSearch(input, () => resolveClientAddress(event));
 };
 
 // Legacy/bookmarked API URLs remain readable, but the active UI never places
 // the search text in a URL.
-export const GET: RequestHandler = async ({ url, getClientAddress }) =>
+export const GET: RequestHandler = async (event) =>
 	runSearch(
-		{ q: url.searchParams.get('q'), page: url.searchParams.get('page'), pageSize: url.searchParams.get('pageSize') },
-		getClientAddress
+		{
+			q: event.url.searchParams.get('q'),
+			page: event.url.searchParams.get('page'),
+			pageSize: event.url.searchParams.get('pageSize')
+		},
+		() => resolveClientAddress(event)
 	);

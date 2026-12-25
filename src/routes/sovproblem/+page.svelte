@@ -12,7 +12,7 @@
 		'@type': 'WebPage',
 		name: 'Sömnproblem – samtalsstöd och stöd i stunden',
 		url: 'https://mittpsyke.se/sovproblem',
-		description: 'Kan du inte sova? Prata anonymt med AI-baserat samtalsstöd om vad som håller dig vaken. Lugnt, tillgängligt och utan krav.',
+		description: 'Kan du inte sova? Chatta med AI-baserat samtalsstöd utan konto om vad som håller dig vaken. Lugnt och utan krav. Ersätter inte vård.',
 		about: { '@type': 'Thing', name: 'Sömnproblem' },
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
 	})}<\/script>`}
@@ -40,19 +40,19 @@
 			<section class="section">
 				<p>
 					Här kan du stanna upp, dela vad du bär på och samtala med något som lyssnar utan att döma.
-					Du behöver inte logga in för att börja. Du kan vara helt anonym och prata när det passar dig
+					Du behöver inte logga in för att börja. Du kan chatta utan konto när det passar dig
 					– mitt på natten, tidigt på morgonen, eller när oron tar överhanden.
 				</p>
 			</section>
 		</div>
 
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/angest">Starta ett samtal</a>
+			<a class="cta-button" href="/chat/angest">Starta ett AI-samtal</a>
 		</div>
 
 		<aside class="callout" aria-label="Viktigt att veta">
 			<h2>Du behöver inte veta varför</h2>
-			<p>Ibland räcker det att sätta ord på hur det känns. Sömnproblem minskar sällan av att ignoreras – men kan börja lösas upp när du får prata om dem.</p>
+			<p>Ibland räcker det att sätta ord på hur det känns. Ibland blir tankarna lite lättare att hantera när du får skriva eller prata av dig om dem.</p>
 		</aside>
 
 		<TopicGuideSection

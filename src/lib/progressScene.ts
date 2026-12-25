@@ -1,4 +1,5 @@
 import { getProgressCompanionLocalTime } from '$lib/progressCompanion';
+import type { LivingWorldEffect, LivingWorldScene } from '$lib/worldScene';
 
 /**
  * Framstegs dygnsscen. Egen modul, medvetet skild från den delade
@@ -57,6 +58,32 @@ function sourcesForProgressLake(base: string) {
 }
 
 const PROGRESS_LAKE_SOURCES = sourcesForProgressLake(SCENE_BASE);
+export const PROGRESS_CHRISTMAS_SCENE_SOURCES = sourcesForProgressLake(
+	'/images/evening/interior/christmas/christmas-cabin-exterior'
+);
+
+// Mätta i julfasadens bildyta. Rörelse, variation och dygnsvillkor kommer från världen.
+const christmasEffectPlacement: Record<string, Partial<LivingWorldEffect>> = {
+	'cloud-back': { x: 61, y: 12, width: 25, height: 9 },
+	'cloud-front': { x: 64, y: 24, width: 28, height: 8 },
+	'mist-one': { x: 67, y: 54, width: 27, height: 4 },
+	'mist-two': { x: 69, y: 56, width: 21, height: 4 },
+	'mist-three': { x: 71, y: 59, width: 23, height: 4 },
+	'water-surface': { x: 69, y: 56, width: 27, height: 21 },
+	'water-glint': { x: 70, y: 57, width: 24, height: 19 },
+	'water-ripple-loop-one': { x: 77, y: 65, width: 6, height: 2.4 },
+	'water-ripple-loop-two': { x: 88, y: 69, width: 5, height: 2.2 },
+	'water-ripple-loop-three': { x: 83, y: 74, width: 5, height: 1.8 }
+};
+
+export function placeProgressChristmasEffects(scene: LivingWorldScene): LivingWorldScene {
+	return {
+		...scene,
+		effects: scene.effects.map((effect) => effect.kind === 'moon' && effect.x !== undefined
+			? { ...effect, x: 64 + effect.x * 0.23, y: 12 + (effect.y ?? 0) * 0.5 }
+			: { ...effect, ...christmasEffectPlacement[effect.id] })
+	};
+}
 const PROGRESS_COMPANION_LAKE_SOURCES = sourcesForProgressLake(COMPANION_SCENE_BASE);
 // Morgon-, dag-, kvälls- och nattvarianterna är visuella relights av samma
 // komposition, så scenkoordinaterna är oförändrade. Eftermiddagen behåller den

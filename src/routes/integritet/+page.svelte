@@ -1,17 +1,24 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO, PUBLIC_POSTAL_ADDRESS } from '$lib/contact';
 	import { dataflowCopy } from '$lib/dataflow-copy';
+
+	const pageTitle = "Integritetspolicy | MittPsyke";
+	const pageDescription =
+		"Tydlig information om vilka uppgifter MittPsyke kan behandla, varför de används, hur länge de sparas och vilka rättigheter du har.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/integritet" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Integritetspolicy | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Tydlig information om vilka uppgifter MittPsyke kan behandla, varför de används, hur länge de sparas och vilka rättigheter du har."
+		content={pageDescription}
 	/>
 </svelte:head>
 
@@ -42,8 +49,8 @@
 			<div>
 				<h3 class="text-sm font-semibold mt-0 mb-1.5">Utan konto</h3>
 				<ul class="opacity-80 leading-relaxed text-sm list-disc pl-5 space-y-1.5">
-					<li>Dagboksutkast stannar i din webbläsare.</li>
-					<li>Gästchattar sparas inte av MittPsyke. Det du skickar går till OpenAI för att ett svar ska skapas.</li>
+					<li>Dagboksutkast sparas i webbläsaren när lokal lagring är tillgänglig.</li>
+					<li>{dataflowCopy.guestChat.aiTransfer}</li>
 					<li>Analysverktyg används bara om du godkänner dem.</li>
 				</ul>
 			</div>
@@ -95,11 +102,14 @@
 			<li><strong>Inga kakor utöver funktionella</strong> — om du inte godkänner analys i cookie-bannern.</li>
 		</ul>
 		<p class="opacity-70 leading-relaxed text-sm mt-3">
-			{dataflowCopy.guestChat.retention} {dataflowCopy.guestChat.aiTransfer}
+			{dataflowCopy.guestChat.aiTransfer} {dataflowCopy.guestChat.retention}
+			Serverns chattloggar kan innehålla tekniska uppgifter, som antalet meddelanden och deras längd.
+			De loggraderna innehåller ingen meddelandetext.
 		</p>
 		<p class="opacity-70 leading-relaxed text-sm mt-3">
-			För anonym dagbok gäller: {dataflowCopy.anonymousDiary.storage}
+			För dagbok utan konto gäller följande. {dataflowCopy.anonymousDiary.storage}
 			{dataflowCopy.anonymousDiary.transfer}
+			Om du senare loggar in skickas texten till servern först när du väljer att spara den som ett dagboksinlägg.
 		</p>
 	</section>
 
@@ -132,6 +142,12 @@
 		där du var för sig kan dra tillbaka samtycket för känsliga uppgifter, dagbokens AI-reflektioner
 		och Dagens fråga. Återkallar du samtycket för känsliga uppgifter stängs även AI-chatten
 		tills du lämnar ett nytt samtycke.
+	</p>
+
+	<p class="opacity-80 leading-relaxed mb-3">
+		När chattens säkerhetsspärr stoppar en tur visas meddelandet och säkerhetssvaret i den öppna chatten.
+		De utesluts från senare AI-underlag och nya återupptagningskopior. Äldre sparat innehåll kontrolleras när det återanvänds.
+		Läs mer om <a href="/sa-hanterar-chatten-kriser" class="underline hover:no-underline">hur spärren fungerar och vad den kan missa</a>.
 	</p>
 
 	<!-- VILKA UPPGIFTER -->
@@ -280,10 +296,10 @@
 				</tr>
 				<tr class="bg-black/[0.01] dark:bg-white/[0.01]">
 					<th scope="row" class="px-4 py-3 font-normal text-left">Gästchatt</th>
-					<td class="px-4 py-3">MittPsyke + OpenAI när du skickar</td>
+					<td class="px-4 py-3">MittPsykes server när du skickar. OpenAI när AI används för svaret.</td>
 					<td class="px-4 py-3">Se leverantörsavtal</td>
 					<td class="px-4 py-3">Samtycke</td>
-					<td class="px-4 py-3">Endast öppen chattvy i MittPsyke</td>
+					<td class="px-4 py-3">Ingen sparad gästhistorik hos MittPsyke. OpenAI:s behandling beskrivs under leverantörer.</td>
 				</tr>
 				<tr>
 					<th scope="row" class="px-4 py-3 font-normal text-left">Sparad chatt med konto</th>
@@ -346,10 +362,10 @@
 				</tr>
 				<tr>
 					<th scope="row" class="px-4 py-3 font-normal text-left">Cookie-fri webbstatistik</th>
-					<td class="px-4 py-3">Ahrefs Web Analytics</td>
-					<td class="px-4 py-3">Se leverantörsavtal</td>
+					<td class="px-4 py-3">Rampify</td>
+					<td class="px-4 py-3">Kan ske utanför EU/EES enligt Rampifys integritetspolicy</td>
 					<td class="px-4 py-3">Samtycke</td>
-					<td class="px-4 py-3">Aggregerad statistik</td>
+					<td class="px-4 py-3">Sessions- och konverterings-id raderas när fliken stängs; statistik sparas samlad</td>
 				</tr>
 			</tbody>
 		</table>
@@ -387,13 +403,19 @@
 	<h2 class="text-lg font-semibold mt-8 mb-2">Kakor och analyser</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
 		MittPsyke använder analysverktyg för att förstå hur sajten används och förbättra upplevelsen.
-		Google Analytics och Ahrefs Web Analytics aktiveras <strong>endast om du godkänner</strong>
-		analys i cookie-bannern. Ahrefs används utan cookies men behandlar bland annat sid-URL,
-		referrer och teknisk användningsdata. Du kan när som helst ändra ditt val i cookieinställningarna.
+		Google Analytics och Rampify aktiveras <strong>endast om du godkänner</strong>
+		analys i cookie-bannern. Rampify används utan cookies men behandlar bland annat sidans
+		adress och titel, referrer, skärmbredd, webbläsarens språk, namn, version och plattform,
+		hur länge sidan är synlig och när du först interagerar med den, länkar du klickar på till
+		andra webbplatser, att ett konto skapades (utan e-post eller annan uppgift om dig) och
+		teknisk användningsdata. Rampify lagrar ett slumpmässigt sessions-id, och när ett konto
+		skapas ett slumpmässigt konverterings-id, i webbläsarens sessionStorage. Båda försvinner
+		när fliken stängs. Om du återkallar samtycket laddas sidan om utan Rampify.
+		Du kan när som helst ändra ditt val i cookieinställningarna.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Till Google Analytics skickas sidadresser utan sökfrågor och utan chattens ämne. Ahrefs laddas inte alls på
-		chattens sidor eller på sökningen.
+		Till Google Analytics skickas sidadresser utan sökfrågor och utan chattens ämne. Rampify laddas inte alls på
+		chattens sidor, på sökningen eller på QR-sidan.
 	</p>
 
 	<!-- LAGRINGSTID -->
@@ -425,8 +447,9 @@
 			<li><strong>Anthropic:</strong> den guidade dagboken och vissa sammanfattningar, efter ett funktionsspecifikt samtycke.</li>
 			<li><strong>Din webbläsares taligenkänning:</strong> när du använder Prata in, se <a href="#diktering" class="underline hover:no-underline">diktering</a>. Leverantören beror på webbläsare och enhet.</li>
 			<li><strong>Have I Been Pwned:</strong> när du själv kontrollerar en e-postadress, se <a href="#dataintrang" class="underline hover:no-underline">dataintrångskontrollen</a>.</li>
-			<li><strong>Soro:</strong> levererar bloggartiklarna. Artiklarna hämtas normalt av MittPsykes server, men om de inte kan laddas den vägen hämtar din webbläsare dem direkt från Soro. Artiklarnas bilder laddas direkt från Soros bildlagring. Soro används inte för analys eller spårning.</li>
-			<li><strong>Google Analytics och Ahrefs:</strong> statistik om hur sajten används, bara efter ditt samtycke.</li>
+			<li><strong>STRATO:</strong> hanterar e-post till MittPsykes kontaktadress, inklusive meddelanden från kontaktformuläret.</li>
+			<li><strong>Tidigare leverantör:</strong> Soro användes för att leverera bloggartiklar och bilder. Artiklarna och bilderna levereras nu från MittPsyke.</li>
+			<li><strong>Google Analytics och Rampify:</strong> statistik om hur sajten används, bara efter ditt samtycke.</li>
 		</ul>
 	</section>
 
@@ -499,7 +522,10 @@
 	<!-- KONTAKT -->
 	<h2 class="text-lg font-semibold mt-8 mb-2">Kontakt</h2>
 	<p class="opacity-80 leading-relaxed mb-3">
-		Har du frågor om hur vi hanterar dina uppgifter? Kontakta oss:
+		I <a href="/kontakt" class="underline hover:no-underline">kontaktformuläret</a> anger du din e-postadress och ditt meddelande.
+		Formuläret frågar inte efter namn. Uppgifterna behandlas på MittPsykes server och skickas som
+		e-post till vår support via STRATO. E-postadressen används för att vi ska kunna svara.
+		Formuläret sparar inget ärende i MittPsykes databas.
 	</p>
 	<ul class="opacity-80 leading-relaxed mb-3 list-none space-y-1.5">
 		<li><a href={PUBLIC_CONTACT_MAILTO} class="underline hover:no-underline">{PUBLIC_CONTACT_EMAIL}</a></li>
@@ -510,5 +536,5 @@
 		Vi strävar efter att svara inom 30 dagar.
 	</p>
 
-	<p class="opacity-60 text-sm mt-10">Senast uppdaterad: 21 september 2026</p>
+	<p class="opacity-60 text-sm mt-10">Senast uppdaterad: 4 december 2026</p>
 </div>

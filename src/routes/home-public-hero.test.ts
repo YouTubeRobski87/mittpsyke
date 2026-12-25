@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const publicHome = page.slice(page.indexOf('{:else}'), page.lastIndexOf('</div>', page.indexOf('<style')));
 const hero = publicHome.slice(0, publicHome.indexOf('<!-- 2.'));
 
 describe('Den publika startsidans hero', () => {
 	it('förklarar skrivande, kontinuitet och mönster direkt i den publika grenen', () => {
-		expect(publicHome).toContain('Se vad som återkommer i det du skriver.');
-		expect(publicHome).toContain('Skriv av dig och spara det du vill.');
-		expect(publicHome).toContain('dina egna ord, i din egen takt.');
+		const intro = hero.slice(0, hero.indexOf('class="hero-actions"'));
+		expect(intro).toContain('Skriv av dig i din egen takt.');
+		expect(intro).toContain('Skriv i dagboken eller chatta med AI utan konto.');
+		expect(intro).toContain('Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.');
 		expect(publicHome).toContain('Skriv → spara det du vill → se vad som återkommer');
 	});
 
@@ -61,9 +62,9 @@ describe('Den publika startsidans hero', () => {
 	// bara till localStorage och skickas aldrig till servern.
 	it('förklarar diskret skillnaden mellan dagboksutkast och gästchatt', () => {
 		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
-		// Gästchatten lämnar webbläsaren: texten går till OpenAI men sparas inte av MittPsyke.
-		expect(hero).toContain('Meddelanden du skickar i gästchatten går till OpenAI för att skapa ett svar.');
-		expect(hero).toContain('MittPsyke sparar inte innehållet i gästchatten.');
+		// Gästchatten lämnar webbläsaren. Överföring och sparad historik beskrivs separat.
+		expect(hero).toContain('dataflowCopy.guestChat.aiTransfer');
+		expect(hero).toContain('MittPsyke sparar ingen gästchatthistorik.');
 		expect(hero).toContain('href={PRIVACY_DESTINATION}>Läs mer</a>');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		// Markup, inte fritext: rubrikens namn nämns i kommentaren som

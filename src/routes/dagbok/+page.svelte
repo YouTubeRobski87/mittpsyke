@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readDiaryDraft } from '$lib/diary-draft';
 	import { page } from '$app/stores';
 	import SEO from '$lib/components/SEO.svelte';
 	import DiaryHero from '$lib/components/DiaryHero.svelte';
@@ -6,6 +7,11 @@
 
 	// Visa snabbantecknings-yta direkt om användaren kommer in via CTA
 	const showQuickEntry = $derived($page.url.searchParams.get('action') === 'new');
+	let hasDraft = $state(false);
+	$effect(() => {
+		hasDraft = !showQuickEntry && Boolean(readDiaryDraft());
+	});
+
 	const privacyFaqQuestion = 'Kan någon annan läsa mina inlägg?';
 
 	const faqItems = [
@@ -22,7 +28,7 @@
 		{
 			question: 'Behöver jag skapa ett konto?',
 			answer:
-				'Nej, du kan skriva ett lokalt utkast utan konto. För att spara dagboksinlägg och följa stämningslogg och framsteg behöver du ett konto. Registreringen sparar inte utkastet som ett inlägg; du väljer själv att spara i dagboken efter inloggning.'
+				'Nej, du kan skriva ett lokalt utkast utan konto. För att spara dagboksinlägg och följa ditt mående i Återblick behöver du ett konto. Registreringen sparar inte utkastet som ett inlägg; du väljer själv att spara i dagboken efter inloggning.'
 		}
 	];
 
@@ -50,7 +56,8 @@
 	variant="diary-main"
 	title="Dagbok för tankar, känslor och mönster"
 	lead="Skriv av dig, hitta inspiration och kom tillbaka till tidigare anteckningar när du vill."
-	ctaLabel="Börja skriva"
+	ctaLabel={showQuickEntry ? 'Till skrivytan' : hasDraft ? 'Fortsätt med utkastet' : 'Börja skriva'}
+	ctaHref={showQuickEntry ? '#guest-entry' : '/dagbok?action=new'}
 	secondaryHref="/framsteg"
 	secondaryLabel="Se återblick"
 />
@@ -65,8 +72,7 @@
 				<p class="eyebrow">Vad dagboken är</p>
 				<h2>En privat plats där tankar får landa</h2>
 				<p>
-					Du kan börja skriva utan konto. Då stannar texten i den här webbläsaren. Med konto
-					kan du spara det du väljer och följa mönster över tid.
+					Du kan skriva ett dagboksutkast utan konto. När lokal lagring är tillgänglig sparas utkastet i den här webbläsaren. Med konto kan du själv välja att spara ett dagboksinlägg och följa mönster över tid.
 				</p>
 				<p>
 					Med konto kan du i <a href="/framsteg">Återblick</a> se återkommande teman och
@@ -83,6 +89,7 @@
 					tankarna.
 				</p>
 				<a class="inline-cta" href="/dagbok?action=new">Börja skriva</a>
+				<p>Vill du ha en fråga att börja med? Läs <a class="context-link" href="/blogg/vad-ska-jag-skriva-i-dagbok">skrivfrågor för dagboken</a>.</p>
 			</article>
 		</section>
 
@@ -142,6 +149,11 @@
 	</div>
 
 <style>
+	.context-link {
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+
 	.seo-diary-page {
 		max-width: 1080px;
 		margin: 1.25rem auto 0;

@@ -7,8 +7,6 @@ import process from 'node:process';
 const SITE_ORIGIN = 'https://mittpsyke.se';
 const BLOG_PREFIX = `${SITE_ORIGIN}/blogg/`;
 const BLOG_ROUTES_DIR = path.join(process.cwd(), 'src', 'routes', 'blogg');
-const SORO_TOKEN = '9a08468b-7239-4e08-bd5f-5bf59e87b3f7';
-const SORO_EMBED_SRC = `https://app.trysoro.com/api/embed/${SORO_TOKEN}?theme=dark`;
 const REPORT_PATH = path.join(process.cwd(), 'indexering-blogg-rapport.md');
 const FALLBACK_STATIC_TITLES = new Map([
 	['ai-hjalper-dig-bearbeta-kanslor', 'AI hjalper dig bearbeta kanslor'],
@@ -92,47 +90,6 @@ async function readStaticBlogArticles() {
 	}
 
 	return articles;
-}
-
-function extractSoroArticles(embedScript) {
-	const match = embedScript.match(/var SORO_ARTICLES = (\[[\s\S]*?\]);/);
-	if (!match) return [];
-
-	try {
-		const parsed = JSON.parse(match[1]);
-		if (!Array.isArray(parsed)) return [];
-
-		return parsed
-			.map((article) => {
-				const slug = normalizeSlug(asString(article.slug));
-				if (!slug) return null;
-
-				return {
-					source: 'Soro',
-					title: asString(article.title) || titleFromSlug(slug),
-					slug,
-					url: `${BLOG_PREFIX}${slug}`
-				};
-			})
-			.filter(Boolean);
-	} catch {
-		return [];
-	}
-}
-
-async function fetchSoroArticles() {
-	const response = await fetch(`${SORO_EMBED_SRC}&cb=${Date.now()}`, {
-		headers: {
-			accept: 'application/javascript,*/*',
-			'user-agent': 'MittPsyke indexing check'
-		}
-	});
-
-	if (!response.ok) {
-		throw new Error(`Soro svarade ${response.status}`);
-	}
-
-	return extractSoroArticles(await response.text());
 }
 
 function dedupeArticles(articles) {
@@ -400,18 +357,14 @@ function printTerminalReport(rows, duplicateWarnings, searchConsoleEnabled) {
 
 async function main() {
 	const staticArticles = await readStaticBlogArticles();
-	let soroArticles = [];
-
-	try {
-		soroArticles = await fetchSoroArticles();
-	} catch (error) {
-		console.warn(`Kunde inte hamta Soro-artiklar: ${error.message}`);
-	}
-
-	const articles = dedupeArticles([...staticArticles, ...soroArticles]).filter((article) =>
-		article.url.startsWith(BLOG_PREFIX)
-	);
 	const sitemapUrls = await fetchSitemapUrls();
+	const sitemapArticles = [...sitemapUrls].filter((url) => new URL(url).pathname.split('/').filter(Boolean).length !== 3)
+		.map((url) => {
+			const slug = decodeURIComponent(new URL(url).pathname.split('/').at(-1));
+			return { source: 'sitemap', slug, title: titleFromSlug(slug), url };
+		});
+	const articles = dedupeArticles([...staticArticles, ...sitemapArticles])
+		.filter((article) => article.url.startsWith(BLOG_PREFIX) && article.url !== `${BLOG_PREFIX}amne`);
 	const rows = [];
 
 	for (const article of articles) {

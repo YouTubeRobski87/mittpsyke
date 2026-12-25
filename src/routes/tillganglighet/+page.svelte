@@ -1,16 +1,23 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
+
+	const pageTitle = "Tillgänglighet | MittPsyke";
+	const pageDescription =
+		"Så arbetar MittPsyke med tillgänglighet, tydlig struktur och lugna flöden.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/tillganglighet" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Tillgänglighet | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Så arbetar MittPsyke med tillgänglighet, tydlig struktur och lugna flöden."
+		content={pageDescription}
 	/>
 </svelte:head>
 

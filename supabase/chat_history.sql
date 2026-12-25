@@ -32,6 +32,10 @@ create index if not exists chat_history_user_updated_at_idx
 
 alter table public.chat_history enable row level security;
 
+-- Snapshots are written by the server only after validating their content.
+revoke insert, update, delete, truncate, trigger on table public.chat_history from public, anon, authenticated;
+revoke all on table public.chat_history from service_role;
+
 drop policy if exists "chat_history_select_own" on public.chat_history;
 create policy "chat_history_select_own"
 	on public.chat_history

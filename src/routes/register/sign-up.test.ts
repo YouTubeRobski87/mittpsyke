@@ -17,6 +17,7 @@ function registrationEvent(
 		identities?: unknown[];
 		signInError?: Error | null;
 		search?: string;
+		session?: object | null;
 	} = {}
 ) {
 	const cookies = { set: vi.fn() };
@@ -31,7 +32,10 @@ function registrationEvent(
 			supabase: {
 				auth: {
 					signUp: vi.fn().mockResolvedValue({
-						data: { user: { identities: options.identities ?? [{ provider: 'email' }] } },
+						data: {
+							user: { identities: options.identities ?? [{ provider: 'email' }] },
+							session: options.session === undefined ? {} : options.session
+						},
 						error: options.signUpError ?? null
 					}),
 					signInWithPassword
@@ -57,6 +61,35 @@ function assertLoadReturnedData(
 ): asserts result is Exclude<LayoutServerResult, void> {
 	expect(result).toBeDefined();
 }
+
+describe('när e-postadressen måste bekräftas', () => {
+	it('säger åt besökaren att öppna mejlet i stället för att skicka tyst till inloggningen', async () => {
+		const event = registrationEvent({ session: null });
+
+		await expect(actions.default(event as never)).resolves.toEqual({ confirmEmail: true });
+		expect(event.signInWithPassword).not.toHaveBeenCalled();
+		const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(page).toContain('form?.confirmEmail');
+	});
+
+	it('svarar likadant när adressen redan har ett konto', async () => {
+		const event = registrationEvent({ session: null, identities: [] });
+
+		await expect(actions.default(event as never)).resolves.toEqual({ confirmEmail: true });
+	});
+
+	it('låter länken i mejlet leda till inloggningens återvändsadress', async () => {
+		const event = registrationEvent({ session: null });
+
+		await actions.default(event as never);
+
+		expect(event.locals.supabase.auth.signUp).toHaveBeenCalledWith({
+			email: 'test@example.com',
+			password: 'safe-password',
+			options: { emailRedirectTo: 'http://localhost/auth/callback' }
+		});
+	});
+});
 
 describe('GA4 sign_up efter registrering', () => {
 	it('lyckad ny e-postregistrering markerar exakt ett sign_up-event för nästa sidladdning', async () => {
@@ -170,8 +203,10 @@ describe('GA4 sign_up efter registrering', () => {
 		const eventHelper = readFileSync(new URL('../../lib/analytics.ts', import.meta.url), 'utf8');
 		expect(eventHelper).toContain("trackEvent('sign_up')");
 		expect(layout).toMatch(
-			/\$effect\(\(\)\s*=>\s*\{\s*if\s*\(!browser\s*\|\|\s*!data\?\.signUpCompleted\s*\|\|\s*signUpTracked\)\s*return;\s*signUpTracked\s*=\s*true;\s*trackSignUp\(\);\s*\}\);/
+			/\$effect\(\(\)\s*=>\s*\{\s*if\s*\(!browser\s*\|\|\s*!data\?\.signUpCompleted\s*\|\|\s*signUpTracked\)\s*return;\s*signUpTracked\s*=\s*true;\s*trackSignUp\(\);\s*(?:\/\/[^\n]*\n\s*)*trackRampifyConversion\('signup'\);\s*\}\);/
 		);
+		// Samma serverbekräftade markör ger Rampifys signup-konvertering, en gång.
+		expect(layout.match(/trackRampifyConversion\(/g)).toHaveLength(1);
 		expect(layout.match(/trackSignUp\(\)/g)).toHaveLength(1);
 	});
 });

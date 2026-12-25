@@ -33,7 +33,7 @@
 	}
 </script>
 
-<div class="progress-tabs" role="tablist" aria-label="Framsteg">
+<div class="progress-tabs" role="tablist" aria-label="Återblick">
 	{#each tabs as tab, index (tab.id)}
 		<button
 			type="button"

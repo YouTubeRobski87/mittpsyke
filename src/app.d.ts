@@ -8,6 +8,7 @@ declare global {
 
 	namespace App {
 		interface Locals {
+			privateLayout?: boolean
 			supabase: SupabaseClient
 			getSession: () => Promise<SessionUser | null>
 		}

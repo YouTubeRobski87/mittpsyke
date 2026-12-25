@@ -6,7 +6,7 @@ import { positioningCopy } from '$lib/positioning-copy';
 // skiljer sig mellan sajten och filen.
 const LINKS: ReadonlyArray<readonly [string, string, string]> = [
 	['Om MittPsyke', '/om-mittpsyke', 'Varför MittPsyke finns och vem som står bakom'],
-	['Så fungerar MittPsyke', '/sa-fungerar-mittpsyke', 'Dagboken, Framsteg och den valfria AI-chatten'],
+	['Så fungerar MittPsyke', '/sa-fungerar-mittpsyke', 'Dagboken, Återblick och den valfria AI-chatten'],
 	['Digital dagbok för mående', '/digital-dagbok-for-maende', 'Skriv direkt, med eller utan konto'],
 	['Anonym dagbok online', '/anonym-dagbok-online', 'Skriv utan konto i webbläsaren'],
 	['Dagboksskrivande', '/journalforing', 'Om att skriva dagbok för reflektion'],

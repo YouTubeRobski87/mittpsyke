@@ -1,9 +1,10 @@
 <script lang="ts">
+	import ArticleImage from '$lib/components/ArticleImage.svelte';
 	import ArticleEarlyStep from '$lib/components/ArticleEarlyStep.svelte';
 	import EditorialByline from '$lib/components/EditorialByline.svelte';
 	import GuideActionCta from '$lib/components/GuideActionCta.svelte';
 	import SEO from '$lib/components/SEO.svelte';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { trackArticleView } from '$lib/analytics';
 	import { buildAuthorJsonLd, EDITORIAL_TEAM_NAME } from '$lib/editorial';
 	import { getArticleTopic } from '$lib/article-topic';
@@ -23,13 +24,12 @@
 		isCrisisPage ? { before: article.content, after: '' } : splitArticleContent(article.content)
 	);
 	const canonical = $derived(data.canonical);
-	const ogImage = $derived(article.image ?? 'https://mittpsyke.se/og-image.png');
 	const schema = $derived({
 		'@context': 'https://schema.org',
 		'@type': 'BlogPosting',
 		headline: article.title,
 		description: article.excerpt,
-		image: ogImage,
+		image: data.ogImage,
 		datePublished: article.isoDate,
 		dateModified: article.isoDate,
 		inLanguage: 'sv-SE',
@@ -51,11 +51,14 @@
 			.replace(/\u2029/g, '\\u2029')
 	);
 
-	onMount(() => {
-		trackArticleView({
-			article_slug: article.slug,
-			category: 'blogg'
-		});
+	// En article_view per visad artikel. Läs vidare-länkarna pekar på samma
+	// route, så komponenten återanvänds vid klientnavigering och ett anrop vid
+	// montering räknade bara den första artikeln. Effekten körs därför om när
+	// artikeln byts. Samtycket kontrolleras i trackEvent; anropet körs i
+	// untrack så att bara slug är ett beroende.
+	$effect(() => {
+		const params = { article_slug: article.slug, category: 'blogg' };
+		untrack(() => trackArticleView(params));
 	});
 </script>
 
@@ -81,7 +84,7 @@
 	</header>
 
 	{#if article.image}
-		<img class="featured-image" src={article.image} alt={article.title} loading="eager" decoding="async" />
+		<ArticleImage class="featured-image" src={article.image} alt={article.title} sizes="(min-width: 820px) 775px, calc(100vw - clamp(2.1rem, 8vw, 2.8rem))" />
 	{/if}
 
 	<div class="article-content">
@@ -181,7 +184,7 @@
 		opacity: 0.64;
 	}
 
-	.featured-image {
+	.soro-article :global(.featured-image) {
 		width: 100%;
 		max-height: 420px;
 		margin-top: 1.35rem;

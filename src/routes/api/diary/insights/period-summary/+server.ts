@@ -2,11 +2,13 @@ import { json } from '@sveltejs/kit';
 import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
 import { MIN_PERIOD_SUMMARY_ENTRIES } from '$lib/progress-period-summary';
 import { generateAIText } from '$lib/server/ai/text-generation';
+import { consumeAIQuota } from '$lib/server/ai-quota';
 import { hasDiaryAiConsent } from '$lib/server/diary-ai-consent';
 import {
 	buildPeriodSummaryRequest,
 	omitPeriodSummaryEntries,
 	parsePeriodSummary,
+	reflectionContext,
 	periodSummarySnapshotId,
 	selectPeriodSummaryEntries
 } from '$lib/server/progress-period-summary';
@@ -21,7 +23,7 @@ import type { RequestHandler } from './$types';
 // skickas och en ögonblicksbild. Ingen AI-tjänst anropas.
 // POST skickar urvalet till AI efter ett uttryckligt val, och bara när både
 // hälsodatasamtycket och dagboks-AI-samtycket finns. Båda kontrolleras igen
-// precis före och direkt efter anropet. Sammanfattningen sparas inte.
+// precis före och direkt efter anropet. Genereringen sparar ingen sammanfattning.
 
 const RATE_LIMIT_MS = 60_000;
 const DAILY_LIMIT = 5;
@@ -50,6 +52,13 @@ function takeRateLimit(userId: string, now: number): 'ok' | 'rate-limit' | 'dail
 	lastCallByUser.set(userId, now);
 	dailyCallsByUser.set(userId, { day: today, count: daily.count + 1 });
 	return 'ok';
+}
+
+/** Lämnar tillbaka en reservation från takeRateLimit när anropet aldrig når AI. */
+function releaseRateLimit(userId: string, now: number) {
+	if (lastCallByUser.get(userId) === now) lastCallByUser.delete(userId);
+	const daily = dailyCallsByUser.get(userId);
+	if (daily && daily.count > 0) dailyCallsByUser.set(userId, { ...daily, count: daily.count - 1 });
 }
 
 const handle: RequestHandler = async ({ request }) => {
@@ -102,6 +111,7 @@ const handle: RequestHandler = async ({ request }) => {
 	};
 	const selection = await readSelection();
 	if (!selection) return respond({}, 503);
+	if (preview && !(await hasCurrentHealthConsent())) return healthConsentRequired();
 	if (selection.entries.length < MIN_PERIOD_SUMMARY_ENTRIES) {
 		return respond({ reason: 'insufficient-data', basis: selection.basis }, 422);
 	}
@@ -119,11 +129,20 @@ const handle: RequestHandler = async ({ request }) => {
 	if (!(await hasDiaryAiConsent(service, user.id))) return aiConsentRequired();
 	if (!(await hasCurrentHealthConsent())) return healthConsentRequired();
 	if (request.signal.aborted) return respond({}, 408);
-	const limit = takeRateLimit(user.id, Date.now());
+	const reservedAt = Date.now();
+	const limit = takeRateLimit(user.id, reservedAt);
 	if (limit !== 'ok') return respond({ reason: limit }, 429);
+	// Delat kostnadsskydd per konto och för hela tjänsten, över instanser.
+	// Nekas anropet här når det aldrig AI, så sammanfattningens egen
+	// reservation lämnas tillbaka och dagens försök räknas inte.
+	const quota = await consumeAIQuota({ kind: 'user', id: user.id });
+	if (!quota.allowed) {
+		releaseRateLimit(user.id, reservedAt);
+		return respond({ reason: quota.scope === 'minute' ? 'rate-limit' : 'daily-limit' }, 429);
+	}
 
 	try {
-		const { text } = await generateAIText(buildPeriodSummaryRequest(approved.entries));
+		const { text } = await generateAIText({ ...buildPeriodSummaryRequest(approved.entries), maxRetries: 0 });
 		if (request.signal.aborted) return respond({}, 408);
 		// Underlaget får inte ha ändrats medan modellen arbetade.
 		const current = await readSelection();
@@ -136,7 +155,16 @@ const handle: RequestHandler = async ({ request }) => {
 
 		// Svaret kontrolleras bara mot det som faktiskt skickades.
 		const parsed = parsePeriodSummary(text, approved);
-		if (parsed.status === 'ok') return respond(parsed.result);
+		if (parsed.status === 'ok') return respond({
+			...parsed.result,
+			context: reflectionContext(parsed.result, approved.entries),
+			identity: {
+				summary_id: crypto.randomUUID(),
+				generated_at: new Date().toISOString(),
+				first_date: parsed.result.basis.firstDate,
+				last_date: parsed.result.basis.lastDate
+			}
+		});
 		return parsed.status === 'withheld'
 			? respond({ reason: 'withheld' }, 422)
 			: respond({ reason: 'invalid-response' }, 422);

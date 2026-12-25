@@ -1,16 +1,23 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
+
+	const pageTitle = "Redaktionell metod | MittPsyke";
+	const pageDescription =
+		"Så arbetar MittPsyke med innehåll, källor, uppdateringar och gränsen mellan vardagsstöd och vård.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/redaktionell-metod" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Redaktionell metod | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Så arbetar MittPsyke med innehåll, källor, uppdateringar och gränsen mellan vardagsstöd och vård."
+		content={pageDescription}
 	/>
 </svelte:head>
 
@@ -61,7 +68,8 @@
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
 		Vi försöker skriva utan onödig tyngd. Det betyder enkel svenska, tydliga avgränsningar och
-		formuleringar som inte lovar mer än innehållet kan bära.
+		formuleringar som inte lovar mer än innehållet kan bära. Källkontroll, även med stöd av AI,
+		ersätter inte granskning av en medicinsk sakkunnig. Ett uppdateringsdatum visar när texten ändrades.
 	</p>
 
 	<h2 class="text-lg font-semibold mt-8 mb-2">Guider, artiklar och AI-stöd</h2>

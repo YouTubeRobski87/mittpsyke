@@ -13,7 +13,7 @@ export const load: PageServerLoad = ({ params }) => {
 	if (!topic) throw error(404, 'Ämnet kunde inte hittas.');
 
 	const article = getPublishedArticle(params.collection, params.slug);
-	if (!article) throw error(404, 'Artikeln kunde inte hittas.');
+	if (!article || article.preserveBlogUrl) throw error(404, 'Artikeln kunde inte hittas.');
 
 	return {
 		title: article.title,

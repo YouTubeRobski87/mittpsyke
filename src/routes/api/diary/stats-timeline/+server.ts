@@ -1,3 +1,5 @@
+import { hasHealthConsentRecord, hasSensitiveConsentHeader } from '$lib/consent';
+import { loadEveningPatternRows } from '$lib/server/evening-checkin';
 import { json } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
@@ -23,7 +25,7 @@ const STATS_TIMELINE_ROW_LIMIT = 2000;
 
 function errorResponse(message: string, status: number) {
 	const body: DiaryStatsTimelineErrorResponse = { success: false, error: message };
-	return json(body, { status });
+	return json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 function getAccessToken(authorizationHeader: string | null): string | null {
@@ -45,6 +47,16 @@ function toDate(value: string | null): string | null {
 }
 
 export const GET: RequestHandler = async ({ request }) => {
+	try {
+		return await readTimeline(request);
+	} catch {
+		return errorResponse('Could not load diary statistics.', 503);
+	}
+};
+
+async function readTimeline(request: Request) {
+	const denied = () => errorResponse('Samtycke krävs för att visa analysen.', 403);
+	if (!hasSensitiveConsentHeader(request)) return denied();
 	const token = getAccessToken(request.headers.get('authorization'));
 	if (!token) {
 		return errorResponse('Missing or invalid Authorization header.', 401);
@@ -67,27 +79,30 @@ export const GET: RequestHandler = async ({ request }) => {
 		error: userError
 	} = await supabase.auth.getUser();
 
-	if (userError || !user) {
+	if (userError || !user || user.is_anonymous) {
 		return errorResponse('Unauthorized.', 401);
 	}
+
+	const consent = user.user_metadata?.health_data_processing_consent;
+	if (!hasHealthConsentRecord(consent)) return denied();
 
 	// Hämtas nyast-först med gräns, sedan vänds ordningen - annars skulle en
 	// gräns på en äldst-först-fråga tysta bort de senaste inläggen för
 	// användare med väldigt många humörloggade dagar.
-	const { data, error } = await supabase
+	const { data, error, count } = await supabase
 		.from('diary')
-		.select('created_at, mood')
+		.select('created_at, mood', { count: 'exact' })
 		.eq('user_id', user.id)
 		.not('mood', 'is', null)
 		.order('created_at', { ascending: false })
 		.limit(STATS_TIMELINE_ROW_LIMIT);
 
 	if (error) {
-		console.error('Failed to load mood timeline:', error);
+		console.error('Failed to load mood timeline');
 		if (error.code === '42501') {
 			return errorResponse('Not allowed to read diary statistics.', 403);
 		}
-		return errorResponse(error.message ?? 'Could not load diary statistics.', 500);
+		return errorResponse('Could not load diary statistics.', 500);
 	}
 
 	const rows = ((data ?? []) as DiaryTimelineRow[]).slice().reverse();
@@ -102,8 +117,19 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	const response: DiaryStatsTimelineSuccessResponse = {
 		success: true,
+		truncated: !data || count !== rows.length,
 		data: timeline
 	};
 
-	return json(response, { status: 200 });
-};
+	// Bara Återblick behöver kvällar. Inga kvällsrader i sidans HTML.
+	const evening = request.headers.get('x-mittpsyke-evening') === '1'
+		? await loadEveningPatternRows(supabase, user.id)
+		: undefined;
+	const { data: { user: current }, error: verifyError } = await supabase.auth.getUser();
+	if (verifyError) return errorResponse('Could not verify current consent.', 503);
+	const record = current?.user_metadata?.health_data_processing_consent;
+	if (current?.id !== user.id || current.is_anonymous ||
+		!hasHealthConsentRecord(record) || record.timestamp !== consent.timestamp) return denied();
+
+	return json({ ...response, evening }, { status: 200, headers: { 'Cache-Control': 'private, no-store' } });
+}

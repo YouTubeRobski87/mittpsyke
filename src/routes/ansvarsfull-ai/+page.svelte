@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SocialText from '$lib/components/SocialText.svelte';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 	import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_MAILTO } from '$lib/contact';
@@ -6,15 +7,21 @@
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	const pageTitle = "Ansvarsfull AI | MittPsyke";
+	const pageDescription =
+		"Så använder MittPsyke AI ansvarsfullt inom psykisk hälsa: säkerhetsnät före varje AI-svar, tydliga gränser och mänsklig kontroll över innehållet.";
 </script>
 
 <SEO canonical="https://mittpsyke.se/ansvarsfull-ai" />
 
+<SocialText title={pageTitle} description={pageDescription} />
+
 <svelte:head>
-	<title>Ansvarsfull AI | MittPsyke</title>
+	<title>{pageTitle}</title>
 	<meta
 		name="description"
-		content="Så använder MittPsyke AI ansvarsfullt inom psykisk hälsa: säkerhetsnät före varje AI-svar, tydliga gränser och mänsklig kontroll över innehållet."
+		content={pageDescription}
 	/>
 </svelte:head>
 
@@ -50,9 +57,7 @@
 		svara.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
-		När du skriver nästa gång skickar chattfönstret med upp till tio av de senaste meddelandena som
-		sammanhang, och då kan krismeddelandet och säkerhetssvaret följa med till AI-modellen. Det gäller
-		både gäster och inloggade.
+		Vid senare anrop kontrollerar servern även tidigare meddelanden. Blockerade meddelanden och deras säkerhetssvar utesluts från AI-underlaget för både gäster och inloggade. Spärren använder fasta regler och kan missa risksignaler som uttrycks på andra sätt.
 	</p>
 	<p class="opacity-80 leading-relaxed mb-3">
 		Hur spärren fungerar i detalj, och vad den inte fångar, beskrivs på
@@ -86,10 +91,9 @@
 		Konton har egna, skyddade samtal. {dataflowCopy.accountChat.storage}
 		Inloggad kan chatten också spara ett kort AI-minne med högst tio teman för kontinuitet mellan samtal,
 		se <a href="/integritet#ai-minne" class="underline hover:no-underline">AI-minne</a>.
-		Använder du chatten utan att logga in ser det annorlunda ut: {dataflowCopy.guestChat.retention}
-		I båda fallen gäller samma princip: dina samtal är inte offentliga
-		och delas inte som träningsdata för andra syften. Fullständig information om vilka uppgifter som
-		sparas och varför finns i
+		För chatt utan konto gäller följande. {dataflowCopy.guestChat.aiTransfer}
+		{dataflowCopy.guestChat.retention} {dataflowCopy.providerRetention}
+		Mer om vad som sparas och varför finns i
 		<a href="/integritet" class="underline hover:no-underline">integritetspolicyn</a>.
 	</p>
 

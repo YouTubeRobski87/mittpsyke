@@ -19,17 +19,18 @@ export const POST: RequestHandler = async ({ locals }) => {
 		return json({ error: 'Server configuration error.' }, { status: 500 });
 	}
 
-	if (!(await hasDailyQuestionAiConsent(serviceClient, user.id))) {
-		return json(
-			{
-				error: 'Consent required for sensitive diary AI features.',
-				code: 'DIARY_AI_CONSENT_REQUIRED'
-			},
-			{ status: 403 }
-		);
-	}
+	const consentRequired = () => json(
+		{
+			error: 'Consent required for sensitive diary AI features.',
+			code: 'DIARY_AI_CONSENT_REQUIRED'
+		},
+		{ status: 403 }
+	);
+	const hasConsent = () => hasDailyQuestionAiConsent(serviceClient, user.id);
+	if (!(await hasConsent())) return consentRequired();
 
-	const result = await regenerateDailyQuestion(locals.supabase, user);
+	const result = await regenerateDailyQuestion(locals.supabase, user, hasConsent);
+	if (!result) return consentRequired();
 
 	if ('limitReached' in result) {
 		return json(

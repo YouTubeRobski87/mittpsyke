@@ -10,9 +10,9 @@
 	{@html `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebPage',
-		name: 'Hjälp vid depression – prata anonymt',
+		name: 'Hjälp vid depression – chatta med AI utan konto',
 		url: 'https://mittpsyke.se/depression',
-		description: 'Få stöd för depression och tomhet. Prata anonymt med AI-baserat samtalsstöd dygnet runt.',
+		description: 'Information och egen reflektion vid depression och tomhet. Chatta med AI utan konto. Inte behandling, diagnos eller professionellt samtalsstöd – vid akut fara ring 112.',
 		about: { '@type': 'Thing', name: 'Depression' },
 		dateModified: '2026-03-14',
 		publisher: { '@type': 'Organization', name: 'MittPsyke', url: 'https://mittpsyke.se' }
@@ -23,11 +23,11 @@
 	<div class="page-container">
 		<!-- Hero Section -->
 		<header class="hero">
-			<h1>Hjälp vid depression – prata anonymt</h1>
+			<h1>Hjälp vid depression – chatta med AI utan konto</h1>
 			<p>
 				Depression kan kännas som att sitta i en tung dimma där ingenting spelar roll och energin är borta.
 				Det du upplever är verkligt. Det är inte lättja, svaghet eller något ditt eget fel. Du behöver och förtjänar stöd.
-				MittPsyke erbjuder ett lugnt rum där du kan prata om hur det känns, utan att behöva prestera eller verka bättre än du mår.
+				MittPsyke erbjuder information och ett lugnt rum för egen reflektion, där du kan sätta ord på hur det känns utan att behöva prestera eller verka bättre än du mår.
 			</p>
 		</header>
 
@@ -44,7 +44,7 @@
 			<section class="section">
 				<p>
 					Här kan du stanna upp och prata. Du behöver inte förklara varför du mår dåligt eller när det började.
-					Du kan vara helt anonym och öppen om hur mörkt det känns just nu. Samtalsstödet är designat för att möta dig där du är,
+					Du kan chatta utan konto och vara öppen om hur mörkt det känns just nu. AI-chatten är gjord för att möta dig där du är,
 					utan att skynda på eller förvänta dig att du redan är på vägen ut.
 				</p>
 			</section>
@@ -52,13 +52,13 @@
 
 		<!-- CTA Button -->
 		<div class="cta-container">
-			<a class="cta-button" href="/chat/nedstamdhet">Starta ett samtal</a>
+			<a class="cta-button" href="/chat/nedstamdhet">Starta ett AI-samtal</a>
 		</div>
 
 		<!-- Additional Support Info -->
 		<aside class="callout" aria-label="Viktigt att veta">
-			<h2>Det kan bli bättre</h2>
-			<p>Depression är en sjukdom, inte en personlig misslyckad. Det finns vägar ut och fram, och du behöver inte finna dem ensam. MittPsyke kan vara en början.</p>
+			<h2>Det här är inte behandling</h2>
+			<p>MittPsyke ger information och utrymme för egen reflektion – inte behandling, diagnos eller professionellt samtalsstöd, och sidan lovar ingen förbättring. Har du mått dåligt en längre tid är det bra att kontakta vården: ring 1177 för vårdråd. Vid akut fara ring 112.</p>
 		</aside>
 		<!-- Källor och uppdatering -->
 		<TopicGuideSection

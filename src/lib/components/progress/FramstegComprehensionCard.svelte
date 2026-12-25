@@ -64,14 +64,14 @@
 		{#if submitted}
 			<div class="receipt" role="status" aria-live="polite">
 				<h2 id="comprehension-heading">Tack för ditt svar</h2>
-				<p>Det hjälper oss att göra Framsteg lättare att förstå.</p>
+				<p>Det hjälper oss att göra Återblick lättare att förstå.</p>
 			</div>
 		{:else}
 			<div class="intro">
 				<p class="eyebrow">Frivillig fråga</p>
 				<h2 id="comprehension-heading">
 					{clarity === null
-						? 'Var det tydligt vad Framsteg visar?'
+						? 'Var det tydligt vad Återblick visar?'
 						: 'Förstod du vad världen förändras av?'}
 				</h2>
 			</div>
@@ -90,7 +90,7 @@
 			</div>
 
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
-			<p class="privacy-copy">Vi använder svaret bara för att förstå om Framsteg är tydligt.</p>
+			<p class="privacy-copy">Vi använder svaret bara för att förstå om Återblick är tydligt.</p>
 		{/if}
 	</section>
 {/if}

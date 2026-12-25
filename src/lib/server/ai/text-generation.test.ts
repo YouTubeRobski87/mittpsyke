@@ -74,6 +74,23 @@ describe('AI:s textgenereringslager', () => {
 		);
 	});
 
+	it('stänger av SDK-omtag för en samtyckeskontrollerad begäran', async () => {
+		const create = vi.fn().mockResolvedValue({ choices: [{ message: { content: 'Svar' } }] });
+		const provider = new OpenAITextProvider({ chat: { completions: { create } } } as never);
+
+		await provider.generate({
+			...getAIModelConfiguration('support-chat'),
+			purpose: 'support-chat',
+			messages: [{ role: 'user', content: 'Syntetiskt underlag' }],
+			maxRetries: 0
+		});
+
+		expect(create).toHaveBeenCalledWith(
+			expect.not.objectContaining({ maxRetries: expect.anything() }),
+			expect.objectContaining({ maxRetries: 0 })
+		);
+	});
+
 	it('normaliserar timeout och providerfel utan att bära vidare rått felinnehåll', () => {
 		expect(normalizeOpenAIError(Object.assign(new Error('intern detalj'), { name: 'APIConnectionTimeoutError' }))).toMatchObject({ code: 'timeout' });
 		expect(normalizeAIError(new Error('intern detalj'))).toMatchObject({ code: 'provider' });

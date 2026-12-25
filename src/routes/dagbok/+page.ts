@@ -1,5 +1,5 @@
 export const load = () => ({
-	title: 'Digital dagbok för mående | Reflektion i text',
+	title: 'Skriv dagbok online – börja utan konto',
 	description:
-		'Skriv dagbok online för att sortera tankar, förstå känslor och få en lugnare överblick – anonymt och i din egen takt.'
+		'Börja skriva ett lokalt dagboksutkast utan konto. Med konto kan du välja att spara anteckningar och se återkommande teman i Återblick.'
 });

@@ -69,9 +69,9 @@ describe('inloggad dagbok: ingång till guidad incheckning', () => {
 		expect(side).toContain('<DiaryCalendar');
 	});
 
-	// Startpanelen ska ligga först i huvudkolumnen, före den kompakta vägen till Framsteg.
+	// Startpanelen ska ligga först i huvudkolumnen, före den kompakta vägen till Återblick.
 	// DOM-ordningen styr både desktop och mobil här, eftersom kolumnerna staplas.
-	it('startpanelen kommer före den kompakta Framsteg-länken', () => {
+	it('startpanelen kommer före den kompakta Återblick-länken', () => {
 		const startPanelIndex = source.indexOf('diary-paths--signed-in');
 		const progressHandoffIndex = source.indexOf('<section class="auth-panel progress-handoff"');
 
@@ -80,9 +80,9 @@ describe('inloggad dagbok: ingång till guidad incheckning', () => {
 		expect(source).not.toContain('<DiaryMoodTimeline');
 		expect(source).not.toContain("import DiaryMoodTimeline");
 		expect(source).toContain('<h2 id="progress-handoff-title">Det du har skrivit</h2>');
-		expect(source).toContain('Läs en sammanhängande text om dina anteckningar och se vad som återkommer, i Framsteg.');
+		expect(source).toContain('Se vad som återkommer i Återblick. Du kan också välja att låta AI skriva en sammanhängande text om dina anteckningar.');
 		expect(source).not.toContain('registrerat mående');
-		expect(source).toContain('href="/framsteg?tab=insights">Öppna Framsteg</a>');
+		expect(source).toContain('href="/framsteg?tab=insights">Öppna Återblick</a>');
 	});
 
 	// Ordning i panelen: Skriv fritt → Guidad incheckning → inspiration.

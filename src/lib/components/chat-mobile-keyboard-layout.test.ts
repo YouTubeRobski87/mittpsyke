@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 const chatWindow = readFileSync(
 	join(process.cwd(), 'src/lib/components/ChatWindow.svelte'),
 	'utf8'
-);
+).replace(/\r\n/g, '\n');
 const voiceInput = readFileSync(
 	join(process.cwd(), 'src/lib/components/VoiceInput.svelte'),
 	'utf8'
@@ -170,6 +170,11 @@ describe('introtexten syns helt ovanför samtyckesrutan på mobil', () => {
 		expect(readFileSync(join(process.cwd(), 'src/app.css'), 'utf8')).toMatch(
 			/\.chat-input-area\s*\{[^}]*z-index:\s*30;/
 		);
+	});
+
+	it('lämnar plats för fasta val när länkar och detaljer får fokus', () => {
+		expect(mobileBlock).toContain('.consent-intro-view :global(.consent-gate :is(a, summary))');
+		expect(mobileBlock).toContain('scroll-margin-block: 3rem min(18rem, 55vh)');
 	});
 
 	it('behåller kryssrutan och knappen fasta i botten av samtyckesrutan', () => {
