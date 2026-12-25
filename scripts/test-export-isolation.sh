@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kör dataexportens integrationstest mot en tillfällig, lokal PostgreSQL som
+# Kör dataexportens och kontoraderingens integrationstester mot en tillfällig, lokal PostgreSQL som
 # skapas och tas bort av skriptet. Rör ingen annan databas.
 # Kräver initdb, pg_ctl och psql (PostgreSQL 15 eller senare).
 set -euo pipefail
@@ -27,6 +27,9 @@ trap cleanup EXIT
 run "$PG_BIN/initdb -D $WORK/data -A trust -U postgres" >/dev/null
 run "$PG_BIN/pg_ctl -D $WORK/data -o '-p $PORT -k $WORK -c listen_addresses=' -l $WORK/log -w start" >/dev/null
 psql -h "$WORK" -p "$PORT" -U postgres -X -q -c 'create database export_it'
+psql -h "$WORK" -p "$PORT" -U postgres -X -q -c 'create database account_deletion_it'
 
+# Databaserna delar roller på klusternivå. Kör testfilerna i följd så rollskapandet inte konkurrerar.
 EXPORT_IT_DATABASE_URL="postgresql://postgres@localhost/export_it?host=$WORK&port=$PORT" \
-  npx vitest run tests/integration/export "$@"
+ACCOUNT_DELETION_IT_DATABASE_URL="postgresql://postgres@localhost/account_deletion_it?host=$WORK&port=$PORT" \
+  npx vitest run --no-file-parallelism tests/integration/export tests/integration/account-deletion "$@"
