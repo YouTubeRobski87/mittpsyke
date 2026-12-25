@@ -29,7 +29,10 @@ describe('Återblick utan spelmekanik', () => {
 
 	it('visar Balder som en stilla, dekorativ bild', () => {
 		expect(page.match(/<CompanionAvatar/g)).toHaveLength(1);
-		expect(page).toMatch(/<CompanionAvatar[^>]*animated=\{false\}[^>]*decorative/);
+		expect(page).toMatch(/<CompanionAvatar[^>]*decorative/);
+		// Gäller överallt där han visas: ingen rörelse, inget tillstånd, inga anrop.
+		const avatar = readFileSync('src/lib/components/CompanionAvatar.svelte', 'utf8');
+		expect(avatar).not.toMatch(/animation|@keyframes|transition|:hover|fetch\(|supabase|Storage|setInterval|onMount|Date/);
 	});
 
 	it('skriver ingenting till kontot när sidan laddas', () => {

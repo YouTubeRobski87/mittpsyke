@@ -3,7 +3,6 @@ import { createClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import { hasSensitiveConsentHeader } from '$lib/consent';
-import { recordCurrentCompanionPresence } from '$lib/server/companion-presence';
 import {
 	recordDiaryFunnelEvents,
 	recordMeaningfulReflectionMilestones
@@ -206,12 +205,6 @@ export const POST: RequestHandler = async ({ request }) => {
 		.single();
 
 	if (!insertError && inserted) {
-		try {
-			await recordCurrentCompanionPresence(supabase);
-		} catch (presenceError) {
-			console.error('Could not record companion presence after diary save:', presenceError);
-		}
-
 		const savedDiary = inserted as DiaryRecord;
 
 		// Product Funnel Analytics. Körs först här, efter att raden faktiskt
