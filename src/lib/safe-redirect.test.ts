@@ -37,7 +37,7 @@ describe('safeInternalRedirect', () => {
 		expect(safeInternalRedirect('   ')).toBe('/dashboard');
 	});
 
-	it('skickar gamla Kvällsstugan-return till dashboarden', () => {
+	it('skickar gamla Kvällstugan-return till dashboarden', () => {
 		expect(safeInternalRedirect('/dashboard/kvallsstugan')).toBe('/dashboard');
 		expect(safeInternalRedirect('/dashboard/kvallsstugan/')).toBe('/dashboard');
 		expect(safeInternalRedirect('/dashboard/kvallsstugan?x=1')).toBe('/dashboard');
