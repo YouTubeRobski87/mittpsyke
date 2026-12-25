@@ -105,7 +105,7 @@ Den är ingen maskot som uppträder. Rörelsen ska alltid vara lågmäld.
 
 **Beslut 2026-12-25: det finns inga besökare.** Räven och andra djur är borttagna. Balder är en enkel visuell figur, utan relationsnivåer eller annan spelmekanik.
 
-Teknisk riktning finns i `docs/COMPANION_SYSTEM.md`. Där produktbeslutet ovan och den tekniska dokumentationen skiljer sig åt gäller produktbeslutet.
+`docs/COMPANION_SYSTEM.md` är ett arkiverat förslag och ingen riktning.
 
 ## Kvällstugan
 

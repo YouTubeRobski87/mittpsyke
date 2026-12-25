@@ -277,6 +277,10 @@ async function prepareProgressFixture() {
 		expect(await observations.count()).toBe(0);
 		expect(await card.count()).toBe(0);
 		expect(timelineReads).toEqual([]);
+		// Utan samtycke ska ingen flik vara tom.
+		await insights.getByRole('tab', { name: 'Min utveckling' }).click();
+		await insights.getByTestId('development-consent').waitFor({ state: 'visible' });
+		await insights.getByRole('tab', { name: 'Mina insikter' }).click();
 		await grant.click();
 		await expect.poll(() => consent?.accepted).toBe(true);
 		await card.waitFor();

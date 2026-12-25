@@ -733,7 +733,7 @@
 				<CompanionAvatar size="xl" decorative />
 				<div class="companion-profile-copy">
 					<strong>{COMPANION.name}</strong>
-					<span>Finns kvar i din värld och möter dig när du återvänder.</span>
+					<span>En lugn figur som följer med på några av sidorna.</span>
 				</div>
 			</div>
 

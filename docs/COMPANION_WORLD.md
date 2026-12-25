@@ -33,8 +33,6 @@ night, but should never demand attention or perform like a mascot.
 
 No other animals or visitors.
 
-Technical direction: `docs/COMPANION_SYSTEM.md`.
-
 ## Layer 3 — Seasons
 
 Seasons can change automatically: spring, summer, autumn and winter.
