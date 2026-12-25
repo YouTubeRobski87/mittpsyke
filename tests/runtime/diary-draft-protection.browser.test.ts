@@ -173,7 +173,8 @@ beforeAll(async () => {
 		optimizeEntries: [
 			'src/routes/+layout.svelte', 'src/routes/+page.svelte', 'src/routes/dagbok/checkin/+page.svelte',
 			'src/routes/chat/+page.svelte',
-			'src/routes/dagbok/+page.svelte', 'src/routes/integritet/+page.svelte', 'src/routes/login/+page.svelte'
+			'src/routes/dagbok/+page.svelte', 'src/routes/integritet/+page.svelte', 'src/routes/login/+page.svelte',
+			'src/routes/dashboard/+page.svelte'
 		],
 		plugins: [{
 			name: 'diary-browser-fixtures',

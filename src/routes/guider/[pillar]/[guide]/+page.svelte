@@ -166,7 +166,6 @@
 		</ul>
 	{/if}
 
-
 	<div class="mt-10">
 		<GuideActionCta
 			pillarSlug={data.pillar.slug}

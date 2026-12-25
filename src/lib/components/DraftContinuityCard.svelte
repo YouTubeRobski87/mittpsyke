@@ -57,9 +57,9 @@
 		min-height: 44px;
 		margin-top: 0.15rem;
 		padding: 0.6rem 1rem;
-		border: 1px solid hsl(var(--primary));
+		border: 1px solid var(--primary);
 		border-radius: 0.8rem;
-		background: hsl(var(--primary));
+		background: var(--primary);
 		color: #ffffff;
 		font-weight: 650;
 		text-decoration: none;
@@ -70,7 +70,7 @@
 	}
 
 	.draft-continuity-action:focus-visible {
-		outline: 2px solid hsl(var(--primary));
+		outline: 2px solid var(--primary);
 		outline-offset: 2px;
 	}
 </style>

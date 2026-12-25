@@ -241,7 +241,7 @@
 		</div>
 	</section>
 
-	<!-- 8. Rekommendationer. Sist i huvudinnehållet, direkt före
+	<!-- 7. Rekommendationer. Sist i huvudinnehållet, direkt före
 		 sidfoten. Länkarna finns bara här och upprepas inte i sidfoten. -->
 	<HomeRecommendations />
 </div>
