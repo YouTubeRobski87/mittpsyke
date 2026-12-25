@@ -145,7 +145,7 @@ describe('registrering från formulär till inloggad sida', () => {
 		const registered = await visitor.register();
 
 		expect(registered.status).toBe(303);
-		expect(registered.location).toBe('/dashboard/kvallsstugan');
+		expect(registered.location).toBe('/dashboard');
 		expect(visitor.jar.get(SIGN_UP_COMPLETED_COOKIE)).toBe('1');
 		expect(visitor.hasSession()).toBe(true);
 		const marker = registered.headers.getSetCookie().find((line) => line.startsWith(SIGN_UP_COMPLETED_COOKIE));
@@ -165,7 +165,7 @@ describe('registrering från formulär till inloggad sida', () => {
 
 	it('behåller ett internt mål och avvisar ett externt', async () => {
 		expect((await new Visitor().register('?redirect=%2Fdagbok')).location).toBe('/dagbok');
-		expect((await new Visitor().register('?redirect=https%3A%2F%2Fevil.test')).location).toBe('/dashboard/kvallsstugan');
+		expect((await new Visitor().register('?redirect=https%3A%2F%2Fevil.test')).location).toBe('/dashboard');
 	}, 60_000);
 
 	it('visar ett besked om mejlet när e-posten måste bekräftas, och länken loggar sedan in', async () => {
@@ -189,7 +189,7 @@ describe('registrering från formulär till inloggad sida', () => {
 		const visitor = new Visitor();
 		const login = await visitor.request('/login', { email: EMAIL, password: PASSWORD });
 		expect(login.status).toBe(303);
-		expect(login.location).toBe('/dashboard/kvallsstugan');
+		expect(login.location).toBe('/dashboard');
 		expect(visitor.hasSession()).toBe(true);
 		expect(visitor.jar.has(SIGN_UP_COMPLETED_COOKIE)).toBe(false);
 		expect(conversionMarked((await visitor.request('/dashboard/kvallsstugan')).html)).toBe(false);

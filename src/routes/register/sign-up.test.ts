@@ -97,7 +97,7 @@ describe('GA4 sign_up efter registrering', () => {
 
 		await expect(actions.default(event as never)).rejects.toMatchObject({
 			status: 303,
-			location: '/dashboard/kvallsstugan'
+			location: '/dashboard'
 		});
 
 		expect(event.cookies.set).toHaveBeenCalledTimes(1);
@@ -127,15 +127,14 @@ describe('GA4 sign_up efter registrering', () => {
 		expect(event.cookies.set).not.toHaveBeenCalled();
 	});
 
-	// Startsidans Kvällstugan-CTA går till /login?redirect=/dashboard/kvallsstugan.
-	// Den som saknar konto och väljer "Registrera dig" hamnade tidigare på
-	// /dashboard, eftersom registreringen alltid skickade dit.
-	it('för registreringen vidare till målet som följde med från inloggningen', async () => {
+	// Gamla Kvällstugan-länkar (?redirect=/dashboard/kvallsstugan) ska efter
+	// fas 2 landa på den enkla dashboarden, inte i stugan.
+	it('skickar gamla Kvällsstugan-return till dashboarden efter registrering', async () => {
 		const event = registrationEvent({ search: '?redirect=%2Fdashboard%2Fkvallsstugan' });
 
 		await expect(actions.default(event as never)).rejects.toMatchObject({
 			status: 303,
-			location: '/dashboard/kvallsstugan'
+			location: '/dashboard'
 		});
 	});
 
@@ -143,7 +142,7 @@ describe('GA4 sign_up efter registrering', () => {
 		for (const search of ['?redirect=https%3A%2F%2Fevil.tld', '?redirect=%2F%2Fevil.tld']) {
 			await expect(actions.default(registrationEvent({ search }) as never)).rejects.toMatchObject({
 				status: 303,
-				location: '/dashboard/kvallsstugan'
+				location: '/dashboard'
 			});
 		}
 	});
@@ -156,7 +155,7 @@ describe('GA4 sign_up efter registrering', () => {
 
 		await expect(actions.default(event as never)).rejects.toMatchObject({
 			status: 303,
-			location: '/login?redirect=%2Fdashboard%2Fkvallsstugan'
+			location: '/login?redirect=%2Fdashboard'
 		});
 	});
 

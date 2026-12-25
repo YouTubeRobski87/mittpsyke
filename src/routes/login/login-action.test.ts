@@ -56,7 +56,7 @@ describe('inloggningsåtgärden efter runtime-uppdatering', () => {
 		const { event, signInWithPassword } = loginEvent(
 			'synthetic@example.invalid', 'fixture-password', null, 'https://example.invalid/elsewhere'
 		);
-		await expect(loginAction(event)).rejects.toMatchObject({ status: 303, location: '/dashboard/kvallsstugan' });
+		await expect(loginAction(event)).rejects.toMatchObject({ status: 303, location: '/dashboard' });
 		expect(signInWithPassword).toHaveBeenCalledOnce();
 	});
 });

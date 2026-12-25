@@ -18,6 +18,12 @@ describe('Google OAuth redirect origin', () => {
 		expect(canUseGoogleOAuth('https://www.mittpsyke.se')).toBe(false);
 	});
 
+	it('defaults the OAuth callback to the simple dashboard, not Kvällsstugan', () => {
+		expect(getStableOAuthCallbackUrl()).toBe(
+			'https://mittpsyke.se/auth/callback?next=%2Fdashboard'
+		);
+	});
+
 	it('builds the dashboard callback from the canonical production origin', () => {
 		expect(getStableOAuthCallbackUrl('/dashboard')).toBe(
 			'https://mittpsyke.se/auth/callback?next=%2Fdashboard'
