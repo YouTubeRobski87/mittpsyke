@@ -57,16 +57,18 @@ describe('inloggad dagbok: ingång till guidad incheckning', () => {
 	});
 
 	// Sidokolumnen räknar inte längre inlägg eller visar milstolpar
-	// (värdegranskningen, förslag 3). Kalendern finns kvar.
+	// (värdegranskningen, förslag 3). Kalendern togs bort i renodlingen
+	// 2027; inläggslistan visas alltid ofiltrerad.
 	it('sidokolumnen har varken veckoräknare eller milstolpar', () => {
-		const side = source.slice(source.indexOf('<aside class="diary-side">'));
 
 		expect(source).not.toContain('inlägg senaste 7 dagarna');
 		expect(source).not.toContain('weeklyEntryCount');
 		expect(source).not.toContain('countEntriesThisWeek');
 		expect(source).not.toContain('Denna vecka');
 		expect(source).not.toContain('diary-milestones-panel');
-		expect(side).toContain('<DiaryCalendar');
+		expect(source).not.toContain('<DiaryCalendar');
+		expect(source).not.toContain('calendarFilterDate');
+		expect(source).not.toContain('diary-side');
 	});
 
 	// Startpanelen ska ligga först i huvudkolumnen, före den kompakta vägen till Återblick.
