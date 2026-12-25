@@ -52,8 +52,6 @@ type EventName =
 	| 'signup_completed'
 	| 'first_diary_entry'
 	| 'click_dagbok_cta'
-	| 'horoscope_cta_clicked'
-	| 'diary_page_opened_from_horoscope'
 	| 'hero_cta_primary_click'
 	| 'hero_cta_secondary_click'
 	| 'view_chat_nudge'
@@ -832,14 +830,6 @@ export function trackFirstDiaryEntry(params?: { hasMood?: boolean; tagCount?: nu
 
 export function trackDagbokCtaClick() {
 	trackEvent('click_dagbok_cta');
-}
-
-export function trackDiaryPageOpenedFromHoroscope() {
-	trackEvent('diary_page_opened_from_horoscope');
-}
-
-export function trackHoroscopeCTAClick() {
-	trackEvent('horoscope_cta_clicked');
 }
 
 export function trackHeroCTAPrimaryClick() {

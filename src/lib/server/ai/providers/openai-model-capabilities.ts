@@ -50,6 +50,12 @@ export const OPENAI_TEXT_MODEL_CAPABILITIES: Readonly<Record<string, OpenAITextM
 	'gpt-5.4-2026-03-05': GPT_5_4
 };
 
+/**
+ * Används bara när OPENAI_CHAT_MODEL saknas. Samma modell som i drift, så att en
+ * borttagen variabel inte byter till en modell som inte är prövad i MittPsyke.
+ */
+export const DEFAULT_OPENAI_TEXT_MODEL = 'gpt-5.4';
+
 // Modell-ID:n är korta identifierare. Allt annat (blanksteg, citattecken,
 // kontrolltecken) är ett felinklistrat värde, inte en modell.
 const MODEL_ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,99}$/i;

@@ -9,4 +9,5 @@ export function createdAccountFromSignUp(user: { identities?: unknown[] } | null
 
 // This is a short-lived, one-time handoff from the server-confirmed sign-up
 // action to the browser analytics helper. It contains no personal data.
-export const SIGN_UP_COMPLETED_COOKIE = 'mittpsyke:sign-up-completed';
+// Kolon är inte tillåtet i kaknamn: kakbiblioteket kastar då ett fel (500).
+export const SIGN_UP_COMPLETED_COOKIE = 'mittpsyke_sign_up_completed';

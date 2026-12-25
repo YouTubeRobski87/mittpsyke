@@ -20,6 +20,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Kör migrationen mot en tillfällig PostgreSQL på byggmaskinen. Rör ingen
+      # annan databas och behöver inga hemligheter.
+      - name: AI cost guard database test
+        run: npm run test:ai-quota-db
       - name: AI Evaluation Suite
         run: npm run ai:eval
         env:
