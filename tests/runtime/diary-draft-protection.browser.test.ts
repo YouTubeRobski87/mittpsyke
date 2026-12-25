@@ -557,9 +557,10 @@ it.each([
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 
 		// Kvällstugans CTA på startsidan är borttagen (renodling fas 2).
-		// Den gamla adressen redirectar till översikten, som i sin tur
-		// skickar utloggade till inloggningen med översikten som mål.
-		await page.goto('/dashboard/kvallsstugan', { waitUntil: 'commit', timeout: 30000 });
+		// Översikten skickar utloggade till inloggningen med översikten
+		// som mål. (Den gamla adressens redirect bor i hooks.server, som
+		// den här fixturen ersätter, så den testas i hooks.server.test.)
+		await page.goto('/dashboard', { waitUntil: 'commit', timeout: 30000 });
 		await page.waitForURL(
 			url => url.pathname === '/login' && url.searchParams.get('redirect') === '/dashboard',
 			{ waitUntil: 'commit', timeout: 30000 }
