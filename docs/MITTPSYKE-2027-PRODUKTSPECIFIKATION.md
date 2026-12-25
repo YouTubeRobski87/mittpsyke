@@ -1,0 +1,287 @@
+# MittPsyke 2027 – Produktspecifikation
+
+**Status:** Godkänd av Robban 2026-12-25 kl. 21.00 som gemensam produktreferens för Claude, Codex och andra arbetssessioner.
+**Senast uppdaterad:** 2026-12-25 kl. 21 (svensk tid).
+**Kontrollerad mot:** `main` @ `f551d38` (Merge PR #277, 2026-12-25 19:04), `AGENTS.md`, `docs/NORTH_STAR.md`, GitHub REST API (PR-status) samt publicerad HTML på mittpsyke.se 2026-12-25 19:21.
+**Plats:** `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md`, länkad från `AGENTS.md` och `docs/NORTH_STAR.md`.
+
+## Statusmarkering
+
+Varje förändring markeras med den högsta nivå som är **belagd**:
+
+| Nivå | Betydelse |
+|---|---|
+| **Beslutad** | Godkänd av Robban, inte påbörjad eller inte påvisad i kod. |
+| **Implementerad** | Finns i en gren eller öppen PR, inte i `main`. |
+| **Mergad** | Finns i `main` (kontrollerat med `git merge-base --is-ancestor`). |
+| **Driftsatt** | Render har driftsatt commit som innehåller ändringen. |
+| **Produktionsverifierad** | Kontrollerad i publicerad HTML eller inloggad vy på mittpsyke.se. |
+
+Ingen ändring får anges med högre nivå än vad som har kontrollerats. Uppgifter som enbart bygger på en sessions egen rapport märks *enligt rapport*.
+
+## Förhållande till befintlig dokumentation
+
+- **`AGENTS.md`** gäller fullt ut, inklusive "Gör inga automatiska commits eller pushar" och kraven på mobil, tangentbord, fokus och kontrast vid UI-ändringar. Detta dokument lägger till produktbeslut; det ersätter inga arbetsregler.
+- **`docs/NORTH_STAR.md`** är samordnad med detta dokument (2026-12-25): spelvärldens beskrivningar är borttagna och principerna "välj alltid den lugnaste lösningen", "verktyget tjänar tillståndet", "ingen skuld" och "inga belöningar" gäller oförändrat. **Vid motstridighet gäller detta dokument** för produktomfattning, navigation och design; NORTH_STAR för ton och grundprinciper.
+- **`docs/references/`** är historik för spelvärlden. Primär visuell referens för inloggade ytor är `docs/design/min-sida-koncept.png`.
+- **`docs/COMPANION_SYSTEM.md`, `docs/COMPANION_WORLD.md`, `docs/COMPANION_FRIEND_ASSETS.md`, `docs/veranda-asset-spec.md`, `docs/sovlage-asset-spec.md`** är historik, inte riktning.
+- **SEO-status 2026-12-14 v4** är fortfarande underlag för SEO, men avsnitt 11 här har företräde där de skiljer sig.
+
+---
+
+## 1. Produktvision 2027
+
+**Beslutad.**
+
+MittPsyke hjälper användaren att förstå sina tankar och sitt mående genom dagbok, samtalsstöd med AI och personlig reflektion. Tjänsten är inte ett spel, ett prestationssystem eller en virtuell värld.
+
+- Färre funktioner, högre kvalitet.
+- Lugn, professionell och lättbegriplig.
+- Fyra huvudingångar: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd.
+- Gäster kan skriva och chatta utan konto. Ingen tvingad registrering.
+- MittPsyke är inte vård, diagnos, behandling eller akuthjälp.
+- Inga nya funktioner under renodlingen och navigationsarbetet.
+
+## 2. Renodlingen och avvecklade funktioner
+
+### Avvecklas helt
+
+| Funktion | Status | Belägg |
+|---|---|---|
+| Dagbokskalendern (`DiaryCalendar`) | **Mergad** | PR #271 |
+| Kvällsincheckningen | **Mergad** | PR #273 |
+| Min plats, stugscen, världsstadier och växande landskap i Återblick | **Mergad** | PR #272, #275 |
+| Veckonärvaro | **Mergad** (del) | PR #276; RPC-delen i PR #281 är inte i `main` |
+| Oanvända scenbilder | **Mergad** | PR #277 |
+| Besökare och relationsnivåer | **Beslutad**; borttagning ej verifierad i denna kontroll | NORTH_STAR, beslut 2026-12-25 |
+| Kvällstugan / Mitt Hem som plats | **Delvis mergad.** `/dashboard/kvallsstugan` omdirigeras till `/dashboard` (`src/hooks.server.ts`). Texter kvar, se nedan. | |
+| Belöningar, upplåsningar, milstolpar, aktivitetsbaserad mekanik | **Beslutad**; slutlig inventering kvarstår | |
+| Föränderliga landskap och årstider som spelmekanik | **Beslutad**; slutlig inventering kvarstår | |
+
+### Behålls
+
+- Balder som liten **statisk** figur, endast vid rubriken i Återblick. Ingen animation kopplad till tid, årstid, närvaro eller mående.
+- Historisk användardata, samtycke, export och kontoradering (se avsnitt 10).
+
+### Kända kvarvarande referenser i `main` @ `f551d38`
+
+| Fil | Innehåll |
+|---|---|
+| `src/routes/+page.svelte` | "Mitt Hem samlar det du har sparat", "Balder … finns med i Mitt Hem" |
+| `src/routes/sa-fungerar-mittpsyke/+page.svelte` | "se Framsteg", "Han finns med i Mitt Hem", "följer tiden, årstiden och platsen" |
+| `src/lib/components/home/CabinProof.svelte`, `SignedInHome.svelte`, `PortalSubnav.svelte`, `WorldColoringExercise.svelte` | Mitt Hem / Kvällstugan |
+| `src/routes/register`, `aterstall-losenord`, `spegelvattnet`, `om-mittpsyke`, `dashboard` | Mitt Hem / Kvällstugan |
+
+Antal filer i `src` med träff: Mitt Hem 14, Min plats 3, Kvällstugan 27, kvallsstugan 12, Kvällsincheckning 4, Framsteg 60 (många av Framsteg-träffarna är route-namnet `/framsteg`, som ska behållas). Sök på både produktnamnet **Kvällstugan** och route-stavningen `kvallsstugan`; felstavningen med dubbelt s i synlig text förbjuds redan av `src/lib/bear-only-companion.test.ts`. Samma referenser är **produktionsverifierade** på startsidan och `/sa-fungerar-mittpsyke`.
+
+## 3. PR:er och verifierad leveransstatus
+
+Kontrollerat 2026-12-25 kl. 21 mot `origin/main` @ `f551d38`. Driftsättning på Render och produktion är **inte** kontrollerade för enskilda PR:er.
+
+| PR | Innehåll | Nivå |
+|---|---|---|
+| #271 | Ta bort dagbokskalendern | Mergad |
+| #272 | Ta bort Min plats | Mergad |
+| #273 | Ta bort kvällsincheckningen | Mergad |
+| #274 | Min plats och spelmekanik ur Återblick | **Stängd utan merge** (ersatt av #275) |
+| #275 | Återblick utan Min plats (fas 2) | Mergad |
+| #276 | Veckonärvaro av | Mergad |
+| #277 | Oanvända scenbilder | Mergad |
+| #278 | Ta bort jspdf och adapter-static | Implementerad – **öppen utkast-PR**, mergeable |
+| #279 | Ta bort oanvänd endpoint för följeslagarens dagliga fråga | Implementerad – **öppen utkast-PR**, mergeable |
+| #280 | Komplettera kontoexporten med svaren på Återblicks frågekort | Implementerad – **öppen utkast-PR**, mergeable |
+| #281 | Förslag (ej körd migration): dra in rätten att registrera veckonärvaro | Implementerad – **öppen utkast-PR**; innehåller databasändring som kräver separat godkännande |
+
+Status kontrollerad via GitHub REST API 2026-12-25 kl. 21. #278–281 är skapade av parallella sessioner; samordna innan nytt arbete påbörjas i samma filer.
+
+Andra öppna PR:er som berör renodlingen: **#224** (bildoptimering för björnen i Mitt Hem, Återblick och Kvällstugan) avser avvecklade ytor och bör stängas eller göras om.
+
+## 4. Min sida och de fyra huvudingångarna
+
+**Beslutad.** Inte implementerad.
+
+- **Översikt byter namn till Min sida.** Ny etikett, samma route: `/dashboard`. Återanvänd befintlig dashboard; bygg inget parallellt dashboardsystem.
+- Rubrik (H1): **En plats för dina tankar.**
+- Underrubrik: **Skriv, reflektera och hitta stöd i din egen takt.**
+- Fyra jämnstora navigationskort, 2 × 2 på större skärmar, en kolumn på små:
+
+| Kort | Undertext | Ikon | Mål (befintligt) |
+|---|---|---|---|
+| Min dagbok | Sätt ord på dina tankar. | Öppen bok | `/dagbok` |
+| Samtalsstöd med AI | Samtala med AI. | Pratbubbla | `/chat` |
+| Återblick | Reflektion och insikter. | **Bok med bokmärke** (inte stapeldiagram) | `/framsteg` |
+| Hitta stöd | Guider och mänskligt stöd. | Hjärta/hand | Befintlig stöd- och guidesida – verifieras i kod |
+
+- Längst ner: **Integritet och trygghet** (länk till befintlig integritetsinformation). **Inget kugghjul.**
+- **Ingen Balder** på Min sida.
+- Inga välkomsttexter utöver rubrik och underrubrik, inga dekorativa landskapsbilder, inga dubblerade navigationsval.
+- "Samtalsstöd med AI" är det konsekventa namnet i navigation och på Min sida. Befintliga URL:er och sidtitlar för SEO-landningssidor ändras inte.
+
+## 5. Designreferens: `min-sida-koncept.png`
+
+**Beslutad.** Primär visuell referens: `docs/design/min-sida-koncept.png` (749 × 475 px, beskuren ur Robbans skärmdump av konceptet).
+
+Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, typografi, proportioner, rundade hörn, luft och minimalistisk header.
+
+**Bindande undantag från bilden:**
+
+1. Akut hjälp är synlig i headern, även på mobil, utan att en meny öppnas. Bilden saknar akutstöd.
+2. Inget kugghjul i sidfoten. Inställningar och konto ligger i profilmenyn.
+3. MittPsykes befintliga logotyp, inte hjärtikonen i bilden.
+4. Återblick-ikonen är en bok med bokmärke.
+5. WCAG 2.2 AA går före bildlikhet. Kortens undertexter har i bilden troligen för låg kontrast och ska justeras om mätningen visar det.
+6. Använd befintliga designtokens (`docs/DESIGN_SYSTEM.md`, theme-color `#11151d`). Ingen ny palett.
+
+## 6. Navigation och responsiv header
+
+**Beslutad.** Inte implementerad.
+
+### Inloggad header
+
+- MittPsyke-logotyp – länkar till Min sida (`/dashboard`) för inloggade.
+- Min sida.
+- **Akut hjälp** – alltid synlig textetikett.
+- Hamburgermeny – innehåller exakt: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd.
+- Profilmeny – inställningar och kontohantering.
+
+### Responsivt
+
+- 320–375 px: texten "Min sida" döljs; logotypen länkar dit.
+- Akut hjälp behåller alltid synlig text.
+- Klickytor minst 44 × 44 px.
+- Ingen horisontell overflow vid 320 px.
+
+### Publik header och startsida
+
+- Publik startsida anpassas till den renodlade tjänsten; referenser till Mitt Hem, Min plats och spelvärlden tas bort.
+- Gäster kan fortfarande skriva och chatta utan konto.
+- Den publika navigationen ändras endast så långt som krävs för konsekventa namn (avsnitt 4).
+
+## 7. Återblick och Mina reflektioner
+
+**Delvis mergad** (Min plats och spelmekanik borta via #275). Övrigt **beslutat**.
+
+- URL: `/framsteg` behålls. Synlig rubrik: **Återblick**.
+- Vyer: **Mina insikter** (standard), **Humör och mönster**, **Min utveckling**.
+- Periodval: **30 dagar, 3 månader, 6 månader**.
+- **Mina reflektioner** nås via en tydlig länk inom Återblick, till befintlig `/dashboard/reflektioner`. Ingen reflektionsfunktion får försvinna.
+- Balder: liten statisk figur bredvid rubriken.
+- Läsbarhet, lugna färger, tydlig hierarki, mobilanpassning. Ingen spelmekanik eller prestationsbaserad design.
+
+## 8. Tillgänglighetskrav
+
+**Beslutad.**
+
+- WCAG 2.2 AA på alla berörda ytor.
+- Kontrast **mäts** för text, ikoner och fokusmarkeringar mot faktisk bakgrund. Anta inte att den är godkänd.
+- Klickytor minst 44 × 44 px.
+- Full tangentbordsnavigering i header, hamburgermeny, profilmeny och kort, med synligt fokus och logisk ordning.
+- Menyer har korrekta ARIA-attribut, stängs med Escape och återför fokus.
+- En H1 per sida. Ikoner är dekorativa (`aria-hidden`) när texten bär betydelsen.
+- Ingen layoutförskjutning när menyer öppnas.
+
+## 9. Akutstöd och AI-säkerhet
+
+**Beslutad.** Inte implementerad.
+
+- Etikett: **Akut hjälp**.
+- Innehåll: 112, Mind Självmordslinjen 90101, 1177 (och Stödlinjer.se).
+- Nås med **ett klick**, oberoende av AI, inloggning och hamburgermeny.
+- Ingen ny stödfunktion.
+
+**Beslut 2026-12-25:** Akut hjälp i headern öppnar en **tillgänglig panel** som återanvänder befintlig akutinformation (i dag i sidfotens kolumn "Vid akut läge" i `src/routes/+layout.svelte` och i `HomeSafetyStrip.svelte`). Krav:
+
+- Informationen är statisk i koden och fungerar utan AI, inloggning och externa API-anrop.
+- Kontaktuppgifter och länkar verifieras mot officiella källor innan panelen levereras.
+- Panelen fungerar med tangentbord, skärmläsare och mobil: dialogroll med tillgängligt namn, fokus flyttas in vid öppning och tillbaka vid stängning, stängs med Escape och med en synlig stängknapp.
+- Ingen ny stödtjänst, ingen datainsamling och ingen spårning av öppningar.
+
+AI-säkerhet:
+
+- AI-säkerhetsregler, krisflöde och skydd mot upprepat bekräftelsesökande ändras inte (`AGENTS.md`, `docs/AI_GUIDELINES.md`).
+- Tydlig information om att AI-samtalsstödet inte ersätter vård behålls i chatten och på berörda sidor.
+- Inga betalda AI-anrop i test. Mockad adapter.
+
+## 10. Integritet, historiska användardata, export och kontoradering
+
+**Beslutad.**
+
+- Ingen ny datainsamling, ingen ny spårning.
+- Inga destruktiva databasmigrationer. Tabeller för avvecklade funktioner (värld, kvällsincheckning, veckonärvaro med flera) ligger kvar.
+- **Kontoradering ska bevisligen fortsätta radera data i tabeller för avvecklade funktioner**, även när koden som skrev till dem har tagits bort. Ett test ska visa detta.
+- **Export ska fortsätta innehålla** användarens historiska data från avvecklade funktioner, i begriplig form (jämför PR #280).
+- Samtyckesflöden ändras inte.
+- Integritetsrelaterad copy ändras endast efter verifiering av faktisk implementation (`AGENTS.md`).
+
+## 11. SEO och stabila URL:er
+
+**Beslutad.**
+
+- Inga URL:er byter namn. Bland annat `/dashboard`, `/framsteg`, `/dashboard/reflektioner`, `/chat`, `/dagbok` behålls.
+- Borttagna routes listas med beslut: **301** (med mål) eller **410**. Inga 404 för adresser som funnits i sitemap eller i Android-appen (Capacitor). Befintligt: `/dashboard/kvallsstugan` → `/dashboard` (301).
+- Inga nya landningssidor. `/ai-samtalsstod-online` och `/premium` rörs inte.
+- Publika texter och metadata som beskriver avvecklade funktioner uppdateras, särskilt startsidan och `/sa-fungerar-mittpsyke` (text, meta description, og:title/twitter:title, som i dag är layoutens standardtext).
+- `llms.txt` och JSON-LD hålls i överensstämmelse med produkten. Nuläge (**produktionsverifierat** 2026-12-25): `llms.txt` säger Återblick; startsidan har `@graph` med WebSite, Organization och WebApplication. `WebApplication.url` saknar avslutande snedstreck.
+- Inga massomskrivningar av titlar eller innehåll utan belägg från Search Console.
+
+## 12. Testkrav och acceptanskriterier
+
+### Alltid
+
+- `npm run check`, `npm run build`, full CI och relevanta webbläsartester gröna.
+- Inga tester försvagas eller tas bort för att få grön CI. Tester för borttagen funktionalitet tas bort tillsammans med funktionen, och det redovisas.
+- CI: högst en omkörning. Fallerande tester namnges per körning. Faller samma test två gånger: stoppa och rapportera.
+- Syntetiska testkonton **endast i lokal testmiljö**. Inga nya testkonton i produktion. Inga riktiga användaruppgifter i tester, skärmbilder eller rapporter.
+
+### Acceptanskriterier – navigation och Min sida
+
+1. `/dashboard` visar rubrik, underrubrik och exakt fyra kort enligt avsnitt 4; korten leder till befintliga funktioner.
+2. Inloggad header innehåller logotyp, Min sida, Akut hjälp, hamburgermeny och profilmeny – inget annat.
+3. Akut hjälp är synlig utan menyinteraktion vid 320, 375, 768 och 1440 px.
+4. Ingen horisontell overflow vid 320 px.
+5. Alla klickytor ≥ 44 × 44 px.
+6. Uppmätt kontrast klarar WCAG 2.2 AA för all text och alla ikoner; mätvärden redovisas.
+7. Tangentbordsnavigering fungerar genom hela headern, menyerna och korten med synligt fokus.
+8. Inget kugghjul i sidfoten; inställningar nås från profilmenyn.
+9. Ingen Balder på Min sida.
+10. Mina reflektioner nås från Återblick.
+11. Inga sökträffar på Mitt Hem, Min plats, Kvällstugan eller Kvällsincheckning i synlig text.
+12. Inga URL-ändringar; omdirigeringar för borttagna routes fungerar.
+13. Kontoradering och export täcker data från avvecklade funktioner (test).
+14. Skärmbilder före/efter vid 320, 375, 768 och 1440 px, bredvid `min-sida-koncept.png`, tagna med syntetiskt testkonto.
+
+## 13. Arbetsregler, leveransordning och godkännandekrav
+
+### Arbetsregler
+
+- Följ `AGENTS.md`. Inga automatiska commits eller pushar utöver vad Robban uttryckligen godkänner för en given uppgift.
+- Kontrollera aktuell `main` och öppna PR:er innan arbete påbörjas. Samordna med parallella sessioner; skapa inga konkurrerande implementationer.
+- Skydda befintliga lokala ändringar. Arbeta i isolerade grenar.
+- Kontrollera beroenden innan kod och bilder tas bort, inklusive Capacitor-bygget och redaktionellt innehåll i databasen.
+- Ändra inga Render-inställningar utan godkännande.
+- Inga egna funktioner eller dekorativa komponenter utanför godkänd omfattning.
+
+### Leveransordning
+
+| Steg | Innehåll | Förutsättning |
+|---|---|---|
+| **D0** | Lägg in detta dokument i repot, länka från `AGENTS.md`, uppdatera `NORTH_STAR.md` så att den inte motsäger avsnitt 1–2. | Robbans godkännande av dokumentet. |
+| **B (pågår)** | Avveckling av spelvärlden: PR #278–281 färdigställs; kvarvarande texter (avsnitt 2) tas bort; omdirigeringar; radering/export-test. | – |
+| **Verifiering** | Avvecklingen mergad **och** driftsatt; publika och inloggade ytor kontrollerade i produktion. | B klar. |
+| **C** | Navigation, header, akutpanel och Min sida i en separat PR. | Verifiering klar. Konceptbilden finns i `docs/design/`. |
+| **D** | Återblick: Mina reflektioner-länk och statisk Balder. | Kan göras i C eller separat. |
+| **E** | Slutrapport och oberoende bedömning 1–10 per område, endast för driftsatta och verifierade förändringar. | C och D driftsatta. |
+
+### Godkännande
+
+- Varje PR kräver grön obligatorisk CI och Robbans uttryckliga godkännande före merge.
+- Steg C kräver dessutom Robbans **visuella godkännande** av förhandsgranskningen före merge.
+- Ingen driftsättning utan godkänd merge.
+
+---
+
+## Öppna beslut och blockerare
+
+1. ~~Destination för Akut hjälp~~ – beslutad 2026-12-25: tillgänglig panel (avsnitt 9).
+2. **Merge av PR #278–281** kräver Robbans godkännande; #281 innehåller en databasändring. Blockerar verifieringen före steg C.
+3. **Målsida för kortet Hitta stöd** – ska verifieras i kod; ingen ny sida.
