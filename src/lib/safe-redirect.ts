@@ -12,7 +12,7 @@
  */
 const DEFAULT_DESTINATION = '/dashboard';
 
-// Renodling 2027 fas 2: Kvällsstugan är inte längre ett return-mål efter
+// Renodling 2027 fas 2: Kvällstugan är inte längre ett return-mål efter
 // inloggning. Gamla länkar med ?redirect=/dashboard/kvallsstugan (t.ex.
 // från startsidan eller bokmärken) landar på den enkla dashboarden i
 // stället, så avvecklingen av stugans gränssnitt inte kan stranda någon.
