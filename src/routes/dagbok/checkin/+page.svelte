@@ -19,7 +19,6 @@
 	import { DAILY_QUESTION_CONSENT_COPY } from '$lib/daily-question-consent-copy';
 	import MilestoneToast from '$lib/components/MilestoneToast.svelte';
 	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
-	import DiaryCalendar from '$lib/components/DiaryCalendar.svelte';
 	import LocalEntriesImportPrompt from '$lib/components/LocalEntriesImportPrompt.svelte';
 	import { confirmLocalTextSaved, type LocalDiaryEntry } from '$lib/diary-local-history';
 	import VideoRecorder from '$lib/components/VideoRecorder.svelte';
@@ -194,24 +193,11 @@
 	let hasHealthDataConsent = $state(false);
 	let currentPage = $state(1);
 
-	// Filtrerade inlägg baserat på valt kalenderdatum
-	let filteredEntries = $derived.by(() => {
-		if (!calendarFilterDate) return entries;
-		return entries.filter((entry) => {
-			if (!entry.created_at) return false;
-			const d = new Date(entry.created_at);
-			if (Number.isNaN(d.getTime())) return false;
-			const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-			return key === calendarFilterDate;
-		});
-	});
-	let totalEntries = $derived(filteredEntries.length);
+	let totalEntries = $derived(entries.length);
 	let totalPages = $derived(Math.ceil(totalEntries / entriesPerPage));
 	let startIndex = $derived((currentPage - 1) * entriesPerPage);
 	let endIndex = $derived(Math.min(startIndex + entriesPerPage, totalEntries));
-	let paginatedEntries = $derived(filteredEntries.slice(startIndex, endIndex));
-	// Kalenderfilter: YYYY-MM-DD eller null för att visa alla inlägg
-	let calendarFilterDate = $state<string | null>(null);
+	let paginatedEntries = $derived(entries.slice(startIndex, endIndex));
 
 	// Bilduppladdning för nytt inlägg
 	let draftImageUrl = $state<string | null>(null);
@@ -340,7 +326,6 @@
 			if (separate) scrollIntoViewWithMotionPreference(separate, { block: 'start' });
 			return;
 		}
-		calendarFilterDate = null;
 		currentPage = targetPage;
 		expandedEntryId = entryId;
 		await tick();
@@ -1008,15 +993,6 @@
 		heading.scrollIntoView({ block: 'start', behavior: 'instant' });
 	}
 
-	// Kallas från DiaryCalendar när användaren klickar ett datum
-	function handleCalendarDaySelect(dateKey: string | null) {
-		calendarFilterDate = dateKey;
-		currentPage = 1;
-		if (dateKey && typeof document !== 'undefined') {
-			const latestEntries = document.getElementById('senaste-inlagg');
-			if (latestEntries) scrollIntoViewWithMotionPreference(latestEntries, { block: 'start' });
-		}
-	}
 
 	async function persistUserConsent(consent: HealthConsentRecord) {
 		const {
@@ -1231,7 +1207,6 @@
 	}
 
 	async function openLatestEntries() {
-		calendarFilterDate = null;
 		currentPage = 1;
 		await tick();
 		if (typeof document !== 'undefined') {
@@ -2042,14 +2017,7 @@
 					{:else}
 						<div class="diary-flow" id="senaste-inlagg">
 							<p class="flow-heading auth-muted" tabindex="-1" use:focusRecentEntries>
-								{#if calendarFilterDate}
-									Inlägg för {new Date(calendarFilterDate + 'T00:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })}
-									<button type="button" class="cal-inline-clear" onclick={() => { calendarFilterDate = null; currentPage = 1; }}>
-										× Visa alla
-									</button>
-								{:else}
-									Senaste och äldre inlägg
-								{/if}
+								Senaste och äldre inlägg
 							</p>
 							<div class="diary-entries">
 								{#each paginatedEntries as entry (entry.id)}
@@ -2259,7 +2227,7 @@
 									</div>
 								</div>
 							{/if}
-							{#if hasMoreEntries && !calendarFilterDate}
+							{#if hasMoreEntries}
 								<button
 									type="button"
 									class="auth-button load-more-entries"
@@ -2273,11 +2241,6 @@
 					{/if}
 				</div>
 
-				<aside class="diary-side">
-					<div class="diary-side-calendar">
-						<DiaryCalendar entries={entries} onDaySelect={handleCalendarDaySelect} />
-					</div>
-				</aside>
 			</div>
 		</div>
 		{/if}
@@ -2992,13 +2955,6 @@
 		color: hsl(214 88% 80%);
 	}
 
-	.diary-side {
-		display: grid;
-		gap: 0.85rem;
-		min-width: 0;
-		order: 0;
-	}
-
 	.diary-input {
 		width: 100%;
 		margin-top: 0.8rem;
@@ -3246,22 +3202,6 @@
 		width: 100%;
 	}
 
-	/* ── Kalenderfilter-knapp i flow-heading ── */
-	.cal-inline-clear {
-		border: none;
-		background: transparent;
-		padding: 0 0 0 0.4rem;
-		font-size: inherit;
-		color: hsl(var(--muted-foreground));
-		text-decoration: underline;
-		text-underline-offset: 2px;
-		cursor: pointer;
-	}
-
-	.cal-inline-clear:hover {
-		color: hsl(var(--foreground));
-	}
-
 	/* ── Bilduppladdning i editor ── */
 	.image-upload-row {
 		padding: 0.65rem 1rem 0.75rem;
@@ -3357,78 +3297,6 @@
 		scroll-margin-top: 7rem;
 		margin: 0.1rem 0 0;
 		font-size: 0.82rem;
-	}
-
-	/* ── Kompakt kalender i sidebaren ── */
-	.diary-side-calendar {
-		position: relative;
-		width: 100%;
-		min-width: 0;
-		max-width: 100%;
-	}
-
-	.diary-side-calendar :global(.diary-calendar) {
-		position: static;
-		width: 100%;
-		max-width: 100%;
-		box-sizing: border-box;
-		overflow: hidden;
-		padding: 0.75rem;
-		gap: 0.5rem;
-	}
-
-	.diary-side-calendar :global(.cal-header) {
-		gap: 0.35rem;
-	}
-
-	.diary-side-calendar :global(.cal-month-label) {
-		font-size: 0.84rem;
-	}
-
-	.diary-side-calendar :global(.cal-month-count) {
-		font-size: 0.66rem;
-		padding: 0.08rem 0.38rem;
-	}
-
-	.diary-side-calendar :global(.cal-nav-btn) {
-		width: 1.7rem;
-		height: 1.7rem;
-	}
-
-	.diary-side-calendar :global(.cal-weekdays) {
-		gap: 0.1rem;
-	}
-
-	.diary-side-calendar :global(.cal-wd) {
-		font-size: 0.62rem;
-		padding-bottom: 0.1rem;
-	}
-
-	.diary-side-calendar :global(.cal-grid) {
-		gap: 0.12rem;
-	}
-
-	.diary-side-calendar :global(.cal-day) {
-		min-height: 1.7rem;
-		border-radius: 6px;
-	}
-
-	.diary-side-calendar :global(.cal-day-num) {
-		font-size: 0.72rem;
-	}
-
-	.diary-side-calendar :global(.cal-dot) {
-		width: 3px;
-		height: 3px;
-	}
-
-	.diary-side-calendar :global(.cal-filter-hint) {
-		font-size: 0.74rem;
-		gap: 0.3rem;
-	}
-
-	.diary-side-calendar :global(.cal-clear-btn) {
-		font-size: 0.74rem;
 	}
 
 	.diary-entries {
@@ -3863,8 +3731,7 @@
 		}
 
 		.diary-layout,
-		.diary-main,
-		.diary-side {
+		.diary-main {
 			gap: 0.55rem;
 		}
 
@@ -4051,10 +3918,6 @@
 			width: 100%;
 		}
 
-		:global(.diary-calendar) {
-			gap: 0.45rem;
-		}
-
 		.diary-entries {
 			gap: 0.8rem;
 		}
@@ -4069,12 +3932,6 @@
 	}
 
 	@media (min-width: 900px) {
-		.diary-layout {
-			grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-			align-items: start;
-			gap: 1.35rem;
-		}
-
 		.diary-path-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
@@ -4087,11 +3944,6 @@
 			grid-column: 1 / -1;
 		}
 
-		.diary-side {
-			order: 0;
-			position: sticky;
-			top: 1rem;
-		}
 	}
 
 	.diary-prompt-row {
