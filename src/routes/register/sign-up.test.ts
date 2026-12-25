@@ -129,7 +129,7 @@ describe('GA4 sign_up efter registrering', () => {
 
 	// Gamla Kvällstugan-länkar (?redirect=/dashboard/kvallsstugan) ska efter
 	// fas 2 landa på den enkla dashboarden, inte i stugan.
-	it('skickar gamla Kvällsstugan-return till dashboarden efter registrering', async () => {
+	it('skickar gamla Kvällstugan-return till dashboarden efter registrering', async () => {
 		const event = registrationEvent({ search: '?redirect=%2Fdashboard%2Fkvallsstugan' });
 
 		await expect(actions.default(event as never)).rejects.toMatchObject({
