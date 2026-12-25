@@ -60,6 +60,15 @@ export async function deleteAccountContent(client: SupabaseClient, userId: strin
 	const comprehensionRef = createComprehensionUserRef(userId);
 	if (!comprehensionRef) throw new Error('Kunde inte härleda pseudonym för frågekortssvaren.');
 
+	// Först av raderingarna, så att ett fel här stoppar innan något annat är borta.
+	const { error: comprehensionError } = await client
+		.from('framsteg_comprehension_responses')
+		.delete()
+		.eq('user_ref', comprehensionRef);
+	if (comprehensionError && !isMissingTableError(comprehensionError, 'framsteg_comprehension_responses')) {
+		throw new Error(`Kunde inte radera frågekortssvar: ${comprehensionError.message}`);
+	}
+
 	for (const bucket of ACCOUNT_STORAGE_BUCKETS) {
 		const paths = await listUserFiles(client, bucket, userId);
 		if (paths.length === 0) continue;
@@ -81,13 +90,5 @@ export async function deleteAccountContent(client: SupabaseClient, userId: strin
 	const { error: journalError } = await client.from('journal_entries').delete().eq('user_id', userId);
 	if (journalError && !isMissingTableError(journalError, 'journal_entries')) {
 		throw new Error(`Kunde inte radera äldre dagboksinlägg: ${journalError.message}`);
-	}
-
-	const { error: comprehensionError } = await client
-		.from('framsteg_comprehension_responses')
-		.delete()
-		.eq('user_ref', comprehensionRef);
-	if (comprehensionError && !isMissingTableError(comprehensionError, 'framsteg_comprehension_responses')) {
-		throw new Error(`Kunde inte radera frågekortssvar: ${comprehensionError.message}`);
 	}
 }

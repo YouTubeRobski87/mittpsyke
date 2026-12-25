@@ -16,6 +16,7 @@ function fakeClient(options: {
 	files?: Record<string, FileEntry[]>;
 	failOn?: string;
 	missingJournalTable?: boolean;
+	missingComprehensionTable?: boolean;
 }) {
 	const calls: Call[] = [];
 	const fail = (target: string) => (options.failOn === target ? { message: `fel i ${target}` } : null);
@@ -43,6 +44,9 @@ function fakeClient(options: {
 						async eq(column: string, value: string) {
 							calls.push({ kind: 'delete', target: table, detail: { column, value } });
 							if (table === 'journal_entries' && options.missingJournalTable) {
+								return { error: { code: '42P01', message: 'relation does not exist' } };
+							}
+							if (table === 'framsteg_comprehension_responses' && options.missingComprehensionTable) {
 								return { error: { code: '42P01', message: 'relation does not exist' } };
 							}
 							return { error: fail(`delete:${table}`) };
@@ -83,9 +87,16 @@ describe('deleteAccountContent', () => {
 		expect(calls).toEqual([]);
 	});
 
-	it('stoppar raderingen om frågekortssvaren inte kan tas bort', async () => {
-		const { client } = fakeClient({ failOn: 'delete:framsteg_comprehension_responses' });
+	it('raderar frågekortssvaren först, så att ett fel där inte ger en halv radering', async () => {
+		const { client, calls } = fakeClient({ failOn: 'delete:framsteg_comprehension_responses' });
 		await expect(deleteAccountContent(client, USER)).rejects.toThrow(/frågekort/);
+		expect(calls.map((call) => call.target)).toEqual(['framsteg_comprehension_responses']);
+	});
+
+	it('tål att tabellen för frågekortssvar saknas och raderar resten', async () => {
+		const { client, calls } = fakeClient({ missingComprehensionTable: true });
+		await expect(deleteAccountContent(client, USER)).resolves.toBeUndefined();
+		expect(calls.map((call) => call.target)).toContain('conversations');
 	});
 
 	it('raderar sparade chattar, som annars blev kvar efter kontoradering', async () => {
