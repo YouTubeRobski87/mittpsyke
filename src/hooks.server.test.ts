@@ -19,28 +19,23 @@ function requestEvent(pathname: string) {
 	return { url: new URL(`http://localhost${pathname}`) } as never;
 }
 
-describe('legacyPathRedirects - gamla /dashboard', () => {
-	it('redirectar exakt /dashboard permanent till Kvällstugan', async () => {
-		const resolve = vi.fn(async () => new Response('unused'));
-
-		await expect(
-			legacyPathRedirects({ event: requestEvent('/dashboard'), resolve } as never)
-		).rejects.toMatchObject({
-			status: 301,
-			location: '/dashboard/kvallsstugan'
-		});
-		expect(resolve).not.toHaveBeenCalled();
+describe('legacyPathRedirects - /dashboard är en riktig sida (fas 2)', () => {
+	it('redirectar inte /dashboard längre - den enkla översikten renderas', async () => {
+		for (const pathname of ['/dashboard', '/dashboard/']) {
+			const resolve = vi.fn(async () => new Response('ok'));
+			const response = await legacyPathRedirects({ event: requestEvent(pathname), resolve } as never);
+			expect(resolve, pathname).toHaveBeenCalledTimes(1);
+			expect(await (response as Response).text(), pathname).toBe('ok');
+		}
+		expect(legacyPageRedirects['/dashboard']).toBeUndefined();
 	});
 
-	it('redirectar även med efterföljande slash, samma normalisering som /hem redan har', async () => {
+	it('redirectar /hem till dashboarden, inte Kvällstugan', async () => {
 		const resolve = vi.fn(async () => new Response('unused'));
-
 		await expect(
-			legacyPathRedirects({ event: requestEvent('/dashboard/'), resolve } as never)
-		).rejects.toMatchObject({
-			status: 301,
-			location: '/dashboard/kvallsstugan'
-		});
+			legacyPathRedirects({ event: requestEvent('/hem'), resolve } as never)
+		).rejects.toMatchObject({ status: 301, location: '/dashboard' });
+		expect(resolve).not.toHaveBeenCalled();
 	});
 
 	it('rör aldrig underroutes - de faller igenom till resolve() oförändrade', async () => {
@@ -55,22 +50,6 @@ describe('legacyPathRedirects - gamla /dashboard', () => {
 
 			expect(resolve, pathname).toHaveBeenCalledTimes(1);
 			expect(await (response as Response).text(), pathname).toBe('ok');
-		}
-	});
-
-	// Kärnan i skyddet: kartan slås upp mot exakt normaliserad pathname som
-	// objektnyckel - aldrig ett prefix eller startsWith-test - så en
-	// underroute kan per konstruktion aldrig matcha '/dashboard'-nyckeln.
-	it('kan aldrig fånga en underroute, oavsett vilken', () => {
-		expect(legacyPageRedirects['/dashboard']).toBe('/dashboard/kvallsstugan');
-
-		for (const pathname of [
-			'/dashboard/kvallsstugan',
-			'/dashboard/installningar',
-			'/dashboard/gemenskap',
-			'/dashboardx'
-		]) {
-			expect(legacyPageRedirects[pathname], pathname).toBeUndefined();
 		}
 	});
 });

@@ -43,7 +43,7 @@ describe('Kvällstugans navigation genom inloggning', () => {
 	it('återvänder efter lösenordsinloggning och kan ladda stugan utan loop', async () => {
 		const request = new Request('http://localhost/login', { method: 'POST', body: new URLSearchParams({ email: 'test@example.invalid', password: 'test-fixture' }) });
 		const event = { request, url: new URL(`http://localhost/login?redirect=${destination}`), locals: { supabase: { auth: { signInWithPassword: vi.fn(async () => ({ error: null })) } } } } as unknown as Parameters<NonNullable<typeof actions.default>>[0];
-		await expect(actions.default!(event)).rejects.toMatchObject({ status: 303, location: destination });
+		await expect(actions.default!(event)).rejects.toMatchObject({ status: 303, location: '/dashboard' });
 		await expect(load(cabinEvent(signedIn))).resolves.toBeDefined();
 	});
 
@@ -51,7 +51,7 @@ describe('Kvällstugans navigation genom inloggning', () => {
 		const url = new URL(getStableOAuthCallbackUrl(safeInternalRedirect(destination)));
 		url.searchParams.set('code', 'test-fixture');
 		const event = { url, locals: { supabase: { auth: { exchangeCodeForSession: vi.fn(async () => ({ error: null })) } } } } as unknown as Parameters<typeof GET>[0];
-		await expect(GET(event)).rejects.toMatchObject({ status: 303, location: destination });
+		await expect(GET(event)).rejects.toMatchObject({ status: 303, location: '/dashboard' });
 		await expect(load(cabinEvent(signedIn))).resolves.toBeDefined();
 	});
 });

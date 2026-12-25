@@ -10,7 +10,13 @@
  * Avvisas: absoluta URL:er, protokollrelativa (`//evil.tld`), backslash-varianter
  * som vissa webbläsare normaliserar till `//`, och kontrolltecken.
  */
-const DEFAULT_DESTINATION = '/dashboard/kvallsstugan';
+const DEFAULT_DESTINATION = '/dashboard';
+
+// Renodling 2027 fas 2: Kvällstugan är inte längre ett return-mål efter
+// inloggning. Gamla länkar med ?redirect=/dashboard/kvallsstugan (t.ex.
+// från startsidan eller bokmärken) landar på den enkla dashboarden i
+// stället, så avvecklingen av stugans gränssnitt inte kan stranda någon.
+const RETIRED_DESTINATIONS = ['/dashboard/kvallsstugan'];
 
 // Kontrolltecken (inkl. radbrytningar) hör inte hemma i en sökväg och kan
 // användas för injektion i Location-headern. Kontrolleras via teckenkod i
@@ -40,12 +46,15 @@ export function safeInternalRedirect(
 
 	if (hasControlCharacter(trimmed)) return fallback;
 
+	const pathname = trimmed.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+	if (RETIRED_DESTINATIONS.includes(pathname)) return DEFAULT_DESTINATION;
+
 	return trimmed;
 }
 
 /**
  * Bär en giltig ?redirect= vidare mellan inloggning och registrering, så att
- * den som skickades till /login från en skyddad sida (t.ex. Kvällstugan) och
+ * den som skickades till /login från en skyddad sida (t.ex. reflektioner) och
  * väljer "Registrera dig" hamnar på samma ställe efter att kontot skapats.
  * Ogiltiga värden tas bort i stället för att föras vidare.
  */

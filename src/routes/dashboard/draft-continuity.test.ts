@@ -32,11 +32,11 @@ describe('lokalt dagboksutkast efter registrering', () => {
 		expect(registerAction).not.toMatch(/from\(['"]diary['"]\)|\/api\/diary|writeDiaryDraft|clearDiaryDraft/);
 		// Utkastvägen bär ?redirect=/dagbok/checkin, så den som skapar konto från
 		// skrivytan kommer tillbaka till Dagboken. Utan parameter blir det
-		// fortfarande Kvällstugan.
+		// den enkla dashboarden (renodling 2027 fas 2).
 		expect(guestEntry).not.toContain('fromDiary');
 		expect(registerAction).toContain('throw redirect(303, safeInternalRedirect(redirectParam))');
 		expect(safeInternalRedirect(new URLSearchParams('').get('redirect'))).toBe(
-			'/dashboard/kvallsstugan'
+			'/dashboard'
 		);
 	});
 

@@ -81,6 +81,7 @@ const titleOnlyHead = new Set([
 	'/aterstall-losenord',
 	'/checkin',
 	'/dagars-avtryck/checkin',
+	'/dashboard',
 	'/dashboard/installningar',
 	'/dashboard/reflektioner',
 	'/dashboard/kvallsstugan',
@@ -93,6 +94,7 @@ const titleOnlyHead = new Set([
 ]);
 
 const privateRobotsHead = new Set([
+	'/dashboard',
 	'/dashboard/kvallsstugan',
 	'/dagbok/checkin',
 	'/framsteg',
