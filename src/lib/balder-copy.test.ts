@@ -5,10 +5,8 @@ import { describe, expect, it } from 'vitest';
 // Så presenteras Balder för nya besökare. Han är MittPsykes enda följeslagare
 // och en lugn närvaro i platsen - inte ett spel, en mätare eller en avatar.
 //
-// Kärntexten säger bara det som är sant i koden: Balders poser och rörelser
-// läser aldrig humörvärden. Den lovar däremot inte att han är helt opåverkad av
-// hur ofta man är här, eftersom små rörelser väger lite annorlunda efter
-// antalet besvarade dagar (companionBond) och han kan hälsa efter en frånvaro.
+// Kärntexten säger bara det som är sant i koden: Balder är en bild. Han läser
+// varken humörvärden, aktivitet eller frånvaro.
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8').replace(/\s+/g, ' ');
 
@@ -71,6 +69,6 @@ describe('det Balder-copyn aldrig får säga', () => {
 
 	it('hittar faktiskt Balder-copy att granska', () => {
 		const total = Object.values(PAGES).flatMap(balderCopy);
-		expect(total.length).toBeGreaterThanOrEqual(8);
+		expect(total.length).toBeGreaterThanOrEqual(6);
 	});
 });

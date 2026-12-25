@@ -2,7 +2,7 @@
 
 Användning (från repots rot):
 
-    python scripts/scene-relight.py              # alla faser
+    python scripts/scene-relight.py              # dag, den enda variant som används
     python scripts/scene-relight.py night        # bara natt
     python scripts/scene-relight.py morning      # bara morgon
     python scripts/scene-relight.py day          # bara dag
@@ -10,12 +10,10 @@ Användning (från repots rot):
 
 Kräver Pillow och numpy (`pip install pillow numpy`).
 
-Läser endast källbilderna i static/images/scenes/ (solnedgången):
-    progress-lake-bear.webp   (gäst, björnen inbakad)
-    progress-lake.webp        (inloggad, utan björn)
+Läser endast källbilden i static/images/scenes/ (solnedgången):
+    progress-lake.webp        (dagvarianten används på startsidan)
 
 och skriver, bredvid dem, för varje fas <fas>:
-    progress-lake-bear-<fas>.webp, -1200.webp, -800.webp
     progress-lake-<fas>.webp,      -1200.webp, -800.webp
 
 Varje fas är en egen funktion (relight_night, relight_morning, relight_day,
@@ -36,7 +34,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 SCENES = Path(__file__).resolve().parent.parent / "static" / "images" / "scenes"
-SOURCES = ("progress-lake-bear", "progress-lake")
+SOURCES = ("progress-lake",)
 W, H = 1672, 941
 # Samma storlekar som de befintliga responsiva varianterna.
 RESPONSIVE_SIZES = ((1200, 675), (800, 450))
@@ -332,7 +330,9 @@ def main(phases: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    requested = sys.argv[1:] or list(PHASES)
+    # Bara dagvarianten används. Övriga faser skrivs på begäran och ska då inte
+    # checkas in utan att något använder dem.
+    requested = sys.argv[1:] or ["day"]
     unknown = [phase for phase in requested if phase not in PHASES]
     if unknown:
         sys.exit(f"okänd fas: {', '.join(unknown)} (välj bland {', '.join(PHASES)})")

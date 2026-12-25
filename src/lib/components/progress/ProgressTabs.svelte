@@ -1,5 +1,5 @@
 <script lang="ts">
-	export type ProgressTab = 'place' | 'insights' | 'mood' | 'development';
+	export type ProgressTab = 'insights' | 'mood' | 'development';
 
 	let {
 		active,
@@ -10,7 +10,6 @@
 	} = $props();
 
 	const tabs = [
-		{ id: 'place', label: 'Min plats' },
 		{ id: 'insights', label: 'Mina insikter' },
 		{ id: 'mood', label: 'Humör och mönster' },
 		{ id: 'development', label: 'Min utveckling' }
@@ -53,18 +52,20 @@
 <style>
 	.progress-tabs {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.5rem;
 	}
 
 	button {
 		min-height: 44px;
-		padding: 0.55rem 0.4rem;
+		padding: 0.55rem 0.25rem;
 		border: 1px solid hsl(var(--border));
 		border-radius: 0.75rem;
 		background: hsl(var(--surface));
 		color: hsl(var(--foreground));
 		font: inherit;
+		/* Tre flikar i bredd ska rymmas även på 320 px. */
+		font-size: clamp(0.8rem, 3.6vw, 1rem);
 		cursor: pointer;
 	}
 
@@ -77,11 +78,5 @@
 	button:focus-visible {
 		outline: 2px solid currentColor;
 		outline-offset: 2px;
-	}
-
-	@media (min-width: 640px) {
-		.progress-tabs {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
 	}
 </style>

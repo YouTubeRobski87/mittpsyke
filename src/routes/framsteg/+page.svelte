@@ -8,8 +8,7 @@
 	import { page } from '$app/state';
 	import { LOAD_RETRY_LABEL, PROGRESS_LOAD_ERROR_MESSAGE, type LoadStatus } from '$lib/load-state';
 	import AccountTeaser from '$lib/components/AccountTeaser.svelte';
-	import CompanionPose from '$lib/components/CompanionPose.svelte';
-	import CompanionPresenceTracker from '$lib/components/CompanionPresenceTracker.svelte';
+	import CompanionAvatar from '$lib/components/CompanionAvatar.svelte';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
 	import type { HelpfulReminderState } from '$lib/progress-helpful-reminders';
 	import PeriodObservations from '$lib/components/progress/PeriodObservations.svelte';
@@ -27,69 +26,7 @@
 		withoutRecurringThemeInsight,
 		type RecurringTheme
 	} from '$lib/progress-recurring-themes';
-	import FramstegComprehensionCard from '$lib/components/progress/FramstegComprehensionCard.svelte';
 	import type { LighterDaysView } from '$lib/progress-lighter-days-types';
-	import AmbientWorld from '$lib/components/world/AmbientWorld.svelte';
-	import {
-		PROGRESS_CHRISTMAS_SCENE_SOURCES,
-		PROGRESS_COMPANION_SCENE_SOURCES,
-		PROGRESS_SCENE_SOURCES,
-		PROGRESS_SCENE_CROSSFADE_MS,
-		clearProgressSceneOutgoing,
-		completeProgressSceneTransition,
-		getProgressSceneBand,
-		getProgressSceneLabel,
-		placeProgressChristmasEffects,
-		prepareProgressSceneTransition,
-		type ProgressSceneBand,
-		type ProgressSceneTransitionState
-	} from '$lib/progressScene';
-	import {
-		COMPANION,
-		getProgressCompanionDayState,
-		getProgressCompanionSeason,
-		type ProgressCompanionDayState,
-		type ProgressCompanionSeason
-	} from '$lib/progressCompanion';
-	import type { CompanionId } from '$lib/companionPoseManifest';
-	import {
-		getProgressCabinPlacement,
-		getProgressCabinPlacementStyle,
-		getProgressCompanionPlacementStyle,
-		getProgressInitialSceneSpot,
-		getProgressSceneSpot,
-		getProgressSceneSpotById,
-		getProgressScenePose,
-		type ProgressCabinPlacement,
-		type ProgressSceneSpot
-	} from '$lib/progressCompanionPlacement';
-	import {
-		getProgressHumanPose,
-		getProgressHumanPosePlacementStyle,
-		getProgressInitialHumanPose,
-		type ProgressHumanPose
-	} from './progressHumanPose';
-	import { getGardenGrowthPoints, getLivingWorldScene, getGrowthLevel } from '$lib/worldScene';
-	import WorldMarks from '$lib/components/world/WorldMarks.svelte';
-	import WorldReturnTraces from '$lib/components/world/WorldReturnTraces.svelte';
-	import {
-		getWorldAbsenceBand,
-		resolveSessionWorldReturnTraces,
-		type WorldReturnTraceId
-	} from '$lib/world/returnTraces';
-	import {
-		buildWorldPresence,
-		getDaysSinceLastVisit,
-		getWorldGrowthLevel,
-		getWorldMarks,
-		getWorldReturnCopy,
-		getWorldStage,
-		readLastVisit,
-		recordVisit,
-		type WorldMarkId,
-		type WorldStage
-	} from '$lib/world/worldStage';
-	import { getLivingWorldReflectionCopy } from '$lib/livingWorldCopy';
 	import {
 		trackInsightOpened,
 		trackProgressViewOpened
@@ -139,153 +76,13 @@
 	import { stockholmTodayKey } from '$lib/stockholm-date';
 	import {
 		DEFAULT_PROGRESS_PERIOD,
-		defaultProgressTab,
+		DEFAULT_PROGRESS_TAB,
 		progressHref,
 		readProgressPeriod,
 		readProgressTab
 	} from '$lib/progress-url';
-	import { Leaf, TrendingUp, Lightbulb, Calendar, Moon } from 'lucide-svelte';
 
 	let { data } = $props<{ data: PageData }>();
-
-	type CompanionTimeOfDay = ProgressCompanionDayState;
-
-	let sceneDate = $state(new Date(untrack(() => data.sceneStartedAt ?? Date.now())));
-	// Julescenen visas 1-24 december (Stockholms kalender), samma fönster
-	// som adventskalendern hade. Adventskalendern avvecklades med
-	// Kvällstugan i renodling 2027 fas 2; scenen behålls.
-	const isChristmas = $derived.by(() => {
-		const [, month, day] = stockholmTodayKey(sceneDate).split('-').map(Number);
-		return month === 12 && day >= 1 && day <= 24;
-	});
-	const season = $derived<ProgressCompanionSeason>(getProgressCompanionSeason(sceneDate));
-	const timeOfDay = $derived<CompanionTimeOfDay>(getProgressCompanionDayState(sceneDate));
-	// Tidsläget styr etikett, scenbild och lokala ambient-toner. Morgon- och
-	// nattbilden är relights av samma sjöbild, så kompositionen är densamma
-	// genom alla spann.
-	// Startbandet kommer från servern (data.initialSceneBand), inte från ett
-	// eget anrop till getProgressSceneBand(). Räknade server och klient bandet
-	// var för sig kunde de hamna på varsin sida om en fasgräns, och Svelte
-	// skriver aldrig om en bilds src/srcset under hydrering - den antar att
-	// server och klient är överens. Då blev data-time och etiketten klientens
-	// band medan bilden satt kvar på serverns, permanent: $effect nedan ser
-	// sceneBand === visibleBand och förbereder därför aldrig någon övergång.
-	// untrack: avsiktligt bara startvärdet. Minutuppdateringen i onMount äger
-	// bandet efter montering och kör ett vanligt crossfade om tiden hunnit
-	// passera en gräns.
-	const initialSceneBand = untrack(() => data.initialSceneBand ?? getProgressSceneBand());
-	let sceneBand = $state<ProgressSceneBand>(initialSceneBand);
-	let sceneTransition = $state<ProgressSceneTransitionState>({
-		visibleBand: initialSceneBand,
-		pendingBand: null,
-		outgoingBand: null
-	});
-	let clearSceneTransitionTimer: number | null = null;
-	const sceneSources = $derived(
-		data.isAnonymous ? PROGRESS_SCENE_SOURCES : PROGRESS_COMPANION_SCENE_SOURCES
-	);
-	const visibleSceneSources = $derived(
-		isChristmas ? PROGRESS_CHRISTMAS_SCENE_SOURCES : sceneSources[sceneTransition.visibleBand]
-	);
-	const companionRelationshipStage = $derived(data.companionRelationshipStage ?? 0);
-
-	function prepareSceneTransition(nextBand: ProgressSceneBand) {
-		sceneTransition = prepareProgressSceneTransition(sceneTransition, nextBand);
-	}
-
-	function revealPreparedScene(loadedBand: ProgressSceneBand) {
-		const next = completeProgressSceneTransition(sceneTransition, loadedBand);
-		if (next === sceneTransition) return;
-		if (clearSceneTransitionTimer !== null) window.clearTimeout(clearSceneTransitionTimer);
-		sceneTransition = next;
-		updateProgressScenePlacement();
-		clearSceneTransitionTimer = window.setTimeout(() => {
-			sceneTransition = clearProgressSceneOutgoing(sceneTransition);
-			clearSceneTransitionTimer = null;
-		}, PROGRESS_SCENE_CROSSFADE_MS + 80);
-	}
-
-	$effect(() => {
-		if (isChristmas) {
-			if (sceneBand !== sceneTransition.visibleBand || sceneTransition.pendingBand || sceneTransition.outgoingBand) {
-				sceneTransition = { visibleBand: sceneBand, pendingBand: null, outgoingBand: null };
-			}
-		} else {
-			prepareSceneTransition(sceneBand);
-		}
-	});
-
-	const sceneCompanionId: CompanionId = COMPANION.id;
-	// Balders plats vid sjön: vilken pose OCH var han står/sitter/ligger.
-	// Startvärdet är serverns val (data.initialSceneSpotId), inte ett eget
-	// tidsberoende val - annars kan klienten hamna i en annan dagpart än
-	// servern, och Svelte skriver aldrig om en bilds `src` under hydrering.
-	// Då skulle bilden visa serverns pose medan data-pose och texten visar
-	// klientens. Det riktiga, ihågkomna valet tas sedan i onMount.
-	// untrack: det här är avsiktligt bara startvärdet. Rotationen nedan äger
-	// platsen efter montering, precis som CompanionPose gör med sin baspose.
-	let sceneSpot = $state<ProgressSceneSpot>(
-		untrack(() => getProgressSceneSpotById(data.initialSceneSpotId) ?? getProgressInitialSceneSpot())
-	);
-	const scenePose = $derived(getProgressScenePose(sceneSpot, sceneCompanionId));
-	// Människan börjar alltid sittande för identisk SSR/hydrering. Efter montering
-	// hämtas det ihågkomna 20–40-minutersvalet ur localStorage.
-	let humanPose = $state<ProgressHumanPose>(getProgressInitialHumanPose());
-	const humanPoseStyle = $derived(getProgressHumanPosePlacementStyle(humanPose));
-
-	let cabinPlacementStyle = $state('');
-	let companionPlacementStyle = $state('');
-	const progressSceneStyle = $derived(
-		[cabinPlacementStyle, companionPlacementStyle]
-			.filter(Boolean)
-			.concat(`--progress-scene-crossfade-duration: ${PROGRESS_SCENE_CROSSFADE_MS}ms`)
-			.join('; ')
-	);
-	// Stugan finns bara som motiv i scenbilden. Klickytan renderas därför bara
-	// när den uppmätta rutan faktiskt syns i den aktuella scenytan.
-	let cabinPlacement = $state<ProgressCabinPlacement | null>(null);
-
-	interface StreakData {
-		currentStreak: number;
-		longestStreak: number;
-		lastEntryDate: string | null;
-		lastEntryDaysAgo: number;
-	}
-
-	interface Milestone {
-		id: string;
-		category: 'firstSteps' | 'diary' | 'consistency' | 'time' | 'writingDepth';
-		metric:
-			| 'totalEntries'
-			| 'longestStreak'
-			| 'daysSinceJoined'
-			| 'maxWordsInEntry'
-			| 'maxWordsInDay'
-			| 'totalWords';
-		threshold: number;
-		title?: string;
-		description?: string;
-		text: string;
-		achieved: boolean;
-		emoji: string;
-		current: number;
-		remaining: number;
-		progressPercent: number;
-		unit: 'inlägg' | 'dagar' | 'ord';
-	}
-
-	interface MilestoneSection {
-		id: 'firstSteps' | 'diary' | 'consistency' | 'time' | 'writingDepth';
-		title: string;
-		milestones: Milestone[];
-	}
-
-	interface MilestonesResponse {
-		achieved: Milestone[];
-		sections: MilestoneSection[];
-		nextMilestone: Milestone | null;
-		totalEntries: number;
-	}
 
 	// Speglar exakt vad /api/diary/insights svarar. Endpointens kontraktstest
 	// låser svaret till { analysis, support }, så inga andra fält får antas här.
@@ -342,12 +139,6 @@
 		lowConfidence?: boolean;
 	}
 
-	interface HeatmapResponse {
-		data?: Record<string, number>;
-		error?: string;
-		totalEntries?: number;
-	}
-
 	interface MoodTimelineResponse {
 		evening?: { rows: EveningPatternRow[]; status: 'complete' | 'limited' | 'error' };
 		truncated?: boolean;
@@ -355,138 +146,14 @@
 		data?: { date?: unknown; mood?: unknown }[];
 	}
 
-	interface ProgressCachePayload {
-		streak: StreakData | null;
-		milestones: MilestonesResponse | null;
-		heatmap: HeatmapResponse | null;
-		moodTimeline: MoodTimelineResponse | null;
-	}
-
 	interface PageData {
-		streak: StreakData | null;
-		milestones: MilestonesResponse | null;
-		weeklyEntries: number;
 		entryCount: number;
 		// 'error' när servern inte kunde läsa antalet inlägg. Saknas = 'ready'.
 		entriesStatus?: LoadStatus;
-		activeDays: number;
-		growthScore: number;
-		growthLevel: number;
-		heatmapData?: Record<string, number>;
-		heatmapError?: string;
 		profileTheme?: keyof typeof THEMES | null;
-		companionRelationshipStage?: 0 | 1 | 2 | 3 | 4;
-		companionDaily?: { answeredDayCount: number } | null;
-		// Balders startplats, vald på servern så hydreringen är överens.
-		initialSceneSpotId?: string;
-		// Scenens dygnsband vid render, av samma skäl.
-		initialSceneBand?: ProgressSceneBand;
-		sceneStartedAt?: number;
-		diaryActivityDays?: Record<string, number>;
-		worldProgress?: { marks: WorldMarkId[]; stage: WorldStage } | null;
 		isAnonymous?: boolean;
 		helpfulReminderAccount?: { id: string; reminders: HelpfulReminderState[] | null };
-		/** Kontots skapandedatum. En av världens tidssignaler, aldrig visad som siffra. */
-		accountCreatedAt?: string | null;
 	}
-
-	const ANONYMOUS_PREVIEW_STREAK: StreakData = {
-		currentStreak: 0,
-		longestStreak: 0,
-		lastEntryDate: null,
-		lastEntryDaysAgo: 0
-	};
-	function previewDateKey(daysAgo: number) {
-		const date = new Date();
-		date.setDate(date.getDate() - daysAgo);
-		return date.toISOString().split('T')[0];
-	}
-
-	function buildAnonymousPreviewHeatmap() {
-		return [2, 3, 6, 9, 10, 15, 18, 22, 29, 36, 39, 45, 52, 58].reduce(
-			(map, daysAgo, index) => {
-				map[previewDateKey(daysAgo)] = (index % 3) + 1;
-				return map;
-			},
-			{} as Record<string, number>
-		);
-	}
-
-	function createPreviewMilestone(
-		milestone: Pick<Milestone, 'id' | 'category' | 'metric' | 'threshold' | 'text'> &
-			Partial<Milestone>
-	): Milestone {
-		return {
-			title: milestone.title,
-			description: milestone.description,
-			emoji: milestone.emoji ?? '',
-			achieved: milestone.achieved ?? false,
-			current: milestone.current ?? 0,
-			remaining: milestone.remaining ?? 0,
-			progressPercent: milestone.progressPercent ?? 0,
-			unit: milestone.unit ?? 'inlägg',
-			...milestone
-		};
-	}
-
-	const PREVIEW_FIRST_STEP = createPreviewMilestone({
-		id: 'preview-first-step',
-		category: 'firstSteps',
-		metric: 'totalEntries',
-		threshold: 1,
-		text: 'Ett första varsamt avtryck.',
-		description: 'En första rad fick finnas kvar.',
-		achieved: true,
-		current: 18,
-		progressPercent: 100,
-		unit: 'inlägg'
-	});
-	const PREVIEW_RETURNING = createPreviewMilestone({
-		id: 'preview-returning',
-		category: 'consistency',
-		metric: 'longestStreak',
-		threshold: 3,
-		text: 'Platsen fick känna igen dig igen.',
-		description: 'Flera små återkomster har börjat skapa rytm.',
-		achieved: true,
-		current: 6,
-		progressPercent: 100,
-		unit: 'dagar'
-	});
-	const PREVIEW_DEEPER_TEXT = createPreviewMilestone({
-		id: 'preview-deeper-text',
-		category: 'writingDepth',
-		metric: 'maxWordsInEntry',
-		threshold: 250,
-		text: 'En tanke fick ta mer plats.',
-		description: 'Ibland blir några rader lite mer sammanhängande.',
-		achieved: true,
-		current: 340,
-		progressPercent: 100,
-		unit: 'ord'
-	});
-	const PREVIEW_NEXT_STEP = createPreviewMilestone({
-		id: 'preview-next-step',
-		category: 'diary',
-		metric: 'totalEntries',
-		threshold: 25,
-		text: 'Fler små stunder kan få landa här.',
-		description: 'Trädgården får växa långsamt när du återvänder.',
-		achieved: false,
-		current: 18,
-		remaining: 7,
-		progressPercent: 72,
-		unit: 'inlägg'
-	});
-	const ANONYMOUS_PREVIEW_MILESTONES: MilestonesResponse = {
-		achieved: [],
-		sections: [],
-		nextMilestone: null,
-		totalEntries: 0
-	};
-
-	// Utloggad vy använder aldrig exempelvärden som kan uppfattas som användarens.
-	const ANONYMOUS_PREVIEW_MOOD_SAMPLES: MoodSample[] = [];
 
 	// ── Theme ──
 
@@ -504,24 +171,6 @@
 	});
 
 	// ── Props + State ──
-	let loadedStreakData = $state<StreakData | null>({
-		currentStreak: 0,
-		longestStreak: 0,
-		lastEntryDate: null,
-		lastEntryDaysAgo: 0
-	});
-	let loadedMilestonesData = $state<MilestonesResponse | null>({
-		achieved: [],
-		sections: [],
-		nextMilestone: null,
-		totalEntries: 0
-	});
-	let loadedWeeklyEntries = $state(0);
-	let loadedEntryCount = $state(0);
-	let loadedActiveDays = $state(0);
-	let loadedGrowthScore = $state(0);
-	let loadedGrowthLevel = $state(0);
-	let loadedHeatmapData = $state<Record<string, number>>({});
 	let loadedMoodSamples = $state<MoodSample[]>([]);
 	let timelineNotice = $state('');
 	let evening = $state<MoodTimelineResponse['evening']>();
@@ -530,11 +179,10 @@
 		: evening?.status === 'limited' ? 'Alla kvällar kunde inte hämtas. Därför visas ingen jämförelse.' : '');
 	let selectedTab = $state<ProgressTab | null>(null);
 	// Flik och period läses ur adressen (?tab=, ?period=) så att valet finns kvar
-	// när användaren går till en anteckning och tillbaka. Utan flik visas Min plats,
-	// eller Mina insikter för en gäst (där exemplet ligger).
+	// när användaren går till en anteckning och tillbaka. Utan flik, eller med
+	// en flik som inte finns längre (?tab=place), visas Mina insikter.
 	const linkedTab = $derived(readProgressTab(page.url.searchParams));
-	const fallbackTab = $derived(defaultProgressTab(Boolean(data.isAnonymous)));
-	const activeTab: ProgressTab = $derived(selectedTab ?? linkedTab ?? fallbackTab);
+	const activeTab: ProgressTab = $derived(selectedTab ?? linkedTab ?? DEFAULT_PROGRESS_TAB);
 	// untrack: bara startvärdet. Senare navigeringar synkas i afterNavigate nedan.
 	let selectedPeriod = $state<PeriodDays>(
 		untrack(() => readProgressPeriod(page.url.searchParams) ?? DEFAULT_PROGRESS_PERIOD)
@@ -554,7 +202,7 @@
 	 * körs därför inte om.
 	 */
 	function syncProgressUrl() {
-		const href = progressHref(activeTab, selectedPeriod, fallbackTab);
+		const href = progressHref(activeTab, selectedPeriod);
 		if (href === page.url.pathname + page.url.search) return;
 		void goto(href, { replaceState: true, noScroll: true, keepFocus: true });
 	}
@@ -564,7 +212,6 @@
 		syncProgressUrl();
 	}
 	let selectedMoodPoint = $state<ChartPoint | null>(null);
-	let heatmapError = $state('');
 	let progressLoading = $state(false);
 	let progressLoaded = $state(false);
 	let progressError = $state('');
@@ -591,89 +238,6 @@
 			entriesRetrying = false;
 		}
 	}
-	const livingWorldReflectionCopy = $derived(
-		getLivingWorldReflectionCopy(isAnonymous ? undefined : entryCount)
-	);
-	const activeDays = $derived(isAnonymous ? 11 : loadedActiveDays);
-
-	// ── Världens långsamma utveckling ──
-	// Underlaget är enbart tid, återkomst och aktivitet. Inga humörvärden går in
-	// här: hur användaren mår får aldrig avgöra hur platsen ser ut, och ett
-	// humörvärde ger ingen extra tillväxt ovanpå inlägget det hör till.
-	// Aktiva dagar kommer från serverns dagboksdatum - varje dag med minst ett
-	// sparat inlägg räknas, med eller utan humörvärde.
-	const worldPresence = $derived(
-		isAnonymous
-			? buildWorldPresence({})
-			: buildWorldPresence({
-					activityDays: data.diaryActivityDays ?? {},
-					entryCount,
-					reflectionCount: data.companionDaily?.answeredDayCount ?? 0,
-					accountCreatedAt: data.accountCreatedAt ?? null
-				})
-	);
-	// Världen är kumulativ: det sparade stadiet är ett golv och sparade spår
-	// finns kvar även om dagens underlag inte längre når villkoret
-	// ($lib/world/worldProgress, synkas i +page.server.ts).
-	const worldStage = $derived(
-		Math.max(getWorldStage(worldPresence), data.worldProgress?.stage ?? 0) as WorldStage
-	);
-	const unlockedWorldMarks = $derived(data.worldProgress?.marks ?? []);
-	// Ett besök ger samma små förskjutningar hela vägen; nästa besök ger andra.
-	let visitSeed = $state<string | null>(null);
-	let daysSinceLastVisit = $state<number | null>(null);
-	// Förgängliga återkomsttecken (V3.3). Väljs en gång per session och hålls
-	// sedan stilla - se $lib/world/returnTraces. Tomt på servern och för gäster.
-	let returnTraces = $state<WorldReturnTraceId[]>([]);
-	// Serverrenderingen utgår från den breda scenen. De minsta spåren tas bort
-	// först när klienten vet att vyn faktiskt är smal.
-	let isNarrowViewport = $state(false);
-	// Stuglänken mäts ur den renderade scenen så att den följer motivet vid varje
-	// brytpunkt i stället för att ligga på en fast pixelposition.
-	let sceneEl = $state<HTMLElement | null>(null);
-	const worldMarks = $derived.by(() => {
-		const fullSceneMarks = getWorldMarks(worldPresence, { timeOfDay, unlocked: unlockedWorldMarks });
-		if (!isNarrowViewport) return fullSceneMarks;
-
-		// Mobilreglerna avgör fortfarande vilka små spår som får plats, men deras
-		// gamla crop-koordinater ska inte användas när hela sjöbilden visas.
-		const narrowMarkIds = new Set(
-			getWorldMarks(worldPresence, { timeOfDay, narrow: true, unlocked: unlockedWorldMarks }).map(
-				(mark) => mark.id
-			)
-		);
-		return fullSceneMarks.filter((mark) => narrowMarkIds.has(mark.id));
-	});
-	const worldReturnCopy = $derived(getWorldReturnCopy(worldPresence, daysSinceLastVisit));
-
-	// Samma tillväxtunderlag som Dashboard, men kontinuitet får höja nivån:
-	// någon som återvänder och registrerar utan att skriva långa texter ska också
-	// få en rikare plats. Math.max gör steget enkelriktat - inget kan tas bort.
-	const growthLevel = $derived(
-		Math.max(
-			getGrowthLevel(getGardenGrowthPoints(entryCount, data.companionDaily?.answeredDayCount ?? 0)),
-			getWorldGrowthLevel(worldStage)
-		)
-	);
-	// Växtnivån styr hur rik den beständiga världen är. Reaktiv: uppdateras när
-	// loadProgressData() satt loadedGrowthLevel efter klientfetch.
-	// Sjöscenen har himmel och sol inbakade i motivet. De separata himmelslagren
-	// stängs därför av här för att undvika dubbla solar eller en extra måne.
-	// Avstängningen är lokal via
-	// features; Startsidan väljer in moon/cloud själv och rörs
-	// inte. Vatten, dimma, lövverk och drift är kvar som ambient rörelse.
-	const livingWorldScene = $derived.by(() => {
-		const scene = getLivingWorldScene({
-			date: isChristmas ? sceneDate : undefined,
-			season,
-			timeOfDay,
-			growthLevel,
-			features: isChristmas
-				? { cloud: true, moon: true, sun: false, foliage: false }
-				: { cloud: false, sun: false, moon: false }
-		});
-		return isChristmas ? placeProgressChristmasEffects(scene) : scene;
-	});
 	// ── Kvällar över tid ──
 	// Egen dataväg: kvällsincheckningarnas struktur, aldrig dagbokens humör och
 	// aldrig kvällens fritext. Räknas om lokalt när perioden byts - servern har
@@ -787,49 +351,6 @@
 		return browser ? window.localStorage : null;
 	}
 
-	/**
-	 * Läser förra besöket innan det här besöket skrivs över det, så en återkomst
-	 * hinner märkas. Seeden lever i sessionStorage: samma flik ger samma värld
-	 * hela vägen, en ny flik ger nästa besöks små variationer.
-	 */
-	function initWorldVisit() {
-		if (!browser) return;
-		const now = new Date();
-		daysSinceLastVisit = getDaysSinceLastVisit(readLastVisit(window.localStorage), now);
-		recordVisit(window.localStorage, now);
-		initReturnTraces(now);
-
-		const seedKey = 'mittpsyke:world-visit-seed:v1';
-		const existing = window.sessionStorage.getItem(seedKey);
-		if (existing) {
-			visitSeed = existing;
-			return;
-		}
-		const seed = window.crypto.randomUUID();
-		window.sessionStorage.setItem(seedKey, seed);
-		visitSeed = seed;
-	}
-
-	/**
-	 * Läser bara frånvarobandet, årstiden och dygnsdelen. Valet sparas i
-	 * sessionen så att en navigering tillbaka hit inom samma flik visar samma
-	 * tecken, även om förra besöket nyss skrivits över ovan.
-	 */
-	function initReturnTraces(now: Date) {
-		if (isAnonymous) return;
-		let sessionStorage: Storage | null = null;
-		try {
-			sessionStorage = window.sessionStorage;
-		} catch {
-			sessionStorage = null;
-		}
-		returnTraces = resolveSessionWorldReturnTraces(sessionStorage, {
-			absenceBand: getWorldAbsenceBand(daysSinceLastVisit),
-			season: getProgressCompanionSeason(now),
-			timeOfDay: getProgressCompanionDayState(now)
-		});
-	}
-
 	function respondToSuggestion(suggestion: SupportSuggestion, response: SupportResponse) {
 		supportPreferences = recordSupportResponse(supportStorage(), suggestion.kind, response);
 		supportResponses = { ...supportResponses, [suggestion.id]: response };
@@ -838,18 +359,6 @@
 	function showAnotherSuggestion() {
 		supportRotation += 1;
 		supportResponses = {};
-	}
-
-	/** Stugans klickyta följer scenens contain-centrerade originalbild. */
-	function updateProgressScenePlacement(element = sceneEl) {
-		if (!browser || !element) return;
-		const { width, height } = element.getBoundingClientRect();
-		const input = { containerWidth: width, containerHeight: height, christmas: isChristmas };
-		cabinPlacement = getProgressCabinPlacement(input);
-		cabinPlacementStyle = getProgressCabinPlacementStyle(input);
-		companionPlacementStyle = data.isAnonymous && !isChristmas
-			? ''
-			: getProgressCompanionPlacementStyle({ ...input, spot: sceneSpot });
 	}
 
 	function chooseSupportTopic(topic: string) {
@@ -891,37 +400,12 @@
 	let loading = $derived(progressLoading && !progressLoaded);
 	let error = $derived(progressError);
 
-	function startOfWeekKey() {
-		const now = new Date();
-		const dayOfWeek = now.getDay();
-		const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-		const monday = new Date(now);
-		monday.setDate(now.getDate() + mondayOffset);
-		monday.setHours(0, 0, 0, 0);
-		return monday.toISOString().split('T')[0];
-	}
-
-	function applyProgressPayload(payload: ProgressCachePayload) {
-		loadedStreakData = payload.streak;
-		loadedMilestonesData = payload.milestones;
-		loadedHeatmapData = payload.heatmap?.data ?? {};
-		const timeline = payload.moodTimeline;
+	function applyMoodTimeline(timeline: MoodTimelineResponse | null) {
 		evening = timeline?.evening;
 		timelineNotice = !hasSensitiveDataConsent ? '' : !timeline?.success || !Array.isArray(timeline.data)
 			? 'Det gick inte att läsa måendet just nu.'
 			: timeline.truncated !== false ? 'Hela tidslinjen kunde inte hämtas. Därför visas ingen kurva eller veckojämförelse.' : '';
 		loadedMoodSamples = timelineNotice ? [] : toMoodSamples(timeline?.data);
-		heatmapError = payload.heatmap?.error ?? '';
-
-		const weekStart = startOfWeekKey();
-		loadedWeeklyEntries = Object.entries(loadedHeatmapData).reduce(
-			(sum, [day, count]) => (day >= weekStart ? sum + count : sum),
-			0
-		);
-		loadedEntryCount = loadedMilestonesData?.totalEntries ?? payload.heatmap?.totalEntries ?? 0;
-		loadedActiveDays = Object.keys(loadedHeatmapData).length;
-		loadedGrowthScore = loadedEntryCount + loadedActiveDays * 3;
-		loadedGrowthLevel = getGrowthLevel(loadedEntryCount);
 		progressLoaded = true;
 	}
 
@@ -953,28 +437,20 @@
 				return;
 			}
 			hasSensitiveDataConsent = hasHealthConsentInMetadata(user.user_metadata);
-			const headers = { Authorization: `Bearer ${session.access_token}` };
-			const [streakRes, milestonesRes, heatmapRes, moodTimelineRes] = await Promise.all([
-				fetch('/api/diary/streak', { headers, signal }),
-				fetch('/api/diary/milestones', { headers, signal }),
-				fetch('/api/diary/heatmap', { headers, signal }),
-				hasSensitiveDataConsent ? fetch('/api/diary/stats-timeline', {
-					signal,
-					headers: {
-						...headers,
-						[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
-						'x-mittpsyke-evening': '1'
-					}
-				}) : null
-			]);
-
-			const [streakPayload, milestonesPayload, heatmapPayload, moodTimelinePayload] =
-				await Promise.all([
-					streakRes.ok ? streakRes.json() : null,
-					milestonesRes.ok ? milestonesRes.json() : null,
-					heatmapRes.ok ? heatmapRes.json() : null,
-					moodTimelineRes?.ok ? moodTimelineRes.json() : null
-				]);
+			// Utan samtycke hämtas ingen tidslinje alls.
+			const moodTimelineRes = hasSensitiveDataConsent
+				? await fetch('/api/diary/stats-timeline', {
+						signal,
+						headers: {
+							Authorization: `Bearer ${session.access_token}`,
+							[SENSITIVE_CONSENT_HEADER]: SENSITIVE_CONSENT_VERSION,
+							'x-mittpsyke-evening': '1'
+						}
+					})
+				: null;
+			const moodTimeline = (moodTimelineRes?.ok
+				? await moodTimelineRes.json()
+				: null) as MoodTimelineResponse | null;
 
 			if (check !== healthConsentCheck) return;
 			if (moodTimelineRes && [401, 403, 503].includes(moodTimelineRes.status)) {
@@ -982,13 +458,7 @@
 				if (moodTimelineRes.status === 503) progressError = 'Kunde inte verifiera samtycket.';
 				return;
 			}
-			const payload = {
-				streak: streakPayload as StreakData | null,
-				milestones: milestonesPayload as MilestonesResponse | null,
-				heatmap: heatmapPayload as HeatmapResponse | null,
-				moodTimeline: moodTimelinePayload as MoodTimelineResponse | null
-			};
-			applyProgressPayload(payload);
+			applyMoodTimeline(moodTimeline);
 		} catch {
 			if (check !== healthConsentCheck) return;
 			progressError = 'Kunde inte ladda Återblick just nu.';
@@ -1017,75 +487,13 @@
 		// Enbart om vyn öppnades och om besökaren var inloggad. Ingen dagboksdata.
 		trackProgressViewOpened({ signed_in: !isAnonymous });
 		supportPreferences = readSupportPreferences(supportStorage());
-		initWorldVisit();
-
-		const narrowQuery = window.matchMedia('(max-width: 620px)');
-		isNarrowViewport = narrowQuery.matches;
-		const onNarrowChange = (event: MediaQueryListEvent) => {
-			isNarrowViewport = event.matches;
-		};
-		narrowQuery.addEventListener('change', onNarrowChange);
-
-		updateProgressScenePlacement();
-
-		const cleanupNarrowQuery = () => {
-			narrowQuery.removeEventListener('change', onNarrowChange);
-		};
-
-		// Balder flyttar sig inte för den som bett om minskad rörelse. Platsen
-		// hämtas ändå en gång vid montering - det är att komma ihåg var han var,
-		// inte en rörelse.
-		const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-		let humanPoseInitialized = false;
-		const getHumanPoseStorage = (): Storage | null => {
-			try {
-				return window.localStorage;
-			} catch {
-				return null;
-			}
-		};
-
-		const updateSceneTimeOfDay = () => {
-			const now = new Date();
-			sceneDate = now;
-			const nextSceneBand = getProgressSceneBand(now);
-			sceneBand = nextSceneBand;
-
-			// Ett nytt val görs bara när rotationsfönstret löpt ut. Minskad rörelse
-			// behåller det första ihågkomna valet under resten av sidbesöket.
-			if (!data.isAnonymous && (!humanPoseInitialized || !reducedMotionQuery.matches)) {
-				humanPose = getProgressHumanPose(nextSceneBand, now, getHumanPoseStorage());
-				humanPoseInitialized = true;
-			}
-		};
-		updateSceneTimeOfDay();
-
-		// Det riktiga platsvalet: ihågkommet i 20-40 minuter, därefter ett nytt
-		// viktat val. Rotationsregeln bor i companionPoseState.ts och delas med
-		// basposen, så det finns bara en takt i världen.
-		sceneSpot = getProgressSceneSpot(new Date(), window.localStorage);
-		const rotateSceneSpot = () => {
-			if (reducedMotionQuery.matches) return;
-			sceneSpot = getProgressSceneSpot(new Date(), window.localStorage);
-		};
-		const sceneSpotTimer = window.setInterval(rotateSceneSpot, 60 * 1000);
-		const companionTimeTimer = window.setInterval(updateSceneTimeOfDay, 60 * 1000);
-		window.addEventListener('focus', updateSceneTimeOfDay);
-		const cleanupSceneWatchers = () => {
-			window.clearInterval(sceneSpotTimer);
-			window.clearInterval(companionTimeTimer);
-			window.removeEventListener('focus', updateSceneTimeOfDay);
-			if (clearSceneTransitionTimer !== null) window.clearTimeout(clearSceneTransitionTimer);
-			cleanupNarrowQuery();
-		};
-
 		if (isAnonymous) {
 			progressLoaded = true;
 			insightsVisible = true;
 			if (browser) {
 				localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
 			}
-			return cleanupSceneWatchers;
+			return;
 		}
 
 		void loadProgressData();
@@ -1098,31 +506,7 @@
 			clearInsights();
 			progressError = 'Du behöver vara inloggad för att öppna Återblick.';
 		});
-		return () => {
-			stopWatching();
-			cleanupSceneWatchers();
-		};
-	});
-
-	// Ytan mäts om så fort scenrutan byts ut eller Balder flyttar till en annan
-	// plats. Storleksändringar fångas av ResizeObservern nedan.
-	$effect(() => {
-		const renderedSceneEl = sceneEl;
-		void sceneSpot;
-		updateProgressScenePlacement(renderedSceneEl);
-	});
-
-	// Scenen ändrar storlek när bilden laddats, när telefonen vrids och vid
-	// varje omritning. Observern kopplas här och inte i onMount: för inloggade
-	// renderas scenrutan först när laddningen är klar, så i onMount finns den
-	// inte än. Utan observer låg Balder och stugans klickyta kvar på måtten
-	// från första mätningen - vreds telefonen hamnade han uppe bland träden.
-	$effect(() => {
-		const renderedSceneEl = sceneEl;
-		if (!renderedSceneEl || typeof ResizeObserver === 'undefined') return;
-		const observer = new ResizeObserver(() => updateProgressScenePlacement(renderedSceneEl));
-		observer.observe(renderedSceneEl);
-		return () => observer.disconnect();
+		return stopWatching;
 	});
 
 	$effect(() => {
@@ -1139,10 +523,6 @@
 		loadedMoodSamples = [];
 		evening = undefined;
 		timelineNotice = '';
-		loadedHeatmapData = {};
-		loadedStreakData = null;
-		loadedMilestonesData = null;
-		loadedWeeklyEntries = loadedEntryCount = loadedActiveDays = loadedGrowthScore = loadedGrowthLevel = 0;
 		hasSensitiveDataConsent = false;
 		insightsRequest?.abort();
 		insightsRequest = null;
@@ -1257,7 +637,6 @@
 	<title>Återblick | MittPsyke</title>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
-<CompanionPresenceTracker enabled={!data.isAnonymous} />
 
 {#snippet helpfulReminders()}
 	{#if !isAnonymous && data.helpfulReminderAccount}
@@ -1281,9 +660,11 @@
 				<p>
 					{isAnonymous
 						? 'Se ett exempel på hur teman kan återkomma. Din egen återblick kräver konto och bygger på anteckningar du sparar.'
-						: 'Under Mina insikter kan du se vad som återkommer i dina sparade anteckningar.'}
+						: 'Se vad som återkommer i det du har skrivit. Du avgör själv vad det betyder.'}
 				</p>
 			</div>
+			<!-- Balder är bara en bild här. Han påverkas inte av aktivitet, tid eller mående. -->
+			<CompanionAvatar size="xl" class="aterblick-balder" decorative />
 		</header>
 	</div>
 
@@ -1328,14 +709,23 @@
 					tabindex="0"
 					hidden={activeTab !== 'insights'}
 				>
+					<!-- Egna ord först. Tidskurvor och siffror kommer längre ner. -->
+					{#if !emptyProgress && showLowDataOverview && progressAnalysis}
+						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
+							<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
+							<p class="reflection-copy">{lowDataCopy.description}</p>
+							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
+							{#if entryCount > 0}
+								<a class="auth-button" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
+							{/if}
+						</section>
+					{/if}
+					{#if showRecurringThemes && progressAnalysis}
+						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
+							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
+						</section>
+					{/if}
 					{#if !isAnonymous && !emptyProgress}
-						{#if hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
-							<section class="card reflection-card" aria-labelledby="observations-title">
-								{#key progressAnalysis}
-									<PeriodObservations comparison={progressAnalysis.comparison ?? null} windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
-								{/key}
-							</section>
-						{/if}
 						{#if hasSensitiveDataConsent}
 							<section class="card reflection-card period-summary-card" aria-labelledby="period-summary-heading">
 								{#key data.helpfulReminderAccount?.id}
@@ -1386,31 +776,17 @@
 							/>
 						</section>
 					{/if}
-					{#if !emptyProgress && showLowDataOverview && progressAnalysis}
-						<section class="card low-data-overview" aria-labelledby="low-data-heading" data-testid="low-data-overview">
-							<div class="card-header">
-								<div class="icon-badge milestone-leaf"><Leaf size={24} /></div>
-								<h2 id="low-data-heading">{lowDataCopy.heading}</h2>
-							</div>
-							<p class="reflection-copy">{lowDataCopy.description}</p>
-							<p class="reflection-copy" data-testid="low-data-theme-threshold">{RECURRING_THEME_THRESHOLD_COPY}</p>
-							{#if entryCount > 0}
-								<a class="auth-button" href="/dagbok/checkin#senaste-inlagg">Läs dina anteckningar</a>
-							{/if}
-						</section>
-					{/if}
-					{#if showRecurringThemes && progressAnalysis}
-						<section class="card reflection-card recurring-themes-card" aria-labelledby="recurring-themes-heading" data-testid="recurring-themes">
-							<RecurringThemesCard themes={recurringThemes} periodLabel={progressAnalysis.periodLabel} />
+					{#if !isAnonymous && !emptyProgress && hasSensitiveDataConsent && !insightsLoading && !insightsError && progressAnalysis?.periodDays === selectedPeriod && progressAnalysis.windows}
+						<section class="card reflection-card" aria-labelledby="observations-title">
+							{#key progressAnalysis}
+								<PeriodObservations comparison={progressAnalysis.comparison ?? null} windows={progressAnalysis.windows} days={selectedPeriod} truncated={progressAnalysis.coverage.truncated} />
+							{/key}
 						</section>
 					{/if}
 					<!-- Förslag och egen lista ligger här, under lättare dagar, inte i Min utveckling. -->
 					{#if !isAnonymous && !emptyProgress && showSupportCard}
 						<section class="card reflection-card support-card" aria-labelledby="support-heading" data-testid="support-suggestions">
-							<div class="card-header">
-								<div class="icon-badge milestone-leaf"><Leaf size={24} /></div>
-								<h2 id="support-heading">Kanske värt att prova</h2>
-							</div>
+							<h2 id="support-heading">Kanske värt att prova</h2>
 							<p class="analysis-intro">{SUPPORT_INTRO_COPY}</p>
 
 							{#if insightsLoading}
@@ -1502,160 +878,6 @@
 				</div>
 				<div
 					class="progress-tab-panel"
-					id="progress-panel-place"
-					role="tabpanel"
-					aria-labelledby="progress-tab-place"
-					tabindex="0"
-					hidden={activeTab !== 'place'}
-				>
-					<section
-						class="companion-banner"
-						aria-label={`Sjöscen, ${getProgressSceneLabel(sceneTransition.visibleBand)}`}
-						data-low-data-secondary={showLowDataOverview}
-					>
-							<div
-								class="companion-media"
-								bind:this={sceneEl}
-								data-season={season}
-								data-time={sceneTransition.visibleBand}
-								data-christmas={isChristmas}
-								style={progressSceneStyle}
-							>
-								<!-- width/height ger proportionerna innan bilden laddats så scenen
-									 inte hoppar till. fetchpriority="high" - detta är LCP-elementet. -->
-									<!-- Samma responsiva sjöscen används genom dygnet. Den synliga
-										 bilden behålls tills nästa responsiva asset är klar, så scenen
-										 aldrig blir tom under följeslagare eller world marks. -->
-									{#if !isChristmas && sceneTransition.outgoingBand}
-										{@const outgoingSceneSources = sceneSources[sceneTransition.outgoingBand]}
-										<img
-											class="companion-world-scene companion-world-scene--outgoing"
-											srcset={outgoingSceneSources.srcset}
-											sizes="(max-width: 640px) calc(100vw - 28px), (max-width: 980px) calc(100vw - 44px), (max-width: 1216px) calc(100vw - 96px), 1120px"
-											src={outgoingSceneSources.fallback}
-											alt=""
-											aria-hidden="true"
-											width="1672"
-											height="941"
-											decoding="async"
-										/>
-									{/if}
-									{#key sceneTransition.visibleBand}
-										<img
-											class:companion-world-scene--crossfading={sceneTransition.outgoingBand !== null}
-											class="companion-world-scene companion-world-scene--visible"
-											srcset={visibleSceneSources.srcset}
-											sizes="(max-width: 640px) calc(100vw - 28px), (max-width: 980px) calc(100vw - 44px), (max-width: 1216px) calc(100vw - 96px), 1120px"
-											src={visibleSceneSources.fallback}
-											alt={isChristmas ? 'En snötäckt stuga vid sjön med varmt ljus från fönstren.' : isAnonymous
-												? 'Du sitter vid sjön tillsammans med följeslagaren Balder, med stugan och lägerelden i närheten.'
-												: 'Vid sjön finns stugan och lägerelden i närheten.'}
-											width="1672"
-											height="941"
-											fetchpriority="high"
-											loading="eager"
-											decoding="async"
-										/>
-									{/key}
-									{#if !isChristmas && sceneTransition.pendingBand}
-										{#each [sceneTransition.pendingBand] as pendingBand (pendingBand)}
-											{@const pendingSceneSources = sceneSources[pendingBand]}
-											<img
-												class="companion-world-scene companion-world-scene--preload"
-												srcset={pendingSceneSources.srcset}
-												sizes="(max-width: 640px) calc(100vw - 28px), (max-width: 980px) calc(100vw - 44px), (max-width: 1216px) calc(100vw - 96px), 1120px"
-												src={pendingSceneSources.fallback}
-												alt=""
-												aria-hidden="true"
-												width="1672"
-												height="941"
-												loading="eager"
-												decoding="async"
-												onload={() => revealPreparedScene(pendingBand)}
-											/>
-										{/each}
-									{/if}
-									{#if !isAnonymous && !isChristmas}
-										<img
-											class="progress-human-layer"
-											src={humanPose.src}
-											alt=""
-											aria-hidden="true"
-											data-pose={humanPose.id}
-											style={humanPoseStyle}
-											width={humanPose.canvasWidth}
-											height={humanPose.canvasHeight}
-											decoding="async"
-											draggable="false"
-										/>
-									{/if}
-								<!-- Stugans fönsterljus andas svagt på kväll och natt. Eget, osynligt
-									 lager i bildens procent - rör aldrig klickytan nedan. -->
-								<span class="progress-cabin-light" aria-hidden="true"></span>
-								{#if cabinPlacement}
-									<!-- Stugan leder till översikten för inloggade. Gästen leds
-										 i stället till startsidan, som förklarar Mitt Hem utan
-										 att kräva inloggning. -->
-									<a
-										class="progress-cabin-link"
-										href={isAnonymous ? '/' : '/dashboard'}
-										aria-label={isAnonymous ? 'Gå till Mitt Hem' : 'Gå till översikten'}
-										data-testid="progress-cabin-link"
-									></a>
-								{/if}
-								{#if !isAnonymous || isChristmas}
-									<CompanionPose
-										class="progress-companion-pose"
-										basePose={scenePose}
-										companionId={sceneCompanionId}
-										scene="progress"
-										behaviourProfile="quiet"
-										decorative
-									/>
-								{/if}
-								<AmbientWorld
-									scene={livingWorldScene}
-									class="progress-living-world"
-									relationshipStage={isAnonymous ? 0 : companionRelationshipStage}
-									recurringFauna
-									faunaPhase={sceneTransition.visibleBand}
-									snow={isChristmas}
-									visibleEventKinds={isChristmas ? [] : undefined}
-								/>
-								<WorldReturnTraces class="progress-return-traces" traces={returnTraces} seed={visitSeed} />
-								<WorldMarks class="progress-world-marks" marks={worldMarks} {visitSeed} />
-								<!-- Statisk dygnston över bild, värld och följeslagare - se .progress-scene-tone. -->
-								<span class="progress-scene-tone" aria-hidden="true"></span>
-								<span class="progress-ripple progress-ripple--one" aria-hidden="true"></span>
-								<span class="progress-ripple progress-ripple--two" aria-hidden="true"></span>
-								{#if returnTraces.includes('still-water-ring')}
-									<!-- Förgängligt återkomsttecken: en tredje, långsammare ring på samma vatten. -->
-									<span class="progress-ripple progress-ripple--three" aria-hidden="true" data-return-trace="still-water-ring"></span>
-								{/if}
-							</div>
-							<div class="companion-copy">
-								<span class="companion-eyebrow">{getProgressSceneLabel(sceneTransition.visibleBand)}</span>
-								{#if showLowDataOverview}
-									<h2>Din plats finns kvar</h2>
-									<p>Världen finns här som ett lugnt lager runt det du sparar och reflekterar över.</p>
-									<p class="companion-reflection">Du behöver inte hålla något igång för att platsen ska finnas kvar.</p>
-								{:else}
-									<h2>Din plats idag</h2>
-									<p>
-										{isChristmas ? 'Balder är vid stugan där snön ligger mjuk längs stranden.' : isAnonymous
-											? 'Här vid stranden finns stugan, lägerelden och följeslagaren Balder, en lugn närvaro som följer platsen över tid.'
-											: sceneSpot.presence}
-									</p>
-									<p class="companion-reflection">{worldReturnCopy ?? livingWorldReflectionCopy}</p>
-								{/if}
-								{#if !isAnonymous}
-									<a class="cabin-entry-link" href="/dashboard">Översikt</a>
-								{/if}
-							</div>
-					</section>
-				</div>
-				<div
-					class="progress-tab-panel"
 					id="progress-panel-mood"
 					role="tabpanel"
 					aria-labelledby="progress-tab-mood"
@@ -1668,10 +890,7 @@
 						<p class="reflection-copy">Det finns ännu för lite underlag för att visa humör och mönster under den valda perioden.</p>
 					{:else}
 						<section class="card recent-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="mood-history-heading" data-testid="mood-history">
-							<div class="card-header">
-								<div class="icon-badge heat"><TrendingUp size={24} /></div>
-								<h2 id="mood-history-heading">Senaste tiden</h2>
-							</div>
+							<h2 id="mood-history-heading">Senaste tiden</h2>
 							<p class="recent-intro">Här syns bara de humörvärden du själv har satt i dagboken. Välj en punkt för att se den i sitt sammanhang.</p>
 							{#if timelineNotice}
 								<p class="reflection-copy">{timelineNotice}</p>
@@ -1701,10 +920,7 @@
 						</section>
 
 						<section class="card reflection-card analysis-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="analysis-heading" data-testid="mood-analysis">
-							<div class="card-header">
-								<div class="icon-badge insight"><Lightbulb size={24} /></div>
-								<h2 id="analysis-heading">Humör och mönster över tid</h2>
-							</div>
+							<h2 id="analysis-heading">Humör och mönster över tid</h2>
 							<p class="analysis-intro">Samband som går att räkna fram ur dina egna registreringar.</p>
 							{#if progressAnalysis?.lowConfidence && !progressAnalysis.coverage.truncated && !insightsLoading && !insightsError && (isAnonymous || hasSensitiveDataConsent)}
 								<p class="analysis-low-confidence" data-testid="analysis-low-confidence">
@@ -1819,7 +1035,11 @@
 					{#if isAnonymous}
 						<p class="reflection-copy">Med ett konto kan du se här hur veckorna och kvällarna förändras över tid.</p>
 					{:else}
-						{#if emptyProgress || showLowDataOverview}
+						{#if !emptyProgress && !hasSensitiveDataConsent}
+							<!-- Utan samtycke hämtas varken humör eller kvällar. Fliken får
+							     aldrig bli helt tom, så vägen vidare sägs i ord. -->
+							<p class="reflection-copy" data-testid="development-consent">Veckor och kvällar visas bara om du har valt det. Du kan göra det under Mina insikter.</p>
+						{:else if emptyProgress || showLowDataOverview}
 							<!-- Fliken visar bara förändring över tid. Utan underlag sägs det
 							     lugnt, utan krav på att skriva mer. -->
 							<p class="reflection-copy" data-testid="development-empty">
@@ -1831,10 +1051,7 @@
 							<!-- Med för lite underlag säger kortet bara att det inte räcker,
 							     så då visas det inte alls. -->
 							<section class="card week-summary-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="week-summary-heading" data-testid="week-summary">
-								<div class="card-header">
-									<div class="icon-badge heat"><Calendar size={24} /></div>
-									<h2 id="week-summary-heading">Den senaste veckan</h2>
-								</div>
+								<h2 id="week-summary-heading">Den senaste veckan</h2>
 								<p class="week-summary-lead">{weekSummary.summary}</p>
 								{#if weekSummary.comparisonText}
 									<p class="week-summary-comparison">{weekSummary.comparisonText}</p>
@@ -1851,10 +1068,7 @@
 								     tanken användaren skrev och aldrig ihopvägd med dagbokens humör -
 								     en kväll har inget siffervärde för mående (se evening-patterns.ts). -->
 								<section class="card reflection-card evening-patterns-card" data-low-data-hidden={showLowDataOverview} aria-labelledby="evening-patterns-heading" data-testid="evening-patterns">
-									<div class="card-header">
-										<div class="icon-badge milestone-leaf"><Moon size={24} /></div>
-										<h2 id="evening-patterns-heading">Kvällar över tid</h2>
-									</div>
+									<h2 id="evening-patterns-heading">Kvällar över tid</h2>
 									<p class="reflection-copy">{eveningNotice || eveningPatterns.intro}</p>
 									{#if eveningPatterns.observations.length > 0}
 										{#each eveningPatterns.observations as observation (observation.id)}
@@ -1865,7 +1079,6 @@
 									{/if}
 								</section>
 							{/if}
-							<FramstegComprehensionCard enabled={!isAnonymous} />
 						{/if}
 					{/if}
 				</div>
@@ -1879,17 +1092,6 @@
 		display: none !important;
 	}
 
-	.cabin-entry-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: inherit;
-		text-underline-offset: 0.2em;
-	}
-	.cabin-entry-link:focus-visible {
-		outline: 2px solid currentColor;
-		outline-offset: 3px;
-	}
 	.journey-container { display: grid; gap: 20px; }
 
 	.framsteg-page {
@@ -1935,7 +1137,8 @@
 	}
 
 	.framsteg-shell {
-		width: min(var(--portal-max), 100%);
+		/* En läsbar kolumn i stället för portalens fulla bredd. */
+		width: min(48rem, 100%);
 		max-width: none;
 	}
 
@@ -1944,7 +1147,12 @@
 	}
 
 	.framsteg-page .auth-hero {
+		align-items: center;
 		padding: 0.25rem 0;
+	}
+
+	.auth-hero :global(.aterblick-balder) {
+		--companion-avatar-size: 5rem;
 	}
 
 	.framsteg-page .auth-eyebrow {
@@ -1956,8 +1164,6 @@
 		text-transform: uppercase;
 		color: var(--color-dashboard-text-muted);
 	}
-
-
 
 	.reflection-card {
 		display: grid;
@@ -1996,8 +1202,6 @@
 		color: hsl(var(--foreground));
 		font-size: 0.95rem;
 	}
-
-
 
 	.analysis-intro {
 		color: hsl(var(--muted-foreground));
@@ -2115,15 +1319,6 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Nyckeltalen ligger på en rad på desktop och två i bredd på mobil, så
-	   halvåret går att överblicka utan att detaljtexten läses. 8rem är valt så
-	   att två ryms i bredd även på 390px-skärmar; med 9rem föll de ned till fyra
-	   staplade rader. */
-
-
-
-
-
 	@media (max-width: 620px) {
 		.analysis-long-period {
 			gap: 0.65rem;
@@ -2138,14 +1333,6 @@
 			padding: 0.7rem 0.75rem;
 		}
 	}
-
-	/* 7,5rem räcker för "Nära ditt halvårssnitt" på två rader och låter alla sex
-	   månaderna ligga på en rad på desktop. Med 10rem föll den sjätte månaden
-	   ned på egen rad, vilket gjorde halvåret svårare att jämföra i ett svep. */
-
-
-	/* Samma dämpade ton oavsett om månaden ligger över, under eller nära
-	   snittet. Markeringen ska hjälpa jämförelsen, inte värdera månaden. */
 
 	.evidence-observations {
 		display: grid;
@@ -2336,7 +1523,6 @@
 		}
 	}
 
-	/* Kortet ska läsas som en del av landskapet, inte som en informationsruta. */
 	.support-card {
 		gap: 1rem;
 	}
@@ -2449,622 +1635,9 @@
 	}
 
 
-	.companion-banner {
-		position: relative;
-		overflow: hidden;
-		border: 1px solid color-mix(in srgb, var(--color-dashboard-border) 82%, transparent);
-		border-radius: 14px;
-		background: #0d1727;
-	}
-
-	/* Liggande telefon: scenen är 16:9 och fyllde annars hela skärmen, så att
-	   inget av sidans innehåll syntes. Bredden begränsas så att höjden blir
-	   högst cirka tre fjärdedelar av skärmen. Allt i scenen är placerat i
-	   procent och följer därför med i samma proportioner. */
-	@media (orientation: landscape) and (max-height: 520px) {
-		.companion-banner {
-			max-width: calc(72svh * 1672 / 941);
-			margin-inline: auto;
-		}
-	}
-
-	.companion-media {
-		position: relative;
-		--scene-background: 0;
-		--scene-midground: 1;
-		--scene-ambient: 2;
-		--scene-companion: 3;
-		--scene-foreground: 4;
-		--scene-overlay: 5;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 1672 / 941;
-		overflow: hidden;
-		/* Neutral bas som bara syns innan den responsiva sjöbilden laddats. */
-		background: #10192a;
-		isolation: isolate;
-	}
-
-	.companion-media::before,
-	.companion-media::after {
-		content: '';
-		position: absolute;
-		pointer-events: none;
-		transition: background 1200ms ease, opacity 1200ms ease;
-	}
-
-	.companion-media::before {
-		top: -2%;
-		right: -1%;
-		z-index: var(--scene-midground);
-		width: 30%;
-		height: 27%;
-		background:
-			radial-gradient(ellipse at 38% 28%, rgb(92 120 62 / 0.16), transparent 62%),
-			radial-gradient(ellipse at 72% 16%, rgb(131 151 82 / 0.13), transparent 60%);
-		filter: blur(1.5px);
-		opacity: 0.48;
-		transform-origin: 72% 0%;
-		animation: progressCanopyDrift 37s cubic-bezier(0.42, 0, 0.24, 1) infinite;
-	}
-
-	.companion-media::after {
-		inset: auto 0 0;
-		z-index: var(--scene-foreground);
-		height: 47%;
-		background: linear-gradient(
-			180deg,
-			transparent 0%,
-			rgb(5 12 22 / 0.14) 32%,
-			rgb(5 12 22 / 0.68) 100%
-		);
-	}
-
-	/* Toningen finns för att copyn i nederkanten ska gå att läsa. Dagtid räcker en
-	   svagare botten - texten har dessutom egen text-shadow. */
-	.companion-media[data-time='morning']::after {
-		background: linear-gradient(180deg, rgb(255 226 186 / 0.05) 0%, rgb(70 62 54 / 0.06) 36%, rgb(12 22 34 / 0.5) 100%);
-	}
-
-	.companion-media[data-time='day']::after {
-		background: linear-gradient(180deg, rgb(214 238 255 / 0.04) 0%, rgb(16 34 52 / 0.05) 34%, rgb(10 24 40 / 0.44) 100%);
-	}
-
-	.companion-media[data-time='afternoon']::after {
-		background: linear-gradient(180deg, rgb(255 168 104 / 0.06) 0%, rgb(97 46 29 / 0.16) 35%, rgb(11 15 23 / 0.68) 100%);
-	}
-
-	/* Kvällsbilden är redan skymningsmörk, så toningen ligger mellan
-	   eftermiddagens och nattens - tillräcklig för copyn, utan att dubbelmörka
-	   elden, björnen och personen i nederkanten. */
-	.companion-media[data-time='evening']::after {
-		background: linear-gradient(180deg, rgb(2 10 25 / 0.06) 0%, rgb(2 10 25 / 0.3) 38%, rgb(2 8 20 / 0.76) 100%);
-	}
-
-	/* Nattbilden är redan mörk, så toningen behöver bara bära copyn i nederkanten -
-	   inte mörka ner scenen en gång till. */
-	.companion-media[data-time='night']::after {
-		background: linear-gradient(180deg, transparent 0%, rgb(2 8 20 / 0.28) 40%, rgb(2 8 20 / 0.74) 100%);
-	}
-
-	/* Dygnston: en enda statisk färgyta i multiply över bild, ambientlager och
-	   följeslagare, så allt i scenen får samma ljus och Balder aldrig blir
-	   spotlightad mot en mörkare bakgrund. Ligger på förgrundsnivån men målas före
-	   ::after, så läsbarhetstoningen och copyn påverkas inte.
-
-	   Tonen följer den SYNLIGA bilden (data-time sätts först när nästa bild
-	   laddat), så ton och bild byter alltid tillsammans.
-
-	   Effektiv ljusnivå = 1 - opacity * (1 - färgkanal). Värdena ger ungefär:
-	     morgon  0 %: morgonbilden bär själv den svala tonen
-	     dag     0 %: dagbilden är redan neutral
-	     sen em  ca -4 %, svagt varmt
-	     kväll   0 %: kvällsbilden bär själv skymningen
-	     natt    0 %: nattbilden bär själv natten, ingen dubbel mörkläggning
-	   Alla faser använder multiply, så ett fasbyte är en ren färg-/opacitets-
-	   övergång (10 s) utan hopp i blandningsläge. Ingen animation: reduced
-	   motion lämnar tonen orörd. */
-	.progress-scene-tone {
-		position: absolute;
-		inset: 0;
-		z-index: var(--scene-foreground);
-		pointer-events: none;
-		background-color: rgb(255 255 255);
-		mix-blend-mode: multiply;
-		opacity: 0;
-		transition:
-			background-color 10s ease,
-			opacity 10s ease;
-	}
-
-	.companion-media[data-time='morning'] .progress-scene-tone {
-		opacity: 0;
-	}
-
-	.companion-media[data-time='afternoon'] .progress-scene-tone {
-		background-color: rgb(255 220 184);
-		opacity: 0.28;
-	}
-
-	.companion-media[data-time='evening'] .progress-scene-tone {
-		opacity: 0;
-	}
-
-	.companion-media[data-time='night'] .progress-scene-tone {
-		opacity: 0;
-	}
-	.companion-media[data-christmas='true'][data-time='night'] .progress-scene-tone {
-		background-color: rgb(137 163 205);
-		opacity: 0.26;
-	}
-
-	/* Nattens världslager. Lagren är avstämda mot solnedgångsbilden; ovanpå den
-	   mörka nattbilden blev vattenytans ljusa ränder en strimma över sjön och
-	   glimten en mjölkig slöja. Styrs av den synliga scenbilden (data-time), inte
-	   av AmbientWorlds timeOfDay - den senare kallar redan 20:00 för natt, medan
-	   nattbilden först visas 23:00.
-
-	   Lagren animerar själva sin opacity via --opacity (inline), så dämpningen
-	   görs med filter: opacity(), som multipliceras ovanpå animationen. Varje
-	   regel upprepar lagrets egen blur, eftersom filter ersätts i sin helhet. */
-	.companion-media[data-time='night'] :global(.water-glint) {
-		/* Ingen sol och ingen måne på himlen - inget att spegla. */
-		display: none;
-	}
-
-	.companion-media[data-time='night'] :global(.water-surface) {
-		/* Ca 30 %. Opaciteten animeras inte här, så den kan sättas direkt. */
-		opacity: calc(var(--opacity, 0.34) * 0.3);
-	}
-
-	.companion-media[data-time='night'] :global(.water-ripple-loop) {
-		/* Ca 50 %: ringarna kommer fortfarande sporadiskt, men lyser inte vitt. */
-		filter: blur(0.3px) opacity(0.5);
-	}
-
-	.companion-media[data-time='night'] :global(.world-event-water),
-	.companion-media[data-time='night'] :global(.world-presence-sign) {
-		filter: opacity(0.5);
-	}
-
-	.companion-media[data-time='night'] :global(.world-mist) {
-		/* Natten behåller en svag kall dis utan att skriva över varje bands egen blur. */
-		--mist-scene-level: 0.62;
-	}
-
-	.companion-media[data-time='night'] .progress-ripple {
-		--progress-ripple-peak-opacity: 0.085;
-		--progress-ripple-fade-opacity: 0.025;
-	}
-
-	/* Kvällen ligger mellan eftermiddag och natt. Solen har gått ner, så
-	   glimten - en solreflex - får bara en svag rest, och vattenytans ljusa
-	   ränder dämpas så sjön inte får en strimma eller slöja. Ringar och dimma
-	   ser redan rätt ut mot kvällsbilden och lämnas orörda. */
-	.companion-media[data-time='evening'] :global(.water-glint) {
-		/* Ca 30 %. Samma blur som i WaterLayer, eftersom filter ersätts i sin helhet. */
-		filter: blur(clamp(10px, 1.5vw, 22px)) opacity(0.3);
-	}
-
-	.companion-media[data-time='evening'] :global(.water-surface) {
-		/* Ca 55 %, mellan eftermiddagens 100 % och nattens 30 %. */
-		opacity: calc(var(--opacity, 0.34) * 0.55);
-	}
-
-	/* Stugans fönsterljus: ljuset är redan inbakat i kvälls- och nattbilderna.
-	   Det här lagret lägger bara till en mycket svag, långsam variation ovanpå,
-	   så stugan känns bebodd - inget blinkande, ingen glöd utanför stugan.
-
-	   Positionerna är procent av originalbilden (1672x941). Scenrutan är låst
-	   till bildens proportioner, så procenten stämmer på alla bredder och ljuset
-	   blir aldrig starkare relativt scenen på mobil. Ellipsernas radier är
-	   mindre än fönstren, så ljuset stannar inom glaset.
-	     vänster fönster  x 188-204, y 345-369   (::before)
-	     litet fönster    x 248-258, y 345-367   (::after)
-	     dörr             x 264-286, y 341-392   (::after)
-	     höger fönster    x 288-296, y 354-369   (::after)
-	     farstubron       x 267-350, y 399-411   (::after, dörrens sken)
-
-	   Screen-blandningen ligger på själva lagret (det har egen z-index och blir
-	   annars en isolerad grupp). Lagrets opacitet tonar in/ut med fasen på samma
-	   tid som scenbytet; pseudo-elementen står för den långsamma variationen.
-	   pointer-events: none och ingen egen yta - klickytan påverkas inte. */
-	.progress-cabin-light {
-		position: absolute;
-		inset: 0;
-		z-index: var(--scene-midground);
-		pointer-events: none;
-		mix-blend-mode: screen;
-		opacity: 0;
-		transition: opacity var(--progress-scene-crossfade-duration, 6000ms) ease;
-	}
-
-	.companion-media[data-time='evening'] .progress-cabin-light,
-	.companion-media[data-time='night'] .progress-cabin-light {
-		opacity: 1;
-	}
-
-	.progress-cabin-light::before,
-	.progress-cabin-light::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		opacity: 0.7;
-	}
-
-	.progress-cabin-light::before {
-		background: radial-gradient(
-			0.46% 1.2% at 11.72% 37.94%,
-			rgb(255 200 130 / 0.2),
-			rgb(255 200 130 / 0.12) 55%,
-			transparent
-		);
-		animation: cabinWindowLight 29s ease-in-out -7s infinite;
-	}
-
-	.progress-cabin-light::after {
-		background:
-			radial-gradient(0.28% 1.1% at 15.13% 37.83%, rgb(255 200 130 / 0.2), rgb(255 200 130 / 0.12) 55%, transparent),
-			radial-gradient(0.62% 2.6% at 16.45% 38.95%, rgb(255 200 130 / 0.2), rgb(255 200 130 / 0.12) 55%, transparent),
-			radial-gradient(0.22% 0.75% at 17.46% 38.42%, rgb(255 200 130 / 0.18), rgb(255 200 130 / 0.1) 55%, transparent),
-			radial-gradient(2.4% 0.7% at 18.42% 43.04%, rgb(255 200 130 / 0.12), rgb(255 200 130 / 0.06) 55%, transparent);
-		animation: cabinWindowLight 23s ease-in-out -15s infinite;
-	}
-	.companion-media[data-christmas='true'] .progress-cabin-light { opacity: 0.6; }
-	.companion-media[data-christmas='true']:is([data-time='evening'], [data-time='night']) .progress-cabin-light { opacity: 1; }
-	.companion-media[data-christmas='true'] .progress-cabin-light::before {
-		background:
-			radial-gradient(ellipse 4% 12% at 8% 44%, rgb(255 179 98 / 0.25), transparent 95%),
-			radial-gradient(ellipse 4% 10% at 33% 44%, rgb(255 198 127 / 0.3), transparent 95%);
-	}
-	.companion-media[data-christmas='true'] .progress-cabin-light::after {
-		background:
-			radial-gradient(ellipse 15% 4% at 23% 29%, rgb(255 182 96 / 0.18), transparent 95%),
-			radial-gradient(ellipse 9% 5% at 58% 60%, rgb(255 182 96 / 0.2), transparent 95%);
-	}
-
-	/* Ojämna steg och långa platåer, så det aldrig blir en jämn puls: ljuset
-	   ligger nästan stilla, stiger lite, dröjer, sjunker. 0 % och 100 % är lika. */
-	@keyframes cabinWindowLight {
-		0%,
-		14% {
-			opacity: 0.62;
-		}
-		33% {
-			opacity: 0.9;
-		}
-		44%,
-		58% {
-			opacity: 0.84;
-		}
-		76% {
-			opacity: 0.5;
-		}
-		100% {
-			opacity: 0.62;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.progress-cabin-light {
-			transition: none;
-		}
-
-		/* Ingen variation - bara en statisk, lågmäld varm nivå. */
-		.progress-cabin-light::before,
-		.progress-cabin-light::after {
-			animation: none;
-			opacity: 0.7;
-		}
-	}
-
-	/* Genvägen hem till stugan. Ytan följer bildens scengeometri via
-	   variablerna från getProgressCabinPlacementStyle, ligger över bakgrunden men
-	   under scenens copy och ändrar ingenting i layouten. */
-	.progress-cabin-link {
-		position: absolute;
-		left: var(--progress-cabin-left, 0);
-		top: var(--progress-cabin-top, 0);
-		z-index: var(--scene-midground);
-		width: var(--progress-cabin-width, 0);
-		height: var(--progress-cabin-height, 0);
-		border-radius: 8px;
-		/* Ingen egen yta i viloläge - motivet i bilden är hela affordancen. */
-		background: transparent;
-		box-shadow: 0 0 0 0 rgb(255 214 148 / 0);
-		transition: box-shadow 220ms ease;
-	}
-
-	.progress-cabin-link:hover,
-	.progress-cabin-link:focus-visible {
-		box-shadow: 0 0 18px 2px rgb(255 214 148 / 0.28);
-	}
-
-	.progress-cabin-link:focus-visible {
-		outline: 2px solid rgb(255 250 242 / 0.82);
-		outline-offset: 3px;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.progress-cabin-link {
-			transition: none;
-		}
-	}
-
-	.companion-world-scene {
-		position: absolute;
-		inset: 0;
-		z-index: var(--scene-background);
-		width: 100%;
-		height: 100%;
-		object-fit: contain;
-		object-position: center;
-		display: block;
-		transition: opacity var(--progress-scene-crossfade-duration, 1000ms) ease;
-	}
-
-	.companion-world-scene--crossfading {
-		opacity: 1;
-		animation: progressSceneFadeIn var(--progress-scene-crossfade-duration, 1000ms) ease both;
-	}
-
-	.companion-world-scene--outgoing {
-		opacity: 0;
-		animation: progressSceneFadeOut var(--progress-scene-crossfade-duration, 1000ms) ease both;
-	}
-
-	.companion-world-scene--preload {
-		opacity: 0;
-		pointer-events: none;
-	}
-
-	.progress-human-layer {
-		position: absolute;
-		left: var(--progress-human-left);
-		top: var(--progress-human-top);
-		z-index: var(--scene-companion);
-		display: block;
-		width: auto;
-		height: var(--progress-human-height);
-		max-width: none;
-		object-fit: contain;
-		transform: translate(calc(-1 * var(--progress-human-anchor-x)), -100%);
-		transform-origin: var(--progress-human-anchor-x) 100%;
-		pointer-events: none;
-		user-select: none;
-		--progress-human-grade: saturate(0.72) contrast(0.9) brightness(0.9) sepia(0.08);
-		filter: var(--progress-human-grade) drop-shadow(0 8px 10px rgb(32 26 16 / 0.24));
-		transition: filter var(--progress-scene-crossfade-duration, 6000ms) ease;
-	}
-
-	.companion-media[data-time='morning'] .progress-human-layer {
-		--progress-human-grade: saturate(0.58) contrast(0.86) brightness(0.8) sepia(0.04);
-	}
-
-	.companion-media[data-time='day'] .progress-human-layer {
-		--progress-human-grade: saturate(0.62) contrast(0.88) brightness(0.86) sepia(0.03);
-	}
-
-	.companion-media[data-time='afternoon'] .progress-human-layer {
-		--progress-human-grade: saturate(0.74) contrast(0.9) brightness(0.88) sepia(0.1);
-	}
-
-	.companion-media[data-time='evening'] .progress-human-layer {
-		--progress-human-grade: saturate(0.52) contrast(0.88) brightness(0.58) sepia(0.1);
-	}
-
-	.companion-media[data-time='night'] .progress-human-layer {
-		--progress-human-grade: saturate(0.38) contrast(0.86) brightness(0.34) sepia(0.08);
-	}
-
-	@keyframes progressSceneFadeIn {
-		from { opacity: 0; }
-		to { opacity: 1; }
-	}
-
-	@keyframes progressSceneFadeOut {
-		from { opacity: 1; }
-		to { opacity: 0; }
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.companion-world-scene--crossfading,
-		.companion-world-scene--outgoing {
-			animation-duration: 1ms;
-			transition-duration: 1ms;
-		}
-
-		.progress-human-layer {
-			transition: none;
-		}
-	}
-
-	.companion-media :global(.progress-living-world) {
-		z-index: var(--scene-ambient);
-	}
-
-	.companion-media :global(.progress-companion-pose) {
-		position: absolute;
-		left: var(--progress-companion-left, 0);
-		top: var(--progress-companion-top, 0);
-		z-index: var(--scene-companion);
-		width: var(--progress-companion-width, 0);
-		height: var(--progress-companion-height, 0);
-		aspect-ratio: auto;
-		transform: none;
-		--companion-grade: saturate(0.72) contrast(0.9) brightness(0.92) sepia(0.12);
-	}
-
-	/* Balder följer scenens ljus på kvällen och natten.
-	   CompanionPose.svelte har egna dygnsgrader, men regeln nedan
-	   (.companion-media ... .companion-pose-image) är mer specifik och vinner,
-	   så utan de här raderna blir han dagsljusbelyst dygnet runt. Vid natt är
-	   dessutom .progress-scene-tone opacity 0, så inget annat lager mörkar
-	   honom - han blev en ljus fläck i en mörk scen, tydligast med den ljusa
-	   bear-sleeping.png som är den enda nattposen.
-	   Variabeln skrivs om i stället för filtret: då behövs ingen
-	   specificitetsstrid med regeln nedan, bara ett attribut extra.
-	   Dagens band (morgon, dag, eftermiddag) lämnas orörda - där ligger
-	   grundgraderingen redan rätt mot bilden. */
-	.companion-media[data-time='evening'] :global(.progress-companion-pose) {
-		--companion-grade: saturate(0.6) contrast(0.9) brightness(0.62) sepia(0.14);
-	}
-
-	.companion-media[data-time='night'] :global(.progress-companion-pose) {
-		--companion-grade: saturate(0.46) contrast(0.88) brightness(0.38) sepia(0.12);
-	}
-
-	.companion-media :global(.progress-companion-pose[data-companion] .companion-pose-image) {
-		filter: var(--companion-grade) drop-shadow(0 8px 10px rgb(32 26 16 / 0.28));
-		-webkit-mask-image: none;
-		mask-image: none;
-	}
-
-	.companion-media :global(.progress-companion-pose)::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		left: 18%;
-		right: 18%;
-		bottom: -1%;
-		height: 7%;
-		border-radius: 50%;
-		background: radial-gradient(ellipse at 50% 50%, rgb(34 28 16 / 0.42), transparent 70%);
-		filter: blur(3px);
-		pointer-events: none;
-	}
-
-	.progress-ripple {
-		--progress-ripple-border: rgb(238 251 248 / 0.3);
-		--progress-ripple-fill: rgb(255 255 255 / 0.1);
-		--progress-ripple-blur: 0.2px;
-		--progress-ripple-peak-opacity: 0.17;
-		--progress-ripple-fade-opacity: 0.05;
-		position: absolute;
-		z-index: var(--scene-ambient);
-		display: block;
-		width: clamp(34px, 6.5%, 58px);
-		aspect-ratio: 2.9 / 1;
-		border: 1px solid var(--progress-ripple-border);
-		border-radius: 50%;
-		background: radial-gradient(ellipse at center, var(--progress-ripple-fill), transparent 68%);
-		filter: blur(var(--progress-ripple-blur));
-		opacity: 0;
-		transform: translate3d(-50%, -50%, 0) scale(0.55);
-		pointer-events: none;
-		animation: progressWaterRipple 12.5s ease-out infinite;
-	}
-
-	.progress-ripple--one {
-		left: 63%;
-		top: 47%;
-		animation-delay: -2.4s;
-	}
-
-	.progress-ripple--two {
-		left: 74%;
-		top: 51%;
-		width: clamp(26px, 5%, 46px);
-		opacity: 0;
-		animation-duration: 16.5s;
-		animation-delay: -8.8s;
-	}
-
-	/* Återkomstens stilla ring: längre cykel och fas än de två ordinarie, så
-	   den aldrig pulserar i takt med dem. */
-	.progress-ripple--three {
-		left: 57%;
-		top: 44%;
-		width: clamp(30px, 5.6%, 50px);
-		animation-duration: 21s;
-		animation-delay: -14.2s;
-	}
-	.companion-media[data-christmas='true'] .progress-ripple--one { left: 80%; top: 62%; }
-	.companion-media[data-christmas='true'] .progress-ripple--two { left: 90%; top: 66%; }
-	.companion-media[data-christmas='true'] .progress-ripple--three { left: 76%; top: 71%; }
-	.companion-media[data-christmas='true'] :global(.world-presence-sign) { left: 84%; top: 68%; }
-
-	/* Spåren hör till scenens omgivning: ovanpå bakgrunden och de beständiga
-	   lagren, men alltid bakom bildens huvudmotiv och texten. */
-	.companion-media :global(.progress-world-marks) {
-		--world-marks-z: var(--scene-ambient);
-	}
-
-	/* Återkomsttecknen ligger i samma djupband som spåren, bakom copyn. */
-	.companion-media :global(.progress-return-traces) {
-		--world-return-traces-z: var(--scene-ambient);
-	}
-
-	.companion-copy {
-		position: absolute;
-		left: clamp(1.25rem, 3.2vw, 2rem);
-		right: auto;
-		bottom: clamp(1.15rem, 3vw, 2rem);
-		z-index: 5;
-		width: min(32rem, 46%);
-		padding: 0;
-		text-shadow: 0 2px 14px rgb(0 0 0 / 0.42);
-	}
-
-	.companion-eyebrow {
-		display: block;
-		margin-bottom: 0.2rem;
-		color: rgb(255 250 242 / 0.76);
-		font-size: 0.72rem;
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-	}
-
-	.companion-copy h2 {
-		margin: 0 0 0.35rem;
-		font-size: clamp(1rem, 1.5vw, 1.18rem);
-		color: #fffaf2;
-	}
-
-	.companion-copy p {
-		margin: 0;
-		max-width: 36rem;
-		color: rgb(247 244 234 / 0.86);
-		font-size: 0.84rem;
-		line-height: 1.4;
-	}
-
 	@media (max-width: 980px) {
 		.framsteg-page {
 			padding: 24px 22px 20px;
-		}
-
-
-		.companion-media::after {
-			display: none;
-		}
-
-		.companion-copy {
-			position: static;
-			width: 100%;
-			max-width: none;
-			padding: 0.85rem 1.2rem 1rem;
-			background: linear-gradient(135deg, rgb(13 23 39), rgb(20 35 49));
-			text-shadow: 0 2px 12px rgb(0 0 0 / 0.36);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.companion-world-scene,
-		.companion-media::before,
-		.progress-ripple {
-			animation: none !important;
-		}
-
-		.companion-world-scene {
-			transform: none;
-			transition: none;
-		}
-
-		.companion-media::before,
-		.progress-ripple {
-			opacity: 0 !important;
 		}
 
 	}
@@ -3079,16 +1652,22 @@
 	.progress-tab-panel :global(.lighter-days) {
 		background: hsl(var(--surface));
 		border-radius: var(--radius-card);
-		padding: 2.5rem;
+		padding: 1.75rem;
 		margin: 0;
-		border: 1px solid var(--color-dashboard-border);
-		box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-		transition: border-color 160ms ease, box-shadow 160ms ease;
+		border: 1px solid hsl(var(--border));
 	}
-	.card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-color: color-mix(in srgb, var(--color-dashboard-border) 76%, var(--primary) 24%); }
-	.card-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.3rem; }
-	.card-header h2 { font-size: 1.45rem; margin: 0; color: hsl(var(--foreground)); }
-	.icon-badge { width: 3.2rem; height: 3.2rem; border-radius: 0.75rem; display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0; }
+	/* Samma rubrik på alla kort, även de som ligger i egna komponenter. */
+	.progress-tab-panel :global(h2:not(.consent-gate *)) {
+		color: hsl(var(--foreground));
+		font-size: 1.3rem;
+		line-height: 1.3;
+	}
+
+	.card > h2 { margin: 0 0 0.6rem; }
+	.reflection-card > h2 { margin: 0; }
+	.low-data-overview { display: grid; gap: 0.6rem; }
+	.low-data-overview > h2 { margin: 0; }
+	.low-data-overview .auth-button { justify-self: start; }
 
 	/* ── Din senaste tid ── */
 	.recent-card { min-width: 0; }
@@ -3109,50 +1688,6 @@
 		line-height: 1.6;
 	}
 
-	@keyframes progressCanopyDrift {
-		0%,
-		22%,
-		54%,
-		100% {
-			transform: translate3d(0, 0, 0) rotate(0deg);
-		}
-		38% {
-			transform: translate3d(-0.45px, 0.15px, 0) rotate(-0.12deg);
-		}
-		76%,
-		82% {
-			transform: translate3d(-1.45px, 0.55px, 0) rotate(-0.46deg);
-		}
-		90% {
-			transform: translate3d(0.3px, -0.1px, 0) rotate(0.09deg);
-		}
-	}
-
-	@keyframes progressWaterRipple {
-		0%,
-		47% {
-			opacity: 0;
-			transform: translate3d(-50%, -50%, 0) scale(0.52);
-		}
-		52% {
-			opacity: var(--progress-ripple-peak-opacity);
-		}
-		70% {
-			opacity: var(--progress-ripple-fade-opacity);
-			transform: translate3d(-50%, -50%, 0) scale(1.18);
-		}
-		76%,
-		100% {
-			opacity: 0;
-			transform: translate3d(-50%, -50%, 0) scale(1.34);
-		}
-	}
-
-	/* Badge colors */
-	.icon-badge.milestone-leaf { background: linear-gradient(135deg, #7ea47c, #557c68); }
-	.icon-badge.heat { background: linear-gradient(135deg, #6bcf7f, #4caf50); }
-	.icon-badge.insight { background: linear-gradient(135deg, #667eea, #764ba2); }
-
 	/* Empty state */
 	.empty-state { text-align: center; padding: 3rem 2rem; background: var(--theme-bg, hsl(var(--surface-soft))); border: 1px dashed var(--color-dashboard-border); }
 	.empty-state h2 { margin-top: 0; color: hsl(var(--foreground)); }
@@ -3170,23 +1705,9 @@
 
 		.card,
 		.progress-tab-panel :global(.personal-reflection-card),
-		.progress-tab-panel :global(.lighter-days) { padding: 1.5rem; }
-		#progress-panel-insights :global(.lighter-days) { padding: min(1.5rem, 5vw); }
-		.companion-media::after { height: 62%; }
-		/* Samma långsamma vattenrörelse, men mjukare och mindre tydlig på den
-		   smalare beskärningen så reflexerna läser som ljus i vattnet. */
-		.progress-ripple {
-			--progress-ripple-border: rgb(238 251 248 / 0.14);
-			--progress-ripple-fill: rgb(255 255 255 / 0.035);
-			--progress-ripple-blur: 1.2px;
-			--progress-ripple-peak-opacity: 0.08;
-			--progress-ripple-fade-opacity: 0.025;
-		}
-
-		.companion-copy h2 { font-size: 1rem; }
-		.companion-copy p { font-size: clamp(0.78rem, 2.9vw, 0.84rem); line-height: 1.4; }
-		.companion-copy .companion-reflection { margin-top: 0.35rem; }
-		.card-header { flex-direction: column; align-items: flex-start; }
-		.icon-badge { width: 2.3rem; height: 2.3rem; }
+		.progress-tab-panel :global(.lighter-days) { padding: 1.25rem; }
+		.progress-tab-panel :global(h2:not(.consent-gate *)) { font-size: 1.2rem; }
+		.auth-hero :global(.aterblick-balder) { --companion-avatar-size: 3.25rem; }
+		#progress-panel-insights :global(.lighter-days) { padding: min(1.25rem, 5vw); }
 	}
 </style>
