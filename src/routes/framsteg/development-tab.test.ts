@@ -15,10 +15,10 @@ function panel(id: string): string {
 describe('Min utveckling', () => {
 	const development = panel('development');
 
-	it('innehåller bara veckan, kvällarna och begriplighetsfrågan', () => {
+	it('innehåller bara veckan och kvällarna', () => {
 		expect(development).toContain('data-testid="week-summary"');
 		expect(development).toContain('data-testid="evening-patterns"');
-		expect(development).toContain('<FramstegComprehensionCard');
+		expect(development).not.toContain('Comprehension');
 		expect(development).not.toContain('helpfulReminders()');
 		expect(development).not.toContain('data-testid="support-suggestions"');
 		expect(development).not.toContain('creative');

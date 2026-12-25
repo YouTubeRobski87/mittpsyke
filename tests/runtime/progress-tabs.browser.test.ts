@@ -57,7 +57,7 @@ it('flikar, diagram och underlag fungerar utan AI-anrop', async () => {
 
 					try {
 						const root = document.querySelector('main');
-						for (const id of ['place','insights','mood','development']) {
+						for (const id of ['insights','mood','development']) {
 							const panel = document.createElement('section');
 							panel.id = 'progress-panel-' + id;
 							panel.setAttribute('role','tabpanel');
@@ -66,14 +66,14 @@ it('flikar, diagram och underlag fungerar utan AI-anrop', async () => {
 							root.append(panel);
 						}
 						const panel = id => document.getElementById('progress-panel-' + id);
-						mount(Tabs,{target:root,anchor:panel('place'),props:{
+						mount(Tabs,{target:root,anchor:panel('insights'),props:{
 							get active(){return active.current;},
 							onSelect(id){
 								active.current = id;
 								for (const element of root.querySelectorAll('[role="tabpanel"]')) element.hidden = element !== panel(id);
 							}
 						}});
-						mount(PeriodPicker,{target:root,anchor:panel('place'),props:{
+						mount(PeriodPicker,{target:root,anchor:panel('insights'),props:{
 							get period(){return reactive.current.periodDays;},
 							onSelect(periodDays){views.set({...view,periodDays});}
 						}});
@@ -92,7 +92,7 @@ it('flikar, diagram och underlag fungerar utan AI-anrop', async () => {
 						assert(!document.querySelector('.personal-reflection-card'), 'reflection question removed');
 						tab('insights').focus();
 						const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-						for (const [key,id] of [['Home','place'],['ArrowLeft','development'],['End','development'],['ArrowLeft','mood']]) {
+						for (const [key,id] of [['Home','insights'],['ArrowLeft','development'],['End','development'],['ArrowLeft','mood']]) {
 							press(key);
 							await tick();
 							assert(document.activeElement === tab(id) && tab(id).ariaSelected === 'true' &&
@@ -110,7 +110,7 @@ it('flikar, diagram och underlag fungerar utan AI-anrop', async () => {
 						assert(!document.querySelector('input[type="radio"]'), 'evidence has no question controls');
 						document.querySelectorAll('[aria-label="Välj tidsperiod"] button')[1].click();
 						await tick();
-						for (const id of ['insights','mood','place','development']) {
+						for (const id of ['insights','mood','development']) {
 							tab(id).click();
 							await tick();
 							assert(document.documentElement.scrollWidth <= document.documentElement.clientWidth, 'horizontal overflow: ' + id);

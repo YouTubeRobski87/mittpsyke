@@ -5,6 +5,10 @@
 
 North Star är vår kompass för världen vi bygger.
 
+> **Beslut 2026-12-25:** Återblick (`/framsteg`) har ingen värld längre. Fliken Min plats, stugmiljön,
+> världsstadierna, besökarna och relationsnivåerna är borttagna. Balder finns kvar där som en enkel bild.
+> Det som står nedan om världens lager och tillväxt gäller inte Återblick.
+
 MittPsyke är inte bara en app. Det är en lugn plats som alltid finns kvar. När användaren återvänder känns platsen bekant, följeslagaren känner igen dem och världen har förändrats lite - precis som de själva.
 
 AI, dagbok, forum och Growth Garden är inte separata funktioner. De är olika sätt att vårda samma plats.

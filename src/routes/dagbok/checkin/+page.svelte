@@ -1660,7 +1660,7 @@
 							<h2 id="progress-handoff-title">Det du har skrivit</h2>
 							<p>Se vad som återkommer i Återblick. Du kan också välja att låta AI skriva en sammanhängande text om dina anteckningar.</p>
 						</div>
-						<!-- Leder direkt till texten under Mina insikter, inte till Min plats. -->
+						<!-- Leder direkt till texten under Mina insikter. -->
 						<a class="auth-button progress-handoff-action" href="/framsteg?tab=insights">Öppna Återblick</a>
 					</section>
 

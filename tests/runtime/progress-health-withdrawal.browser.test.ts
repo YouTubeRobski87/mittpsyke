@@ -202,7 +202,7 @@ async function prepareProgressFixture() {
 				`;
 				if (file.endsWith('/src/routes/framsteg/+page.server.ts')) return `
 					export const load = () => ({ isAnonymous: false, entriesStatus: 'ready',
-						helpfulReminderAccount: { id: 'synthetic-account', reminders: [] }, entryCount: 6, initialSceneBand: 'day', diaryActivityDays: {} });
+						helpfulReminderAccount: { id: 'synthetic-account', reminders: [] }, entryCount: 6 });
 				`;
 			},
 			configureServer(vite) {

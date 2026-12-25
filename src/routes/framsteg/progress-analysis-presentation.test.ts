@@ -19,11 +19,7 @@ const currentEmptyState = route.slice(
 	route.indexOf('{:else if emptyProgress}'),
 	route.indexOf('{:else if hasSensitiveDataConsent}', route.indexOf('{:else if emptyProgress}'))
 );
-const insightsPanel = route.slice(route.indexOf('id="progress-panel-insights"'), route.indexOf('id="progress-panel-place"'));
-const lowDataWorldCopy = route.slice(
-	route.indexOf('{#if showLowDataOverview}', route.indexOf('<div class="companion-copy">')),
-	route.indexOf('{:else}', route.indexOf('{#if showLowDataOverview}', route.indexOf('<div class="companion-copy">')))
-);
+const insightsPanel = route.slice(route.indexOf('id="progress-panel-insights"'), route.indexOf('id="progress-panel-mood"'));
 
 describe('Framstegs första blick', () => {
 	it('gör kärnlöftet till sidans huvudrubrik', () => {
@@ -40,32 +36,21 @@ describe('Framstegs första blick', () => {
 		expect(route).toContain("[data-low-data-hidden='true']");
 	});
 
-	it('öppnar Min plats som standard, exemplet för gäster, och läser uttryckliga flikval från länken', () => {
+	it('öppnar Mina insikter som standard och läser uttryckliga flikval från länken', () => {
 		// Själva tolkningen av ?tab= och standardvärdena testas i progress-url.test.ts.
 		expect(route).toContain('readProgressTab(page.url.searchParams)');
-		expect(route).toContain('defaultProgressTab(Boolean(data.isAnonymous))');
-		expect(route).toContain('selectedTab ?? linkedTab ?? fallbackTab');
+		expect(route).toContain('selectedTab ?? linkedTab ?? DEFAULT_PROGRESS_TAB');
 	});
 
 	it('skriver flik och period till adressen utan nya historikposter', () => {
-		expect(route).toContain('progressHref(activeTab, selectedPeriod, fallbackTab)');
+		expect(route).toContain('progressHref(activeTab, selectedPeriod)');
 		expect(route).toContain('goto(href, { replaceState: true, noScroll: true, keepFocus: true })');
 		expect(route).toContain('<ProgressTabs active={activeTab} onSelect={selectTab} />');
 		expect(route).toContain('readProgressPeriod(page.url.searchParams) ?? DEFAULT_PROGRESS_PERIOD');
 	});
 
-	it('visar tunt underlag under Mina insikter och scenen under Min plats', () => {
+	it('visar tunt underlag under Mina insikter', () => {
 		expect(insightsPanel).toContain('data-testid="low-data-overview"');
-		expect(insightsPanel).not.toContain('class="companion-banner"');
-		expect(route.slice(route.indexOf('id="progress-panel-place"'), route.indexOf('id="progress-panel-mood"')))
-			.toContain('class="companion-banner"');
-	});
-
-	it('använder kontinuitetsspråk i scenen vid tunt underlag', () => {
-		expect(lowDataWorldCopy).toContain('Din plats finns kvar');
-		expect(lowDataWorldCopy).toContain('ett lugnt lager runt det du sparar och reflekterar över');
-		expect(lowDataWorldCopy).not.toMatch(/har vuxit|låst upp|belöning|prestation/i);
-		expect(lowDataWorldCopy).not.toMatch(/har hittat|vi ser att|ditt mående har|beror på/i);
 	});
 
 	it('utgår från texterna i den valda perioden, inte kontots totala antal inlägg', () => {

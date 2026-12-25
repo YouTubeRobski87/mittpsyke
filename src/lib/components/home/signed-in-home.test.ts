@@ -65,7 +65,7 @@ describe('inloggad startsida', () => {
 
 		const enough = render5(MIN_PERIOD_SUMMARY_ENTRIES);
 		expect(enough).toContain('Vill du se vad som återkommer?');
-		expect(enough).toMatch(/<a class="signal-link[^"]*" href="\/framsteg\?tab=insights">Utforska din återblick<\/a>/);
+		expect(enough).toMatch(/<a class="signal-link[^"]*" href="\/framsteg">Utforska din återblick<\/a>/);
 		// Inga siffror i raden, och platskortet leder fortfarande till Återblick.
 		expect(enough).not.toMatch(/\d+ sparade texter|\d+ anteckningar/);
 		expect(enough).toContain('href="/framsteg"');
