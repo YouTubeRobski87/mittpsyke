@@ -10,16 +10,11 @@ import { SENSITIVE_CONSENT_HEADER, SENSITIVE_CONSENT_VERSION } from '$lib/consen
 
 const mocks = vi.hoisted(() => ({
 	createClient: vi.fn(),
-	recordCurrentCompanionPresence: vi.fn(),
 	recordDiaryFunnelEvents: vi.fn(),
 	recordMeaningfulReflectionMilestones: vi.fn()
 }));
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: mocks.createClient }));
-
-vi.mock('$lib/server/companion-presence', () => ({
-	recordCurrentCompanionPresence: mocks.recordCurrentCompanionPresence
-}));
 
 vi.mock('$lib/server/funnel-events', () => ({
 	recordDiaryFunnelEvents: mocks.recordDiaryFunnelEvents,
@@ -88,7 +83,6 @@ async function post() {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	mocks.recordCurrentCompanionPresence.mockResolvedValue(true);
 	mocks.recordDiaryFunnelEvents.mockResolvedValue([]);
 	mocks.recordMeaningfulReflectionMilestones.mockResolvedValue({ status: 'no_milestone' });
 	vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -155,15 +149,5 @@ describe('POST /api/diary/create — funnel events', () => {
 		expect(response.status).toBe(200);
 		expect(body.success).toBe(true);
 		expect(body.diary?.id).toBe('entry-1');
-	});
-
-	it('I. dagbokssparningen lyckas även om companion-presence kastar', async () => {
-		mockSupabase({ data: SAVED_ROW, error: null });
-		mocks.recordCurrentCompanionPresence.mockRejectedValue(new Error('rpc nere'));
-
-		const response = await post();
-
-		expect(response.status).toBe(200);
-		expect(mocks.recordDiaryFunnelEvents).toHaveBeenCalledTimes(1);
 	});
 });
