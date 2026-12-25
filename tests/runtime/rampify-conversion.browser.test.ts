@@ -96,7 +96,7 @@ async function open(path: string, consent: 'accepted' | 'declined' | null, holdT
 			return route.fulfill({ contentType: 'application/javascript', body: chunkCode });
 		}
 		if (url.origin === 'https://mittpsyke.se') {
-			return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Kvällstugan – MittPsyke</title><script type="module" src="/fixture.js"></script>' });
+			return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Mitt MittPsyke | MittPsyke</title><script type="module" src="/fixture.js"></script>' });
 		}
 		if (url.hostname === 'www.rampify.dev' && url.pathname === '/tracker.js') {
 			trackerRequests.push(url.href);
@@ -158,7 +158,7 @@ describe('Rampifys signup-konvertering', () => {
 	}, 30000);
 
 	it('laddar aldrig Rampify och skickar ingenting från en känslig sida', async () => {
-		for (const path of ['/dashboard/kvallsstugan', '/login', '/register', '/aterstall-losenord', '/chat/angest', '/sok?q=hemlig-sokfras', '/qr?src=affisch']) {
+		for (const path of ['/dashboard', '/login', '/register', '/aterstall-losenord', '/chat/angest', '/sok?q=hemlig-sokfras', '/qr?src=affisch']) {
 			const { context, page, collected, trackerRequests } = await open(path, 'accepted');
 			await call(page, '__signup');
 			await call(page, '__pageView');

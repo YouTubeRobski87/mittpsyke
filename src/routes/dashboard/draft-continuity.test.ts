@@ -40,11 +40,9 @@ describe('lokalt dagboksutkast efter registrering', () => {
 		);
 	});
 
-	// Kontinuitetskortet ("Ditt utkast finns kvar") låg tidigare inline på
-	// gamla /dashboard (nu borttagen). Det lever numera i den delade
-	// DraftContinuityCard.svelte, testad separat för Kvällstugan - se
-	// src/lib/components/draft-continuity-card.test.ts och
-	// src/routes/dashboard/kvallsstugan/*.
+	// Kontinuitetskortet ("Ditt utkast finns kvar") lever i den delade
+	// DraftContinuityCard.svelte på översikten (/dashboard) - se
+	// src/lib/components/draft-continuity-card.test.ts.
 	it('öppnar editorn med utkastet via hash-ankaret', () => {
 		expect(diaryPage).toContain('draftText = readDiaryDraft();');
 		expect(diaryPage).toContain("window.location.hash === '#skriv-sjalv'");

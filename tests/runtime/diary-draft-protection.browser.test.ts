@@ -556,10 +556,10 @@ it.each([
 		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 
-		await page.goto('/');
-		await page.locator('.evening-actions a').click();
-		await page.waitForURL(url => url.pathname === '/login' &&
-			url.searchParams.get('redirect') === '/dashboard/kvallsstugan');
+		// Kvällstugans CTA på startsidan är borttagen (renodling fas 2);
+		// den gamla adressen redirectar till översikten.
+		await page.goto('/dashboard/kvallsstugan');
+		await page.waitForURL(url => url.pathname === '/dashboard', { waitUntil: 'commit', timeout: 30000 });
 	} finally {
 		await browser.close();
 	}

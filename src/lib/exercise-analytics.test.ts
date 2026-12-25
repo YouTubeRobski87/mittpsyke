@@ -36,7 +36,7 @@ describe('källan när en övning öppnas', () => {
 		['/ovningar', 'overview'],
 		['/ovningar/', 'overview'],
 		['/ovningar/body-scan', 'related'],
-		['/dashboard/kvallsstugan', 'evening'],
+		['/dashboard', 'dashboard'],
 		['/guider/angest/social-angest', 'guide'],
 		['/guider-seo/angest/x', 'guide'],
 		['/blogg/nagot', 'guide'],

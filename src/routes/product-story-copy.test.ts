@@ -14,7 +14,8 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 	it('beskriver skrivande, sparande och mönster som produktens sammanhang', () => {
 		expect(aboutPage.replace(/\s+/g, ' ')).toContain('en lugn plats för att skriva av sig, reflektera och kunna återvända till sina egna ord över tid');
 		expect(aboutPage).toContain('Mitt Hem');
-		expect(aboutPage).toContain('Kvällstugan');
+		expect(aboutPage).toContain('Översikten');
+		expect(aboutPage).not.toContain('Kvällstugan');
 		expect(aboutPage).toContain('Balder är MittPsykes enda följeslagare.');
 		expect(aboutPage).not.toContain('I centrum finns ett AI-baserat samtalsstöd');
 	});
@@ -40,7 +41,7 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 			'<h3>Kom tillbaka när du vill.</h3>',
 			'<h3>Se vad som återkommer.</h3>',
 			'<h3>Dagboken</h3>',
-			'<h3>Kvällstugan och Kvällsincheckningen</h3>',
+			'<h3>Översikten</h3>',
 			'<h3>Balder, din följeslagare</h3>',
 			'<h3>Chatten – ett valfritt AI-verktyg</h3>',
 			'<h2 id="limits-title">Det här är MittPsyke inte</h2>'
@@ -52,9 +53,10 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 		expect(howPage.indexOf('AI', howPage.indexOf('<div class="how-content'))).toBeGreaterThan(order[3]);
 	});
 
-	it('beskriver Kvällstugan, Balder och chatten konkret och utan löften', () => {
+	it('beskriver översikten, Balder och chatten konkret och utan löften', () => {
 		const text = howPage.replace(/\s+/g, ' ');
-		expect(text).toContain('Där inne finns Kvällsincheckningen: fyra korta steg');
+		expect(text).toContain('När du loggar in landar du på översikten.');
+		expect(text).not.toContain('Kvällstugan');
 		expect(text).toContain('Balder är MittPsykes enda följeslagare.');
 		expect(text).toContain('Han påverkas inte av hur du mår');
 		expect(text).toContain('Svaren skapas av AI, kan bli fel och ersätter inte vård eller en människa att prata med.');
@@ -74,7 +76,7 @@ describe('MittPsykes produktberättelse och dataflöden', () => {
 		expect([...order].sort((a, b) => a - b)).toEqual(order);
 
 		const text = aboutPage.replace(/\s+/g, ' ');
-		for (const part of ['Dagboken', 'Kvällstugan och Kvällsincheckningen', 'Balder', 'AI-chatten, om du vill']) {
+		for (const part of ['Dagboken', 'Översikten', 'Balder', 'AI-chatten, om du vill']) {
 			expect(aboutPage).toContain(`<h3>${part}</h3>`);
 		}
 		for (const limit of ['Inte vård eller akuthjälp.', 'Inte terapi.', 'Ingen diagnos.', 'Ingen prestationsmätning.', 'Ingen streak.']) {

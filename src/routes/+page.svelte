@@ -16,11 +16,6 @@
 	// Chatten är redan den riktiga, neutrala chattytan. Den ska vara lika direkt
 	// från startsidan som skrivytan, utan en förklarande mellanvy.
 	const ANONYMOUS_CHAT_DESTINATION = '/chat';
-	// Den riktiga kvällsincheckningen ligger i Kvällstugan och kräver konto.
-	// Den publika startsidan visas bara för utloggade, så länken går via
-	// inloggningen med ?redirect= - samma mönster som övriga skyddade sidor -
-	// i stället för att låta /dashboard/kvallsstugan kasta bort destinationen.
-	const EVENING_CHECKIN_DESTINATION = '/login?redirect=/dashboard/kvallsstugan';
 	// Avslutande CTA:ns sekundära väg. Registreringen tar med gästens utkast
 	// (readDiaryDraft i /register) och Mitt Hem erbjuder "Fortsätt skriva".
 	const REGISTER_DESTINATION = '/register';
@@ -82,11 +77,10 @@
 				</div>
 			</div>
 
-			<!-- Bara scenen. Stegkortet har flyttat till Kvällstugan, så heron
-				 bär stämning och inget ligger ovanpå personen, björnen eller
-				 elden i någon bredd. -->
+			<!-- Bara scenen. Heron bär stämning och inget ligger ovanpå
+				 personen, björnen eller elden i någon bredd. -->
 			<div class="hero-proof">
-				<CabinProof variant="scene" priority />
+				<CabinProof priority />
 			</div>
 
 			<!-- Flödesraden och löftet ligger efter scenen i DOM:en, så att bilden
@@ -154,15 +148,12 @@
 				<h2 id="account-title">En lugn plats att komma tillbaka till</h2>
 				<p>Med ett konto kan du spara det du skriver och se tillbaka senare, i din egen takt.</p>
 				<!-- Platserna beskrivs med samma korta formuleringar som i resten av
-					 produkten (balder-copy.test.ts, evening-checkin-copy.test.ts). -->
+					 produkten (balder-copy.test.ts). -->
 				<ul class="account-places" role="list">
 					<li>Mitt Hem samlar det du har sparat.</li>
+					<li>Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
 					<li>
-						I Kvällstugan gör du Kvällsincheckningen: stäm av kvällen och lägg undan det du inte
-						behöver bära vidare just nu.
-					</li>
-					<li>
-						Balder är en lugn följeslagare som finns med i Mitt Hem och Kvällstugan. Ingen streak,
+						Balder är en lugn följeslagare som finns med i Mitt Hem. Ingen streak,
 						ingen prestation — bara en närvaro som följer platsen över tid.
 					</li>
 					<li>I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.</li>
@@ -184,59 +175,6 @@
 		</div>
 	</section>
 
-	<!-- 4. Kvällstugan -->
-	<!-- id:t är målet för gästens "Kvällstugan" i mobilmenyn. -->
-	<section id="kvallstugan" class="home-section section-alt" aria-labelledby="evening-title">
-		<div class="home-inner evening-inner">
-			<div class="narrow">
-				<h2 id="evening-title">Kvällsincheckning</h2>
-				<!-- Den längre, förklarande varianten. Kontrollerad mot EveningCheckinFlow:
-					 steg 1 väljer hur det känns, steg 2 är valfri text, steg 3 väljer vad
-					 som får vänta, och i steg 4 väljer man att spara eller avsluta utan att
-					 spara - och kan därefter stanna kvar i stugan. -->
-				<p>
-					Kvällsincheckningen hjälper dig att stanna upp inför kvällen. Du väljer hur det känns, kan
-					skriva vad som tar mest plats och bestämmer sedan om du vill spara det, släppa det för
-					ikväll eller bara vara kvar en stund.
-				</p>
-				<p>
-					Det finns inget rätt svar, textrutan får lämnas tom och ingenting sparas om du inte väljer
-					det. Du gör den i Kvällstugan när du har loggat in.
-				</p>
-			</div>
-			<!-- Produktbeviset. Låg tidigare som överlägg i heron och doldes helt
-				 under 1120px; här syns det i alla bredder, och interiörbilden är
-				 redan sektionens scen så landskapet upprepas inte. -->
-			<div class="evening-proof">
-				<CabinProof variant="card" />
-			</div>
-			<figure class="evening-scene">
-				<img
-					srcset="/images/scenes/cabin-interior-evening-v1-800.webp 800w, /images/scenes/cabin-interior-evening-v1-1200.webp 1200w, /images/scenes/cabin-interior-evening-v1.webp 1672w"
-					sizes="(max-width: 1129px) calc(100vw - 2.5rem), 1080px"
-					src="/images/scenes/cabin-interior-evening-v1-1200.webp"
-					alt="Inne i Kvällstugan: en lampa lyser i en stuga och genom fönstret syns en sjö i skymningen."
-					width="1672"
-					height="941"
-					loading="lazy"
-					decoding="async"
-				/>
-			</figure>
-			<div class="evening-actions">
-				<a
-					class="text-link"
-					href={EVENING_CHECKIN_DESTINATION}
-					onclick={() =>
-						trackHomeCta('kvallsstugan', 'oppna_kvallsincheckningen', EVENING_CHECKIN_DESTINATION)}
-				>
-					Logga in för att checka in <span aria-hidden="true">→</span>
-				</a>
-				<!-- Stödlänken till Stödlinjer.se låg tidigare här. Akutvägarna står
-					 nu samlade i trygghetssektionen längre ner. -->
-			</div>
-		</div>
-	</section>
-
 	<!-- Sektionen "Börja där du är" låg här. Den gick till samma destination som
 		 hero-knappen och sa samma sak som mikrotexten under den, så den var en
 		 ren dubblett. Integritetstexten (dataflowCopy.anonymousDiary.short) är
@@ -244,7 +182,7 @@
 		 /integritet, /anonym-dagbok-online, /skriv, /sa-fungerar-mittpsyke och
 		 i dagbokens egen FAQ - alltså även på sidan besökaren landar på. -->
 
-	<!-- 5. Läsning -->
+	<!-- 4. Läsning -->
 	<section class="home-section" aria-labelledby="reading-title">
 		<div class="home-inner narrow">
 			<h2 id="reading-title">Guider när du behöver ord</h2>
@@ -259,8 +197,8 @@
 		</div>
 	</section>
 
-	<!-- 6. Trygghet. Samlar det som tidigare stod på fyra ställen: heroens
-		 gränsdragning, Kvällstugans akutlänk och Bakom-sektionens avsändare och
+	<!-- 5. Trygghet. Samlar det som tidigare stod på flera ställen: heroens
+		 gränsdragning och Bakom-sektionens avsändare och
 		 säkerhetsstycke. Upprepningen är borta, inte säkerheten: 112, 1177 och
 		 Stödlinjer.se står kvar, och layoutens sidfot upprepar 112/1177 på varje
 		 sida. Avsändaren följer det sajten redan säger - "Svensk tjänst" och att
@@ -285,7 +223,7 @@
 		</div>
 	</section>
 
-	<!-- 7. Avslutande CTA. Kontot erbjuds igen här, efter att sidan förklarat
+	<!-- 6. Avslutande CTA. Kontot erbjuds igen här, efter att sidan förklarat
 		 hela flödet. Mikrotexten är kontrollerad mot produkten: registreringen
 		 visar gästens utkast, och med konto sparas inlägg så att de går att se
 		 tillbaka på. Skrivandet utan konto är fortfarande den primära vägen. -->
@@ -725,36 +663,6 @@
 		text-underline-offset: 3px;
 	}
 
-	/* Vägen in i den riktiga incheckningen. Stödlänken som stod bredvid finns
-	   nu i trygghetssektionen; raden behåller sin 44px träffyta. */
-	.evening-actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0 1.75rem;
-	}
-
-	.evening-actions .text-link {
-		margin-top: 0.9rem;
-	}
-
-	.evening-scene {
-		margin-top: 1.5rem;
-		margin-bottom: 0;
-		overflow: hidden;
-		border: 1px solid rgb(92 72 47 / 0.34);
-		border-radius: 1.2rem;
-		background: #17110e;
-	}
-
-	.evening-scene img {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 16 / 9;
-		object-fit: cover;
-	}
-
 	.safety {
 		max-width: 72ch;
 		font-size: 0.9rem;
@@ -836,58 +744,6 @@
 			max-width: 62ch;
 		}
 
-		/* Kvällstugan: texten och den befintliga stugbilden sida vid sida i
-		   stället för bild staplad under en smal textklump. */
-		.evening-inner {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-			column-gap: clamp(2rem, 4vw, 3.5rem);
-			align-items: center;
-		}
-
-		.evening-inner > .narrow {
-			grid-column: 1;
-			grid-row: 1;
-			max-width: none;
-		}
-
-		/* Stegkortet under texten, i samma kolumn. Interiörbilden till höger är
-		   sektionens scen och spänner nu över alla tre raderna. */
-		.evening-inner > .evening-proof {
-			grid-column: 1;
-			grid-row: 2;
-			margin-top: 1.25rem;
-		}
-
-		.evening-inner > .evening-actions {
-			grid-column: 1;
-			grid-row: 3;
-		}
-
-		.evening-inner > .evening-actions .text-link {
-			margin-top: 1.1rem;
-		}
-
-		.evening-inner > .evening-scene {
-			grid-column: 2;
-			grid-row: 1 / span 3;
-			margin-top: 0;
-		}
-	}
-
-	/* Under brytpunkten är .evening-inner vanligt blockflöde: text, stegkort,
-	   stödlänkar. Marginalen sätts här eftersom grid-gap inte gäller då. */
-	@media (max-width: 899px) {
-		.evening-proof {
-			margin-top: 1.25rem;
-		}
-
-		/* Interiörbilden döljs på smal skärm - stegkortet ovanför är sektionens
-		   produktinnehåll och ska inte behöva samsas med en andra bild.
-		   Produktbeviset självt döljs aldrig i någon bredd. */
-		.evening-scene {
-			display: none;
-		}
 	}
 
 	/* ── Dark mode — basen är redan mörk, fördjupa bara något ── */

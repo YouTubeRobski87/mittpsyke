@@ -10,10 +10,10 @@ import { tools } from '$lib/data/seo-architecture';
 const EXERCISE_IDS = new Set(tools.map((tool) => tool.slug));
 
 /** Var besökaren kom ifrån när övningen öppnades. Fast lista. */
-export type ExerciseSource = 'overview' | 'related' | 'evening' | 'guide' | 'other';
+export type ExerciseSource = 'overview' | 'related' | 'dashboard' | 'guide' | 'other';
 
 /** Vart besökaren gick från övningens slut. Fast lista. */
-export type ExerciseNextStepTarget = 'related_exercise' | 'overview' | 'guide' | 'diary' | 'evening';
+export type ExerciseNextStepTarget = 'related_exercise' | 'overview' | 'guide' | 'diary' | 'dashboard';
 
 export type ExerciseOpenedParams = { exercise_id: string; source: ExerciseSource };
 export type ExerciseEndParams = { exercise_id: string };
@@ -33,7 +33,7 @@ export function getExerciseSource(fromPathname: string | null | undefined): Exer
 	if (!fromPathname) return 'other';
 	if (fromPathname === '/ovningar' || fromPathname === '/ovningar/') return 'overview';
 	if (/^\/ovningar\/[^/]+\/?$/.test(fromPathname)) return 'related';
-	if (/^\/dashboard\/kvallsstugan(\/|$)/.test(fromPathname)) return 'evening';
+	if (/^\/dashboard\/?$/.test(fromPathname)) return 'dashboard';
 	if (/^\/(guider|guider-seo|blogg)(\/|$)/.test(fromPathname)) return 'guide';
 	return 'other';
 }

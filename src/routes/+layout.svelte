@@ -100,7 +100,7 @@
 	const mobileSignedInPrimaryNavItems: NavItem[] = [
 		SIGNED_IN_WRITE_NAV_ITEM,
 		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' }
+		{ href: '/dashboard', label: 'Översikt' }
 	];
 
 	const mobileSignedInSecondaryNavItems: NavItem[] = [
@@ -121,7 +121,7 @@
 		{ href: '/dagbok/checkin', label: 'Dagbok' },
 		{ href: '/framsteg', label: 'Återblick' },
 		{ href: '/dashboard/reflektioner', label: 'Mina reflektioner' },
-		{ href: '/dashboard/kvallsstugan', label: 'Kvällstugan' },
+		{ href: '/dashboard', label: 'Översikt' },
 		{ href: '/chat', label: 'Chatta med AI' },
 		{ href: '/guider', label: 'Läs' },
 		{ href: '/dashboard/installningar', label: 'Inställningar' }
@@ -139,6 +139,12 @@
 
 		if (normalizedHref === '/dashboard/installningar') {
 			return path === '/dashboard/installningar';
+		}
+
+		// Översikten är exakt /dashboard - undersidorna har egna punkter
+		// och ska inte markera översikten som aktiv.
+		if (normalizedHref === '/dashboard') {
+			return path === '/dashboard';
 		}
 
 		if (normalizedHref === '/framsteg') return path === '/framsteg';

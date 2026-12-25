@@ -30,7 +30,6 @@
 	import FramstegComprehensionCard from '$lib/components/progress/FramstegComprehensionCard.svelte';
 	import type { LighterDaysView } from '$lib/progress-lighter-days-types';
 	import AmbientWorld from '$lib/components/world/AmbientWorld.svelte';
-	import { getAdventDay } from '$lib/christmas-advent';
 	import {
 		PROGRESS_CHRISTMAS_SCENE_SOURCES,
 		PROGRESS_COMPANION_SCENE_SOURCES,
@@ -152,7 +151,9 @@
 	type CompanionTimeOfDay = ProgressCompanionDayState;
 
 	let sceneDate = $state(new Date(untrack(() => data.sceneStartedAt ?? Date.now())));
-	const isChristmas = $derived(getAdventDay(sceneDate) > 0);
+	// Julescenen visas i december (Stockholms kalender). Adventskalendern
+	// avvecklades med Kvällstugan i renodling 2027 fas 2; scenen behålls.
+	const isChristmas = $derived(stockholmTodayKey(sceneDate).split('-')[1] === '12');
 	const season = $derived<ProgressCompanionSeason>(getProgressCompanionSeason(sceneDate));
 	const timeOfDay = $derived<CompanionTimeOfDay>(getProgressCompanionDayState(sceneDate));
 	// Tidsläget styr etikett, scenbild och lokala ambient-toner. Morgon- och
@@ -655,7 +656,7 @@
 	// Sjöscenen har himmel och sol inbakade i motivet. De separata himmelslagren
 	// stängs därför av här för att undvika dubbla solar eller en extra måne.
 	// Avstängningen är lokal via
-	// features; Mitt Hem och Kvällstugan väljer in moon/cloud själva och rörs
+	// features; Startsidan väljer in moon/cloud själv och rörs
 	// inte. Vatten, dimma, lövverk och drift är kvar som ambient rörelse.
 	const livingWorldScene = $derived.by(() => {
 		const scene = getLivingWorldScene({
@@ -1588,14 +1589,13 @@
 									 lager i bildens procent - rör aldrig klickytan nedan. -->
 								<span class="progress-cabin-light" aria-hidden="true"></span>
 								{#if cabinPlacement}
-									<!-- Stugan leder direkt in för inloggade. Gamla /dashboard gav gästen
-										 en levande förhandsvisning, men den ytan avvecklas - så gästen
-										 leds i stället till startsidan, som redan förklarar Mitt Hem och
-										 Kvällstugan utan att kräva inloggning. -->
+									<!-- Stugan leder till översikten för inloggade. Gästen leds
+										 i stället till startsidan, som förklarar Mitt Hem utan
+										 att kräva inloggning. -->
 									<a
 										class="progress-cabin-link"
-										href={isAnonymous ? '/' : '/dashboard/kvallsstugan'}
-										aria-label={isAnonymous ? 'Gå till Mitt Hem' : 'Gå in i Kvällstugan'}
+										href={isAnonymous ? '/' : '/dashboard'}
+										aria-label={isAnonymous ? 'Gå till Mitt Hem' : 'Gå till översikten'}
 										data-testid="progress-cabin-link"
 									></a>
 								{/if}
@@ -1645,7 +1645,7 @@
 									<p class="companion-reflection">{worldReturnCopy ?? livingWorldReflectionCopy}</p>
 								{/if}
 								{#if !isAnonymous}
-									<a class="cabin-entry-link" href="/dashboard/kvallsstugan">Kvällstugan</a>
+									<a class="cabin-entry-link" href="/dashboard">Översikt</a>
 								{/if}
 							</div>
 					</section>

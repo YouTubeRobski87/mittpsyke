@@ -80,7 +80,12 @@ export const legacyPageRedirects: Record<string, string> = {
 	// intressesida utan betalning. (/dagars-avtryck/checkin är en levande
 	// guidad incheckning och hör till fas 2, inte hit.)
 	'/editor': '/dagbok',
-	'/premium': '/'
+	'/premium': '/',
+	// Renodling 2027 fas 2: Kvällstugans gränssnitt är borttaget. Adressen
+	// behålls som permanent redirect till den enkla översikten, så
+	// bokmärken och gamla länkar aldrig blir 404. Sparade
+	// kvällsincheckningar bevaras i databasen och i kontoexporten.
+	'/dashboard/kvallsstugan': '/dashboard'
 }
 
 function getLegacyGuideRedirectTarget(pathname: string): string | null {

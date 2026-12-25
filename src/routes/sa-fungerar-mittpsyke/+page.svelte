@@ -18,7 +18,7 @@
 	<title>Så fungerar MittPsyke | Skriv och se vad som återkommer</title>
 	<meta
 		name="description"
-		content="MittPsyke är en kravlös digital dagbok och ett reflektionsverktyg: skriv, spara det du vill och se vad som återkommer. Om dagboken, Kvällstugan, Balder och den valfria AI-chatten."
+		content="MittPsyke är en kravlös digital dagbok och ett reflektionsverktyg: skriv, spara det du vill och se vad som återkommer. Om dagboken, översikten, Balder och den valfria AI-chatten."
 	/>
 </svelte:head>
 
@@ -75,19 +75,18 @@
 		</div>
 
 		<div class="how-part">
-			<h3>Kvällstugan och Kvällsincheckningen</h3>
+			<h3>Översikten</h3>
 			<p>
-				Kvällstugan är platsen där dagen får landa. Där inne finns Kvällsincheckningen: fyra korta
-				steg där du väljer hur kvällen känns, kan skriva vad som tar mest plats och sedan bestämmer
-				vad du vill göra med det för ikväll. Till sist väljer du om du vill spara incheckningen eller
-				avsluta utan att spara. Du gör den i Kvällstugan när du har loggat in.
+				När du loggar in landar du på översikten. Där samlas dina val på en lugn sida: skriva i
+				dagboken, chatta med AI-samtalsstödet, läsa dina reflektioner, se Framsteg eller hitta
+				stödresurser och guider. Där finns också vägen vidare till en människa via Stödlinjer.se.
 			</p>
 		</div>
 
 		<div class="how-part">
 			<h3>Balder, din följeslagare</h3>
 			<p>
-				Balder är MittPsykes enda följeslagare. Han finns med i Mitt Hem och Kvällstugan så att
+				Balder är MittPsykes enda följeslagare. Han finns med i Mitt Hem så att
 				platsen känns bekant när du kommer tillbaka. Han påverkas inte av hur du mår, och det finns
 				ingen streak och inget att prestera – han är bara en lugn närvaro som följer tiden, årstiden
 				och platsen tillsammans med dig.

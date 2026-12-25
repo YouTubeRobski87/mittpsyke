@@ -7,28 +7,10 @@ const component = readFileSync(
 	join(workspace, 'src/lib/components/LocalEntriesImportPrompt.svelte'),
 	'utf8'
 );
-const kvallsstugan = readFileSync(
-	join(workspace, 'src/routes/dashboard/kvallsstugan/+page.svelte'),
-	'utf8'
-);
-const kvallsstuganServer = readFileSync(
-	join(workspace, 'src/routes/dashboard/kvallsstugan/+page.server.ts'),
-	'utf8'
-);
 
 describe('import av lokal historik till kontot', () => {
-	// Flyttad hit från gamla /dashboard (nu borttagen) i samband med att Mitt
-	// Hem blev Kvällstugan. Ingen egen isAnonymous-koll behövs: Kvällstugans
-	// server-load redirectar redan bort utloggade och anonyma besökare innan
-	// sidan renderas.
-	it('finns i Kvällstugan, som redan bara nås inloggad', () => {
-		expect(kvallsstugan).toContain(
-			"import LocalEntriesImportPrompt from '$lib/components/LocalEntriesImportPrompt.svelte';"
-		);
-		expect(kvallsstugan).toContain('<LocalEntriesImportPrompt />');
-		expect(kvallsstuganServer).toContain('if (!user || user.is_anonymous)');
-	});
-
+	// Komponenten visas i den inloggade dagboken. (Den fanns också i
+	// Kvällstugan, vars gränssnitt avvecklades i renodling 2027 fas 2.)
 	it('läser lokala inlägg vid mount, men skickar ingen nätverksrequest automatiskt', () => {
 		expect(component).toContain('entries = readLocalEntries();');
 		// onMount hämtar bara sessionen för samtyckesläget - fetch sker först i

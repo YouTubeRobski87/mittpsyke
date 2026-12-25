@@ -76,7 +76,7 @@ describe('Den publika startsidans hero', () => {
 	// Stegkortet låg som överlägg i heron och doldes under 1120px, så varje
 	// telefon fick landskapet utan produkt-UI. Heron bär nu bara scenen.
 	it('låter heron bära scenen utan stegkortet ovanpå', () => {
-		expect(hero).toContain('<CabinProof variant="scene" priority />');
-		expect(hero).not.toContain('variant="hero"');
+		expect(hero).toContain('<CabinProof priority />');
+		expect(hero).not.toContain('variant=');
 	});
 });

@@ -39,7 +39,7 @@ const pages = [
 	'/share?streak=3', '/qr', '/guider'
 ];
 
-const privatePages = ['/dagbok/checkin', '/dashboard/installningar', '/dashboard/kvallsstugan'];
+const privatePages = ['/dagbok/checkin', '/dashboard/installningar', '/dashboard'];
 
 const robots: Record<string, string> = {
 	'/chat': 'noindex, follow',
@@ -47,7 +47,7 @@ const robots: Record<string, string> = {
 	'/login': 'noindex, nofollow',
 	'/dagbok/checkin': 'noindex, nofollow',
 	'/dashboard/installningar': 'noindex, nofollow',
-	'/dashboard/kvallsstugan': 'noindex, nofollow',
+	'/dashboard': 'noindex, nofollow',
 	'/share?streak=3': 'noindex',
 	'/qr': 'noindex, nofollow'
 };
@@ -138,7 +138,7 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 				expect(fields[key][0], path + ' ' + key).toBeTruthy();
 			}
 			expect(placeholder, path).toBeNull();
-			if (path === '/dashboard/kvallsstugan') expect(fields.title).toEqual(['Kvällstugan – MittPsyke']);
+			if (path === '/dashboard') expect(fields.title).toEqual(['Mitt MittPsyke | MittPsyke']);
 			expect(fields.robots ?? [], path).toEqual(robots[path] ? [robots[path]] : (path.startsWith('/guider') && !staticGuidePaths.has(path)) || path.startsWith('/ovningar/') ||
 				['/ovningar', '/psykiskt-stod-online'].includes(path) ? ['index, follow'] : []);
 			expect(fields.link ?? [], path).toEqual(['https://mittpsyke.se' + path.split('?')[0]]);

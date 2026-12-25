@@ -12,14 +12,11 @@ import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8').replace(/\s+/g, ' ');
 
-const CORE =
-	'Balder är din följeslagare i MittPsyke. Han finns med i Mitt Hem och Kvällstugan och påverkas inte av hur du mår. Det finns ingen streak och inget att prestera – han är bara en lugn närvaro som följer tiden, årstiden och platsen tillsammans med dig.';
 const SHORT =
-	'Balder är en lugn följeslagare som finns med i Mitt Hem och Kvällstugan. Ingen streak, ingen prestation — bara en närvaro som följer platsen över tid.';
+	'Balder är en lugn följeslagare som finns med i Mitt Hem. Ingen streak, ingen prestation — bara en närvaro som följer platsen över tid.';
 
 const PAGES = {
 	home: 'src/routes/+page.svelte',
-	evening: 'src/routes/dashboard/kvallsstugan/+page.svelte',
 	about: 'src/routes/om-mittpsyke/+page.svelte',
 	signedInHome: 'src/lib/components/home/SignedInHome.svelte',
 	cabinProof: 'src/lib/components/home/CabinProof.svelte',
@@ -45,10 +42,6 @@ describe('Balder presenteras likadant överallt', () => {
 		expect(home).toContain(SHORT);
 	});
 
-	it('använder kärntexten i Kvällstugan', () => {
-		expect(read(PAGES.evening)).toContain(CORE);
-		expect(read(PAGES.evening)).toContain('<h2 id="evening-reassurance-title">Balder, din följeslagare</h2>');
-	});
 
 	it('förklarar hans roll på Om MittPsyke', () => {
 		const about = read(PAGES.about);

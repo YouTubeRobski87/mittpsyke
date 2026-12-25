@@ -36,7 +36,7 @@
 
 	// Avslutningen leder till Dagboken utan förifylld text. Inloggade skickas
 	// direkt till skrivfältet i incheckningen, eftersom /dagbok annars
-	// omdirigerar dit ändå. Kvällstugan finns bara för inloggade.
+	// omdirigerar dit ändå. Översikten finns bara för inloggade.
 	const isSignedIn = $derived(Boolean($page.data.authenticatedUser));
 	const diaryHref = $derived(isSignedIn ? '/dagbok/checkin#skriv-sjalv' : '/dagbok?action=new');
 
@@ -235,8 +235,8 @@
 			</li>
 			{#if isSignedIn}
 				<li>
-					<a href="/dashboard/kvallsstugan" onclick={() => trackNextStep('evening')}
-						>Gå till Kvällstugan</a
+					<a href="/dashboard" onclick={() => trackNextStep('dashboard')}
+						>Gå till översikten</a
 					>
 				</li>
 			{/if}

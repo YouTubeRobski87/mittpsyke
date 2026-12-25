@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Samma utkastkontinuitet som tidigare bara fanns på gamla /dashboard,
-	// portad hit utan att flytta eller duplicera lagringslogiken - readDiaryDraft
+	// Utkastkontinuitet på översikten (/dashboard), utan att flytta eller
+	// duplicera lagringslogiken - readDiaryDraft
 	// är den enda källan till sanning för anonyma dagboksutkast (se
 	// $lib/diary-draft). Komponenten läser bara, skriver eller raderar aldrig
 	// utkastet, och kör ingen AI-analys.
@@ -30,10 +30,10 @@
 		display: grid;
 		gap: 0.4rem;
 		padding: clamp(0.9rem, 2.4vw, 1.15rem);
-		border: 1px solid rgb(237 222 194 / 0.24);
+		border: 1px solid hsl(var(--border));
 		border-radius: 1rem;
-		background: rgb(255 255 255 / 0.05);
-		color: #f7f3eb;
+		background: hsl(var(--surface));
+		color: inherit;
 	}
 
 	.draft-continuity h2 {
@@ -44,7 +44,7 @@
 
 	.draft-continuity p {
 		margin: 0;
-		color: rgb(240 235 225 / 0.82);
+		color: hsl(var(--muted-foreground));
 		font-size: 0.9rem;
 		line-height: 1.5;
 	}
@@ -57,20 +57,20 @@
 		min-height: 44px;
 		margin-top: 0.15rem;
 		padding: 0.6rem 1rem;
-		border: 1px solid #efc171;
+		border: 1px solid hsl(var(--primary));
 		border-radius: 0.8rem;
-		background: #efc171;
-		color: #2b2116;
+		background: hsl(var(--primary));
+		color: #ffffff;
 		font-weight: 650;
 		text-decoration: none;
 	}
 
 	.draft-continuity-action:hover {
-		background: #f7d28f;
+		filter: brightness(1.08);
 	}
 
 	.draft-continuity-action:focus-visible {
-		outline: 2px solid #f5c878;
+		outline: 2px solid hsl(var(--primary));
 		outline-offset: 2px;
 	}
 </style>

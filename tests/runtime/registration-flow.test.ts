@@ -152,13 +152,13 @@ describe('registrering från formulär till inloggad sida', () => {
 		expect(marker).toMatch(/HttpOnly/i);
 		expect(marker).toMatch(/SameSite=Lax/i);
 
-		const first = await visitor.request('/dashboard/kvallsstugan');
+		const first = await visitor.request('/dashboard');
 		expect(first.status).toBe(200);
 		expect(conversionMarked(first.html)).toBe(true);
 		expect(first.headers.get('cache-control')).toContain('no-store');
 		expect(visitor.jar.has(SIGN_UP_COMPLETED_COOKIE)).toBe(false);
 
-		const second = await visitor.request('/dashboard/kvallsstugan');
+		const second = await visitor.request('/dashboard');
 		expect(second.status).toBe(200);
 		expect(conversionMarked(second.html)).toBe(false);
 	}, 60_000);
@@ -192,7 +192,7 @@ describe('registrering från formulär till inloggad sida', () => {
 		expect(login.location).toBe('/dashboard');
 		expect(visitor.hasSession()).toBe(true);
 		expect(visitor.jar.has(SIGN_UP_COMPLETED_COOKIE)).toBe(false);
-		expect(conversionMarked((await visitor.request('/dashboard/kvallsstugan')).html)).toBe(false);
+		expect(conversionMarked((await visitor.request('/dashboard')).html)).toBe(false);
 
 		mode = 'existing-account';
 		const again = new Visitor();

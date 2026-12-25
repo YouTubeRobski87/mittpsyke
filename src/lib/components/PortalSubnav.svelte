@@ -7,13 +7,13 @@
 		href: string;
 	}
 
-	// Kärnnyttan kommer först. Kvällstugan är samma plats som Mitt Hem, men den
-	// mer precisa etiketten undviker två namn på samma destination i navigationen.
+	// Kärnnyttan kommer först. Översikten är den enkla dashboarden
+	// (/dashboard) som ersatte Kvällstugan i renodling 2027 fas 2.
 	const tabs: TabItem[] = [
 		{ key: 'dagbok', label: 'Dagbok', href: '/dagbok/checkin' },
 		{ key: 'framsteg', label: 'Återblick', href: '/framsteg' },
 		{ key: 'reflektioner', label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
-		{ key: 'hem', label: 'Kvällstugan', href: '/dashboard/kvallsstugan' },
+		{ key: 'hem', label: 'Översikt', href: '/dashboard' },
 		{ key: 'installningar', label: 'Inställningar', href: '/dashboard/installningar' }
 	];
 

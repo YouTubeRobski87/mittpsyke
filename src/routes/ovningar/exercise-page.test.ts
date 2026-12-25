@@ -51,16 +51,17 @@ describe('avslutningen', () => {
 	it('mäter bara fasta mål', () => {
 		const targets = [...markup.matchAll(/trackNextStep\('([a-z_]+)'\)/g)].map((m) => m[1]);
 		expect(new Set(targets)).toEqual(
-			new Set(['diary', 'evening', 'overview', 'related_exercise', 'guide'])
+			new Set(['diary', 'dashboard', 'overview', 'related_exercise', 'guide'])
 		);
 	});
 
-	it('visar Kvällstugan bara för inloggade', () => {
+	it('visar översikten bara för inloggade', () => {
 		const ifStart = markup.indexOf('{#if isSignedIn}');
-		const evening = markup.indexOf('/dashboard/kvallsstugan');
+		const dashboard = markup.indexOf('href="/dashboard"');
 		const ifEnd = markup.indexOf('{/if}', ifStart);
 		expect(ifStart).toBeGreaterThan(-1);
-		expect(evening).toBeGreaterThan(ifStart);
-		expect(evening).toBeLessThan(ifEnd);
+		expect(dashboard).toBeGreaterThan(ifStart);
+		expect(dashboard).toBeLessThan(ifEnd);
+		expect(markup).not.toContain('/dashboard/kvallsstugan');
 	});
 });

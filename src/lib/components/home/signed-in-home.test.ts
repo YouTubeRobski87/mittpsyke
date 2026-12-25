@@ -22,19 +22,20 @@ describe('inloggad startsida', () => {
 		expect(body).toContain('Chatta');
 		expect(body).toContain('Återblick');
 		expect(body).toContain('Se vad som återkommer i det du skrivit, över tid.');
-		expect(body).toContain('>Kvällstugan</strong>');
-		expect(body).toContain('Stäm av kvällen och lägg undan det du inte behöver bära vidare just nu.');
+		expect(body).toContain('>Översikt</strong>');
+		expect(body).toContain('Dina val samlade på en lugn sida: skriva, samtala eller se tillbaka.');
 		expect(body).not.toContain('Kvällslugn');
 		expect(body).toContain('Artiklar');
 		expect(body).toContain('loading="eager"');
 		expect(body).toContain('fetchpriority="high"');
 		expect(body).toContain('href="/dagbok/checkin#skriv-sjalv"');
 
-		for (const href of ['/chat', '/framsteg', '/dashboard/kvallsstugan', '/blogg']) {
+		for (const href of ['/chat', '/framsteg', '/dashboard', '/blogg']) {
 			expect(body).toContain(`href="${href}"`);
 		}
-		expect(body.split('href="/dashboard/kvallsstugan"').length - 1).toBe(1);
-		expect(body.indexOf('href="/framsteg"')).toBeLessThan(body.indexOf('href="/dashboard/kvallsstugan"'));
+		expect(body.split('href="/dashboard"').length - 1).toBe(1);
+		expect(body).not.toContain('/dashboard/kvallsstugan');
+		expect(body.indexOf('href="/framsteg"')).toBeLessThan(body.indexOf('href="/dashboard"'));
 		expect(body.indexOf('href="/framsteg"')).toBeLessThan(body.indexOf('href="/chat"'));
 	});
 
