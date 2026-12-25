@@ -80,6 +80,7 @@ const titleOnlyHead = new Set([
 	'/admin/stories',
 	'/aterstall-losenord',
 	'/checkin',
+	'/dagars-avtryck/checkin',
 	'/dashboard/installningar',
 	'/dashboard/reflektioner',
 	'/dashboard/kvallsstugan',

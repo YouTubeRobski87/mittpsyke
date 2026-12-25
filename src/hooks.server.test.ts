@@ -79,8 +79,7 @@ describe('legacyPathRedirects - renodling fas 1 (döda ytor)', () => {
 	it('redirectar borttagna ytor permanent i stället för 404', async () => {
 		for (const [pathname, location] of [
 			['/editor', '/dagbok'],
-			['/premium', '/'],
-			['/dagars-avtryck/checkin', '/dagbok/checkin']
+			['/premium', '/']
 		] as const) {
 			const resolve = vi.fn(async () => new Response('unused'));
 			await expect(
