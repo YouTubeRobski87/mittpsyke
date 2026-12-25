@@ -1,5 +1,9 @@
 # Visual References
 
+> **2026-12-25:** Spelvärlden är avvecklad. Bilderna i den här mappen är historik, inte mål.
+> Primär visuell referens för inloggade ytor är `docs/design/min-sida-koncept.png`, se
+> `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md` avsnitt 5.
+
 These images are the visual source of truth for MittPsyke.
 
 They are not assets for direct rendering unless explicitly requested.
