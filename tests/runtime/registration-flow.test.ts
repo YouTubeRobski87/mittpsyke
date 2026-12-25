@@ -168,21 +168,21 @@ describe('registrering från formulär till inloggad sida', () => {
 		expect((await new Visitor().register('?redirect=https%3A%2F%2Fevil.test')).location).toBe('/dashboard/kvallsstugan');
 	}, 60_000);
 
-	it('leder till inloggningen när e-posten måste bekräftas, och länken loggar sedan in', async () => {
+	it('visar ett besked om mejlet när e-posten måste bekräftas, och länken loggar sedan in', async () => {
 		mode = 'verify-email';
 		const visitor = new Visitor();
 		const registered = await visitor.register('?redirect=%2Fdagbok');
 
-		expect(registered.status).toBe(303);
-		expect(registered.location).toBe('/login?redirect=%2Fdagbok');
+		expect(registered.status).toBe(200);
+		expect(registered.html).toContain('Kontrollera din e-post');
+		expect(registered.html).toContain('/login?redirect=%2Fdagbok');
 		expect(visitor.hasSession()).toBe(false);
-		expect((await visitor.request(registered.location!)).status).toBe(200);
 
 		const confirmed = await visitor.request('/auth/callback?code=verified&next=%2Fdagbok');
 		expect(confirmed.status).toBe(303);
 		expect(confirmed.location).toBe('/dagbok');
 		expect(visitor.hasSession()).toBe(true);
-		expect(grants).toEqual(['password', 'pkce']);
+		expect(grants).toEqual(['pkce']);
 	}, 60_000);
 
 	it('påverkar inte befintliga användare', async () => {
@@ -196,7 +196,7 @@ describe('registrering från formulär till inloggad sida', () => {
 
 		mode = 'existing-account';
 		const again = new Visitor();
-		expect((await again.register()).status).toBe(303);
+		expect((await again.register()).status).toBe(200);
 		expect(again.jar.has(SIGN_UP_COMPLETED_COOKIE)).toBe(false);
 	}, 60_000);
 });

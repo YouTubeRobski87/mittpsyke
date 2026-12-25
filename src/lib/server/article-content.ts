@@ -85,7 +85,16 @@ const articleSchema = z.object({
 	references: z
 		.preprocess(
 			(value) => (Array.isArray(value) ? value : []),
-			z.array(z.union([z.string(), z.object({ label: z.unknown(), url: z.unknown() })]))
+			// label och url måste vara uttryckligen valfria. Zod 3 lät en saknad
+			// nyckel passera av sig själv, zod 4 gör det inte, och en referens utan
+			// etikett eller adress ska sorteras bort av transformen nedan i stället
+			// för att stoppa hela artikeln.
+			z.array(
+				z.union([
+					z.string(),
+					z.object({ label: z.unknown().optional(), url: z.unknown().optional() })
+				])
+			)
 		)
 		.transform((references) =>
 			references.flatMap((reference) => {

@@ -67,7 +67,7 @@ describe('redirect tillbaka till Dagboken', () => {
 					supabase: {
 						auth: {
 							signUp: vi.fn().mockResolvedValue({
-								data: { user: { identities: [{ provider: 'email' }] } },
+								data: { user: { identities: [{ provider: 'email' }] }, session: {} },
 								error: null
 							}),
 							signInWithPassword: vi.fn().mockResolvedValue({ error: null })
