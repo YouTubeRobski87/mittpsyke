@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 // Så presenteras Balder för nya besökare. Han är MittPsykes enda följeslagare
 // och en lugn närvaro i platsen - inte ett spel, en mätare eller en avatar.
 //
-// Balder är en bild. Han läser aldrig humörvärden och har inga nivåer.
+// Kärntexten säger bara det som är sant i koden: Balder är en bild. Han läser
+// varken humörvärden, aktivitet eller frånvaro.
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8').replace(/\s+/g, ' ');
 

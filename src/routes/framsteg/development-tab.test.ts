@@ -24,8 +24,14 @@ describe('Min utveckling', () => {
 		expect(development).not.toContain('creative');
 	});
 
+	it('är aldrig tom för den som inte har gett samtycke', () => {
+		expect(development).toContain('{#if !emptyProgress && !hasSensitiveDataConsent}');
+		expect(development).toContain('data-testid="development-consent"');
+		expect(development).toContain('Du kan göra det under Mina insikter.');
+	});
+
 	it('säger lugnt när det inte finns något att jämföra, utan krav', () => {
-		expect(development).toContain('{#if emptyProgress || showLowDataOverview}');
+		expect(development).toContain('{:else if emptyProgress || showLowDataOverview}');
 		expect(development).toContain('data-testid="development-empty"');
 		expect(development).toContain('Det finns inget du behöver hinna med.');
 		expect(development).not.toMatch(/påminnelser och sparade stunder/);
