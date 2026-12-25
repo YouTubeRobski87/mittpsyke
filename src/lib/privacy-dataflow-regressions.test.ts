@@ -357,11 +357,9 @@ describe('privacy-safe navigation and analytics', () => {
 	});
 
 	it('does not build sensitive prefill query strings in active routes', () => {
-		for (const path of [
-			'../routes/checkin/+page.svelte',
-			'../routes/dagars-avtryck/checkin/+page.svelte',
-			'../routes/spegelvattnet/+page.svelte'
-		]) {
+		// Checkin-ingångarna är borttagna (renodling 2027 fas 2); kvar att
+		// bevaka är Spegelvattnets överlämning till dagboken.
+		for (const path of ['../routes/spegelvattnet/+page.svelte']) {
 			expect(projectFile(path)).not.toMatch(/checkin\?prefill=/);
 		}
 	});

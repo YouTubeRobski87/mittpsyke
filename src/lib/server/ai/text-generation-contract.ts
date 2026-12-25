@@ -2,7 +2,6 @@
 export type AITextPurpose =
 	| 'support-chat'
 	| 'diary-reflection'
-	| 'checkin-reflection'
 	| 'diary-narrative'
 	| 'user-memory';
 
