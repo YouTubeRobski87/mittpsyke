@@ -37,12 +37,13 @@ describe('direkt ingång till den befintliga chatten', () => {
 	});
 
 	it('låter huvudnavigationen och produktlänkar öppna /chat med chattlayout', () => {
-		// Desktop för gäst och inloggad, plus mobilmenyn för gäst och inloggad.
-		expect(layout.match(/\{ href: '\/chat', label: 'Chatta med AI' \}/g)).toHaveLength(4);
+		// Gästens desktop- och mobilmeny har Chatta med AI. Inloggade når chatten
+		// som Samtalsstöd med AI i menyn och på Min sida.
+		expect(layout.match(/\{ href: '\/chat', label: 'Chatta med AI' \}/g)).toHaveLength(2);
+		expect(layout.match(/\{ href: '\/chat', label: 'Samtalsstöd med AI' \}/g)).toHaveLength(1);
 		expect(layout).toContain("page.url.pathname === '/chat' || page.url.pathname.startsWith('/chat/')");
-		for (const path of ['../../lib/components/home/SignedInHome.svelte', '../ai-samtalsstod-online/+page.svelte']) {
-			expect(read(path)).toContain('href="/chat"');
-		}
+		expect(read('../ai-samtalsstod-online/+page.svelte')).toContain('href="/chat"');
+		expect(read('../dashboard/+page.svelte')).toContain("href: '/chat', title: 'Samtalsstöd med AI'");
 	});
 
 	it('bevarar historikval och kontrollerar ägare innan explicit historik läses', () => {
@@ -237,7 +238,7 @@ describe('direkt ingång till den befintliga chatten', () => {
 		expect(chatWindow).not.toMatch(/hasSensitiveDataConsent = consentStatusKnown/);
 	});
 
-	it('behåller Chatta i mobilmenyn för både gäst och inloggad, men inte som snabblänk', () => {
+	it('behåller chatten i menyn för både gäst och inloggad, men inte som snabblänk', () => {
 		// Mobilens direktingång är Skriv (se mobile-navigation.test.ts). Chatten
 		// ska fortfarande gå att nå med två tryck: meny, sedan Chatta.
 		const quickNav = layout.slice(
@@ -246,9 +247,9 @@ describe('direkt ingång till den befintliga chatten', () => {
 		);
 		expect(quickNav).not.toContain('/chat');
 
-		for (const list of ['mobileGuestPrimaryNavItems', 'mobileSignedInSecondaryNavItems']) {
+		for (const [list, label] of [['mobileGuestPrimaryNavItems', 'Chatta med AI'], ['signedInMenuItems', 'Samtalsstöd med AI']]) {
 			const start = layout.indexOf(`const ${list}: NavItem[] = [`);
-			expect(layout.slice(start, layout.indexOf('];', start))).toContain("{ href: '/chat', label: 'Chatta med AI' }");
+			expect(layout.slice(start, layout.indexOf('];', start))).toContain(`{ href: '/chat', label: '${label}' }`);
 		}
 	});
 

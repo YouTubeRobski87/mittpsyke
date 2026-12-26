@@ -1,7 +1,7 @@
 # MittPsyke 2027 – Produktspecifikation
 
 **Status:** Godkänd av Robban 2026-12-25 kl. 21.00 som gemensam produktreferens för Claude, Codex och andra arbetssessioner.
-**Senast uppdaterad:** 2026-12-25 kl. 21 (svensk tid).
+**Senast uppdaterad:** 2026-12-26 (svensk tid) – renodlingsfasen avslutad, se avsnitt 14.
 **Kontrollerad mot:** `main` @ `f551d38` (Merge PR #277, 2026-12-25 19:04), `AGENTS.md`, `docs/NORTH_STAR.md`, GitHub REST API (PR-status) samt publicerad HTML på mittpsyke.se 2026-12-25 19:21.
 **Plats:** `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md`, länkad från `AGENTS.md` och `docs/NORTH_STAR.md`.
 
@@ -87,10 +87,16 @@ Kontrollerat 2026-12-25 kl. 21 mot `origin/main` @ `f551d38`. Driftsättning på
 | #275 | Återblick utan Min plats (fas 2) | Mergad |
 | #276 | Veckonärvaro av | Mergad |
 | #277 | Oanvända scenbilder | Mergad |
-| #278 | Ta bort jspdf och adapter-static | Implementerad – **öppen utkast-PR**, mergeable |
-| #279 | Ta bort oanvänd endpoint för följeslagarens dagliga fråga | Implementerad – **öppen utkast-PR**, mergeable |
-| #280 | Komplettera kontoexporten med svaren på Återblicks frågekort | Implementerad – **öppen utkast-PR**, mergeable |
-| #281 | Förslag (ej körd migration): dra in rätten att registrera veckonärvaro | Implementerad – **öppen utkast-PR**; innehåller databasändring som kräver separat godkännande |
+| #278 | Ta bort jspdf och adapter-static | Mergad 2026-12-25 |
+| #279 | Ta bort oanvänd endpoint för följeslagarens dagliga fråga | Mergad 2026-12-25 |
+| #280 | Komplettera kontoexporten med svaren på Återblicks frågekort | Mergad 2026-12-25 |
+| #281 | Dra in rätten att registrera veckonärvaro | Mergad. Migrationen körd i produktion 2026-12-26 efter godkännande; behörigheter verifierade |
+| #282 | Produktspecifikation och dokumentation | Mergad 2026-12-25 |
+| #283 | Kvarvarande texter om Mitt Hem och spelvärlden | Mergad 2026-12-25 |
+| #284 | Min sida, navigation, akutpanel, inställningar, publik startsida, humörspårning, integritetstexter | Öppen (utkast). **Ingen merge före Robbans visuella godkännande** |
+| #285 | Kontoradering av Återblicks frågekortssvar | Mergad och driftsatt 2026-12-26 |
+| #286 | Porträttoptimering (ur #224) | Mergad och driftsatt 2026-12-26 |
+| #287 | Användningshändelser i export och kontoradering | Mergad och driftsatt 2026-12-26 (`9d655ff`); migration `20261226100000` körd |
 
 Status kontrollerad via GitHub REST API 2026-12-25 kl. 21. #278–281 är skapade av parallella sessioner; samordna innan nytt arbete påbörjas i samma filer.
 
@@ -110,11 +116,12 @@ Andra öppna PR:er som berör renodlingen: **#224** (bildoptimering för björne
 | Min dagbok | Sätt ord på dina tankar. | Öppen bok | `/dagbok` |
 | Samtalsstöd med AI | Samtala med AI. | Pratbubbla | `/chat` |
 | Återblick | Reflektion och insikter. | **Bok med bokmärke** (inte stapeldiagram) | `/framsteg` |
-| Hitta stöd | Guider och mänskligt stöd. | Hjärta/hand | Befintlig stöd- och guidesida – verifieras i kod |
+| Hitta stöd | Guider och mänskligt stöd. | Hjärta/hand | `/guider` (sektionen *Prata med en människa*, se nedan) |
 
 - Längst ner: **Integritet och trygghet** (länk till befintlig integritetsinformation). **Inget kugghjul.**
 - **Ingen Balder** på Min sida.
 - Inga välkomsttexter utöver rubrik och underrubrik, inga dekorativa landskapsbilder, inga dubblerade navigationsval.
+- **Beslut 2026-12-26 – Hitta stöd:** destinationen är `/guider`. Sidan har en sektion för mänskligt stöd (`#manskligt-stod`) med Stödlinjer.se och 1177, och en hänvisning till 112 och 90101. Samma verifierade kontaktvägar som Akut hjälp. Ingen ny sida och ingen AI-funktion. Akut hjälp ligger kvar separat och alltid synlig i headern.
 - "Samtalsstöd med AI" är det konsekventa namnet i navigation och på Min sida. Befintliga URL:er och sidtitlar för SEO-landningssidor ändras inte.
 
 ## 5. Designreferens: `min-sida-koncept.png`
@@ -144,6 +151,10 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - Hamburgermeny – innehåller exakt: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd.
 - Profilmeny – inställningar och kontohantering.
 
+### Inga dubblerade navigationssystem
+
+**Beslut 2026-12-26:** portalraden (`PortalSubnav`) är borttagen från dagbok, Mina reflektioner, inställningar, Gemenskapen och Spegelvattnet. Sidorna har bara sin rubrik (`AuthPageHeader`). Vägarna mellan dem går via headern: menyn (dagbok, Återblick), länken i Återblick (Mina reflektioner), logotypen och Min sida, samt profilmenyn (inställningar).
+
 ### Responsivt
 
 - 320–375 px: texten "Min sida" döljs; logotypen länkar dit.
@@ -151,9 +162,20 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - Klickytor minst 44 × 44 px.
 - Ingen horisontell overflow vid 320 px.
 
+### Startsidan för inloggade
+
+**Beslut 2026-12-25:** inloggade som besöker `/` omdirigeras till `/dashboard` (Min sida).
+
+- Tillfällig, sessionsberoende omdirigering (HTTP 302), aldrig 301/308.
+- Utloggade, gäster (anonyma sessioner) och utgångna sessioner får den publika startsidan.
+- `/dashboard` skickar utloggade till `/login?redirect=/dashboard`, aldrig tillbaka till `/`, så ingen loop uppstår.
+- `/` svarar redan med `cache-control: private, no-store` och `Vary: Cookie, Authorization` (`src/hooks.server.ts`).
+- Publik SEO, gästfunktioner och direkta länkar påverkas inte; `?post=`-omdirigeringen till bloggen gäller fortfarande.
+
 ### Publik header och startsida
 
 - Publik startsida anpassas till den renodlade tjänsten; referenser till Mitt Hem, Min plats och spelvärlden tas bort.
+- **Beslut 2026-12-26:** stugbilden med Balder vid lägerelden och landskapsbilden i kontosektionen tas bort. Startsidan har samma lugna identitet som Min sida, med befintliga tokens och utan ny stor dekorativ illustration. SEO-innehåll, gästfunktionalitet och tydliga ingångar till dagbok och samtalsstöd bevaras. Implementerad i #284.
 - Gäster kan fortfarande skriva och chatta utan konto.
 - Den publika navigationen ändras endast så långt som krävs för konsekventa namn (avsnitt 4).
 
@@ -167,6 +189,10 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - **Mina reflektioner** nås via en tydlig länk inom Återblick, till befintlig `/dashboard/reflektioner`. Ingen reflektionsfunktion får försvinna.
 - Balder: liten statisk figur bredvid rubriken.
 - Läsbarhet, lugna färger, tydlig hierarki, mobilanpassning. Ingen spelmekanik eller prestationsbaserad design.
+
+### Inställningar
+
+**Beslut 2026-12-26:** inställningssidan renodlas. Borttaget: Balder, veckomålet och valet av kort på startsidan. Kvar: tilltalsnamn, utseende (tema), lösenord, mejlutskick, Din data (export), SMS-uppdateringar, samtycken, Mina mål, AI-kontext och Radera konto. Tidigare sparade värden för veckomål och startsidekort ligger kvar i `user_metadata` men läses och skrivs inte längre. **Status:** implementerad i PR #284, ej mergad.
 
 ## 8. Tillgänglighetskrav
 
@@ -203,6 +229,18 @@ AI-säkerhet:
 - Inga betalda AI-anrop i test. Mockad adapter.
 
 ## 10. Integritet, historiska användardata, export och kontoradering
+
+**Beslut 2026-12-26:** export och kontoradering ska täcka samma personuppgifter, även pseudonymiserade.
+
+| Uppgift | Export | Kontoradering |
+|---|---|---|
+| Svar på Återblicks tidigare frågekort (`framsteg_comprehension_responses`) | Driftsatt (#280) | Driftsatt (#285) |
+| Pseudonymiserade användningshändelser (`product_funnel_events`) | Driftsatt (#287) | Driftsatt (#287) |
+
+Migrationen `20261226100000_allow_funnel_event_erasure` kördes 2026-12-26 före driftsättningen och innehåller exakt `grant delete on table public.product_funnel_events to service_role;` – inga andra behörighets- eller dataändringar. Verifierat efteråt: `service_role` DELETE ja, UPDATE/TRUNCATE nej; `authenticated` och `anon` saknar DELETE och SELECT; antal rader oförändrat. Både export och radering väljer rader enbart på pseudonymen för den inloggade användarens eget id (serverberäknad, aldrig från klienten), och integrationstesterna mot Postgres visar att ingen annan användares rader exporteras eller raderas. `FUNNEL_USER_REF_SALT` finns i Render (kontrollerat utan att värdet visats eller loggats).
+
+Integritetstexterna beskriver avvecklade funktioner (kvällsincheckningar, följeslagarsvar, rörelsedata, veckoreflektioner, frågekortssvar) som **historiska uppgifter** som exporteras och raderas men inte längre samlas in (#284).
+
 
 **Beslutad.**
 
@@ -280,8 +318,29 @@ AI-säkerhet:
 
 ---
 
+## Slutinventering 2026-12-26
+
+Genomsökt: all synlig text i `src/**/*.svelte`, artiklar (`src/content`), `llms.txt`, samt produktion (publika sidor). Status gäller `min-sida-navigation` (#284) ovanpå `main`.
+
+**Inga kvarvarande synliga referenser** till Mitt Hem, Min plats, Kvällstugan, världsstadier, besökare, belöningar, upplåsningar eller veckomål i inloggade eller publika ytor. Ingen dubblerad navigation: portalraden är borttagen och headern har exakt de beslutade delarna.
+
+Fynd från inventeringen och beslut 2026-12-26:
+
+| Fynd | Beslut | Status |
+|---|---|---|
+| Stugbild med Balder vid lägereld på publika startsidan | Tas bort; lugn identitet som Min sida | Implementerad i #284 (`CabinProof`, scenbilder och relight-skript borttagna) |
+| "14 dagar med avtryck" och heatmap på `/humorsparning` | Tas bort; förhandsvisningen ska motsvara Återblicks diagram, neutral visualisering | Implementerad i #284 (påhittat linjediagram, 30 dagar / 3 / 6 månader) |
+| Milstolpen "Första ordet" | Död kod tas bort efter beroendekontroll | Implementerad i #284 (`MilestoneToast`, `milestone-state.ts` borttagna) |
+| "Mina mål" | Behålls, utan poäng, streaks, belöningar, aktivitetskrav eller prestationsbaserade påminnelser | Verifierat; test i `settings-renodling.test.ts` |
+| Kvällsincheckningar i integritetstexter | Beskrivs som historiska uppgifter | Implementerad i #284 |
+
 ## Öppna beslut och blockerare
 
 1. ~~Destination för Akut hjälp~~ – beslutad 2026-12-25: tillgänglig panel (avsnitt 9).
 2. **Merge av PR #278–281** kräver Robbans godkännande; #281 innehåller en databasändring. Blockerar verifieringen före steg C.
-3. **Målsida för kortet Hitta stöd** – ska verifieras i kod; ingen ny sida.
+3. ~~Målsida för kortet Hitta stöd~~ – beslutad 2026-12-26: `/guider` med sektion för mänskligt stöd.
+4. ~~Portalraden~~ – beslutad 2026-12-26: borttagen.
+
+## 14. Renodlingsfasen avslutad (beslut 2026-12-26)
+
+Med besluten ovan avslutas renodlingsfasen. **Inga ytterligare funktioner eller större designförändringar utan nytt uttryckligt beslut från Robban.** Kvar är endast Robbans visuella godkännande och merge av #284; därefter driftsätts den manuellt på Render och verifieras.

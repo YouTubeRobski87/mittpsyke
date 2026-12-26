@@ -116,7 +116,7 @@
 	<section id="med-konto" class="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/30 p-4 sm:p-5 mt-2 mb-6" aria-label="Med konto">
 		<h2 class="text-lg font-semibold mt-0 mb-2">Med konto</h2>
 		<ul class="opacity-80 leading-relaxed text-sm list-disc pl-6 space-y-2">
-			<li><strong>Spara och fortsätt</strong> — dagbok, kvällsincheckningar, chattar och inställningar sparas i Supabase så att du kan komma tillbaka till dem.</li>
+			<li><strong>Spara och fortsätt</strong> — dagbok, chattar och inställningar sparas i Supabase så att du kan komma tillbaka till dem. Uppgifter från avvecklade funktioner, som tidigare kvällsincheckningar, finns kvar som historiska uppgifter tills du raderar dem eller ditt konto, men samlas inte in längre.</li>
 			<li><strong>Följ ditt mående</strong> — det du själv sparar kan visas som mönster över tid.</li>
 			<li><strong>AI-minne i chatten</strong> — chatten kan spara korta teman för kontinuitet, se <a href="#ai-minne" class="underline hover:no-underline">AI-minne</a>.</li>
 			<li><strong>Export och radering</strong> — du exporterar din data och raderar kontot själv i inställningarna, se <a href="#sa-gor-du" class="underline hover:no-underline">export och radering</a>.</li>
@@ -247,8 +247,9 @@
 		<p class="opacity-80 leading-relaxed mb-3">
 			För att förstå om människor börjar använda tjänsten och återkommer över tid kan servern
 			registrera pseudonymiserade användningshändelser för användare med konto som omfattas av mätningen.
-			En händelse skapas först efter att ett dagboksinlägg, ett verkligt användarmeddelande i en inloggad
-			chatt eller en kvällsincheckning faktiskt har sparats. Mätningen visar den första meningsfulla
+			En händelse skapas först efter att ett dagboksinlägg eller ett verkligt användarmeddelande i en inloggad
+			chatt faktiskt har sparats. Kvällsincheckningen är avvecklad och skapar inga nya händelser; äldre
+			händelser från den finns kvar som historiska uppgifter. Mätningen visar den första meningsfulla
 			användningen och om användaren återkommer ungefär vecka 1 och vecka 4.
 		</p>
 		<p class="opacity-80 leading-relaxed mb-3">
@@ -257,8 +258,8 @@
 		</p>
 		<ul class="opacity-80 leading-relaxed mb-3 list-disc pl-6 space-y-2.5">
 			<li>En händelse består av ett fast händelsenamn, en tidpunkt och en servergenererad pseudonym.
-				För den första meningsfulla användningen sparas också en fast aktivitetstyp: dagbok, inloggad chatt
-				eller kvällsincheckning.
+				För den första meningsfulla användningen sparas också en fast aktivitetstyp: dagbok eller inloggad
+				chatt (i äldre händelser även kvällsincheckning).
 				<strong>Dagbokstext, chattmeddelanden, kvällsincheckningens text, humörvärden, ämnen eller diagnoser,
 				AI-svar, e-post och rått användar-id ingår aldrig.</strong></li>
 			<li>Pseudonymen skapas som en hash av ditt användar-id med en hemlig nyckel på servern, så varken id eller
@@ -490,19 +491,22 @@
 		<p class="opacity-80 leading-relaxed text-sm mb-2"><strong>Exportera själv.</strong> Logga in och gå till
 			<a href="/dashboard/installningar#din-data" class="underline hover:no-underline">Din data</a> i
 			kontoinställningarna. Där laddar du ner en JSON-fil direkt i webbläsaren. Den innehåller e-post och
-			skapandedatum för kontot, dina dagboksinlägg, kvällsincheckningar, svar till följeslagaren, rörelsedata,
-			veckoreflektioner, sparade teman (AI-minnet), dina chattar, inlägg och kommentarer i gemenskapen, trådar
-			och svar från det tidigare forumet, SMS-inställningar, svaren på Återblicks tidigare frågekort, dina
-			pseudonymiserade användningshändelser (vilka händelser och när, i klartext) samt dina egna inställningar och mål. För bilder och
+			skapandedatum för kontot, dina dagboksinlägg, sparade teman (AI-minnet), dina chattar, inlägg och kommentarer i gemenskapen, trådar
+			och svar från det tidigare forumet, SMS-inställningar, dina
+			pseudonymiserade användningshändelser (vilka händelser och när, i klartext) samt dina egna inställningar och mål. Har du historiska uppgifter från
+			avvecklade funktioner – kvällsincheckningar, svar till följeslagaren, rörelsedata, veckoreflektioner
+			och svar på Återblicks tidigare frågekort – kommer även de med. De samlas inte in längre. För bilder och
 			videor innehåller filen deras sökvägar, inte själva filerna. Inlägg och kommentarer i gemenskapen som du
 			redan tagit bort kommer inte med.</p>
 		<p class="opacity-80 leading-relaxed text-sm mb-2"><strong>Radera själv.</strong> Enskilda dagboksinlägg
 			raderar du i dagboken. Hela kontot raderar du under
 			<a href="/dashboard/installningar#radera-konto" class="underline hover:no-underline">Radera konto</a>.
-			Då raderas kontot tillsammans med dagbok, bilder och videor, kvällsincheckningar, chattar, AI-minnet,
+			Då raderas kontot tillsammans med dagbok, bilder och videor, chattar, AI-minnet, historiska uppgifter
+			från avvecklade funktioner (till exempel kvällsincheckningar),
 			inlägg och kommentarer i gemenskapen, trådar och svar i det tidigare forumet, samtycken och
-			inställningar. En forumtråd du startat raderas med alla svar i den. Pseudonymiserade
-			användningshändelser och tekniska loggar hos driftleverantörerna raderas inte på det sättet, se ovan.
+			inställningar, dina pseudonymiserade användningshändelser och svaren på Återblicks tidigare frågekort.
+			En forumtråd du startat raderas med alla svar i den. Tekniska loggar hos driftleverantörerna raderas
+			inte på det sättet, se ovan.
 			Feedback du skickat via feedbackformuläret och anmälningar du gjort i forumet sparas vidare utan
 			koppling till kontot.</p>
 		<p class="opacity-80 leading-relaxed text-sm mb-2"><strong>Via e-post.</strong> Du kan också mejla

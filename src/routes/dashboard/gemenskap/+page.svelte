@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
 	import SEO from '$lib/components/SEO.svelte';
-	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
+	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import { trackForumReplyCreated } from '$lib/analytics';
 	import { supabase } from '$lib/supabase';
@@ -522,8 +522,7 @@
 <SEO canonical="https://mittpsyke.se/dashboard/gemenskap" />
 
 <div class="auth-page">
-	<PortalSubnav
-		active="gemenskap"
+	<AuthPageHeader
 		title="Du är inte ensam"
 		description="En lugn plats där du kan skriva anonymt, känna igen dig i andra och ge eller få mjuk bekräftelse."
 	/>
@@ -1371,20 +1370,6 @@
 
 		:global(.auth-page:has(.community-page) .auth-hero p) {
 			display: none;
-		}
-
-		:global(.auth-page:has(.community-page) .auth-subnav) {
-			gap: 0.2rem;
-			padding: 0.2rem;
-			overflow-x: auto;
-			flex-wrap: nowrap;
-		}
-
-		:global(.auth-page:has(.community-page) .auth-subnav-link) {
-			flex: 0 0 auto;
-			min-width: 5.8rem;
-			padding: 0.42rem 0.55rem;
-			font-size: 0.8rem;
 		}
 
 		.community-page {

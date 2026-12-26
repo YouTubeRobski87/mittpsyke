@@ -29,21 +29,20 @@
 		};
 	});
 
-	const previewWeeks = [
-		[0, 1, 1, 2, 2, 1, 0],
-		[1, 1, 2, 3, 2, 1, 1],
-		[0, 1, 2, 2, 3, 2, 1],
-		[1, 2, 2, 3, 3, 2, 1],
-		[0, 1, 1, 2, 2, 2, 1],
-		[1, 2, 3, 3, 2, 1, 1]
-	];
-
-	function toneClass(level: number): string {
-		if (level === 0) return 'tone-0';
-		if (level === 1) return 'tone-1';
-		if (level === 2) return 'tone-2';
-		return 'tone-3';
-	}
+	// Påhittat exempel (beslut 2026-12-26): samma slags vy som Återblicks
+	// "Senaste tiden", alltså humörvärden 1–10 som användaren själv sätter i
+	// dagboken. Ingen räknare, streak eller annan prestation.
+	const exampleMood = [5, 6, 5, 4, 6, 7, 6, 5, 6, 7, 7, 6];
+	const chartWidth = 320;
+	const chartHeight = 120;
+	const pad = 12;
+	const points = exampleMood
+		.map((value, index) => {
+			const x = pad + (index * (chartWidth - pad * 2)) / (exampleMood.length - 1);
+			const y = chartHeight - pad - ((value - 1) / 9) * (chartHeight - pad * 2);
+			return `${x.toFixed(1)},${y.toFixed(1)}`;
+		})
+		.join(' ');
 </script>
 
 <SEO canonical="https://mittpsyke.se/humorsparning" />
@@ -76,38 +75,35 @@
 				Humörspårning gör små skiften synliga innan de känns överväldigande.
 			</p>
 			<p>
-				Med en visuell heatmap får du överblick över veckor och månader i stället för enstaka dagar. Det
-				gör det enklare att förstå mönster kopplade till sömn, stress, socialt stöd och återhämtning.
+				Ett lugnt diagram ger överblick över veckor och månader i stället för enstaka dagar. Det kan göra
+				det lättare att se mönster kopplade till sömn, stress, socialt stöd och återhämtning.
 			</p>
 			<p>
-				MittPsyke kombinerar dagbok, humörspårning och AI-insikter så att du kan följa din utveckling i
-				lugn takt. Tjänsten ersätter inte vård, men kan vara ett tydligt första steg.
+				I MittPsyke sätter du ett humörvärde när du skriver i dagboken, och i Återblick kan du se vad som
+				återkommer i lugn takt. Tjänsten ersätter inte vård, men kan vara ett tydligt första steg.
 			</p>
 		</header>
 
-		<section class="preview-card" aria-label="Förhandsvisning av humörspårning">
-			<div class="preview-header">
-				<h2>Förhandsvisning: heatmap och avtryck</h2>
-				<div class="streak-badge">
-					<span class="streak-number">14</span>
-					<span class="streak-label">dagar med avtryck</span>
-				</div>
-			</div>
-			<div class="heatmap">
-				{#each previewWeeks as week}
-					<div class="week-column">
-						{#each week as day}
-							<div class={`day-cell ${toneClass(day)}`}></div>
-						{/each}
-					</div>
-				{/each}
-			</div>
-			<p class="preview-note">Illustration av hur översikten kan se ut i ditt konto.</p>
+		<section class="preview-card" aria-labelledby="preview-title">
+			<h2 id="preview-title">Så kan det se ut i Återblick</h2>
+			<svg
+				class="mood-chart"
+				viewBox="0 0 {chartWidth} {chartHeight}"
+				role="img"
+				aria-label="Påhittat exempel: humörvärden mellan 4 och 7 av 10 under några veckor, utan tydlig trend."
+			>
+				<line class="mood-chart__axis" x1={pad} y1={chartHeight - pad} x2={chartWidth - pad} y2={chartHeight - pad} />
+				<polyline class="mood-chart__line" points={points} />
+			</svg>
+			<p class="preview-note">
+				Påhittat exempel. I Återblick visas bara humörvärden du själv sätter i dagboken, för 30 dagar,
+				3 månader eller 6 månader.
+			</p>
 		</section>
 
 		<div class="cta-container" aria-label="Starta humörspårning">
 			{#if loggedIn}
-				<a class="cta-button" href="/framsteg">Se mitt framsteg</a>
+				<a class="cta-button" href="/framsteg">Öppna Återblick</a>
 			{:else}
 				<a class="cta-button" href="/register">Skapa konto</a>
 				<a class="cta-button ghost" href="/login">Logga in</a>
@@ -122,7 +118,7 @@
 			</p>
 			<p class="links-row">
 				<a class="secondary-link" href="/dagbok">Öppna dagboken</a>
-				<a class="secondary-link" href="/framsteg">Se framsteg</a>
+				<a class="secondary-link" href="/framsteg">Öppna Återblick</a>
 				<a class="secondary-link" href="/journalforing">Läs om dagboksskrivande</a>
 			</p>
 		</section>
@@ -180,68 +176,30 @@
 		background: #f3f7f6;
 	}
 
-	.preview-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		flex-wrap: wrap;
-	}
-
-	.streak-badge {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 0.35rem;
-		padding: 0.4rem 0.7rem;
-		border-radius: var(--radius-pill);
-		background: rgba(95, 129, 112, 0.15);
-	}
-
-	.streak-number {
-		font-family: var(--font-heading);
+	.preview-card h2 {
+		margin: 0;
 		font-size: 1.1rem;
-		font-weight: 700;
-		color: #2f4d40;
 	}
 
-	.streak-label {
-		font-size: 0.82rem;
-		color: #3c5a4d;
-	}
-
-	.heatmap {
+	.mood-chart {
+		display: block;
+		width: 100%;
+		height: auto;
 		margin-top: 0.9rem;
-		display: flex;
-		gap: 0.35rem;
 	}
 
-	.week-column {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
+	.mood-chart__axis {
+		stroke: currentColor;
+		stroke-opacity: 0.25;
+		stroke-width: 1;
 	}
 
-	.day-cell {
-		width: 1.25rem;
-		height: 1.25rem;
-		border-radius: 0.24rem;
-		border: 1px solid rgba(0, 0, 0, 0.06);
-	}
-
-	.tone-0 {
-		background: #ebedf0;
-	}
-
-	.tone-1 {
-		background: #c6e48b;
-	}
-
-	.tone-2 {
-		background: #7bc96f;
-	}
-
-	.tone-3 {
-		background: #239a3b;
+	.mood-chart__line {
+		fill: none;
+		stroke: var(--primary);
+		stroke-width: 2.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.preview-note {
@@ -306,38 +264,6 @@
 	:global(.dark) .preview-card {
 		background: #1b2321;
 		border-color: rgba(255, 255, 255, 0.12);
-	}
-
-	:global(.dark) .streak-badge {
-		background: rgba(134, 223, 214, 0.16);
-	}
-
-	:global(.dark) .streak-number {
-		color: #d5e6dc;
-	}
-
-	:global(.dark) .streak-label {
-		color: #b7ccc2;
-	}
-
-	:global(.dark) .day-cell {
-		border-color: rgba(255, 255, 255, 0.1);
-	}
-
-	:global(.dark) .tone-0 {
-		background: #2a2f2d;
-	}
-
-	:global(.dark) .tone-1 {
-		background: #4a6d59;
-	}
-
-	:global(.dark) .tone-2 {
-		background: #6cae77;
-	}
-
-	:global(.dark) .tone-3 {
-		background: #8fd98f;
 	}
 
 	:global(.dark) .cta-button.ghost {

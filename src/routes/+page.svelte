@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { dataflowCopy } from '$lib/dataflow-copy';
 	import SEO from '$lib/components/SEO.svelte';
-	import CabinProof from '$lib/components/home/CabinProof.svelte';
 	import ProgressExamplePreview from '$lib/components/progress/ProgressExamplePreview.svelte';
-	import SignedInHome from '$lib/components/home/SignedInHome.svelte';
 	import HomeRecommendations from '$lib/components/home/HomeRecommendations.svelte';
 	import { trackHomeCtaClick } from '$lib/analytics';
 	import type { PageData } from './$types';
@@ -17,7 +15,7 @@
 	// från startsidan som skrivytan, utan en förklarande mellanvy.
 	const ANONYMOUS_CHAT_DESTINATION = '/chat';
 	// Avslutande CTA:ns sekundära väg. Registreringen tar med gästens utkast
-	// (readDiaryDraft i /register) och översikten erbjuder "Fortsätt skriva".
+	// (readDiaryDraft i /register) och Min sida erbjuder "Fortsätt skriva".
 	const REGISTER_DESTINATION = '/register';
 	// Integritetspolicyn beskriver både anonymt läge och vad som sparas med
 	// konto, och är den länk som tidigare låg i Bakom-sektionen.
@@ -34,9 +32,6 @@
 
 <SEO canonical="https://mittpsyke.se/" />
 
-{#if data.isSignedInHome}
-	<SignedInHome overview={data.homeOverview} />
-{:else}
 <div class="home">
 	<!-- 1. Hero -->
 	<section class="home-hero" aria-labelledby="hero-title">
@@ -77,24 +72,14 @@
 				</div>
 			</div>
 
-			<!-- Bara scenen. Heron bär stämning och inget ligger ovanpå
-				 personen, björnen eller elden i någon bredd. -->
-			<div class="hero-proof">
-				<CabinProof priority />
-			</div>
-
-			<!-- Flödesraden och löftet ligger efter scenen i DOM:en, så att bilden
-				 kommer direkt efter knapparna på mobil. På bred skärm placerar
-				 grid-areas dem under texten i vänsterkolumnen som tidigare. -->
+			<!-- Stugbilden är borttagen (beslut 2026-12-26): heron är en lugn
+				 textkolumn i samma visuella identitet som Min sida. -->
 			<div class="hero-after">
 				<p class="product-path" aria-label="Så fungerar det: skriv, spara det du vill och se vad som återkommer.">
 					<span aria-hidden="true">Skriv → spara det du vill → se vad som återkommer</span>
 				</p>
 				<p class="promise">Du behöver inte prestera något här. Inget bryts om du är borta.</p>
-				<!-- Kopplingen till systersajten. Ligger sist här i stället för under
-					 knapparna: där blev den två rader på mobil och tryckte ned stugbilden
-					 49 px (390 × 664), vilket åt upp en del av vinsten från #109. Här står
-					 den efter bilden på mobil och under texten på bred skärm. -->
+				<!-- Kopplingen till systersajten. -->
 				<p class="partner-line">
 					Vill du prata med en människa? Hitta stöd på
 					<a class="cta-micro-link" href="https://stodlinjer.se/">Stödlinjer.se</a>.
@@ -136,11 +121,7 @@
 		</div>
 	</section>
 
-	<!-- 3. Vad kontot ger. Ersätter de tidigare sektionerna "Över tid", "Din
-		 värld stannar inte här" och "Så ser platsen ut", som tillsammans
-		 introducerade för många begrepp för en förstagångsbesökare. Platserna
-		 står här med en rad var, utan emojis eller spelord. Bilden är en annan
-		 än heroens, så stugbilden från eftermiddagen syns bara en gång. -->
+	<!-- 3. Vad kontot ger. Utan landskapsbild (beslut 2026-12-26). -->
 	<section class="home-section journey-promise-section" aria-labelledby="account-title">
 		<div class="home-inner journey-promise-inner">
 			<div class="journey-promise-copy">
@@ -150,7 +131,7 @@
 				<!-- Platserna beskrivs med samma korta formuleringar som i resten av
 					 produkten (balder-copy.test.ts). -->
 				<ul class="account-places" role="list">
-					<li>Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
+					<li>Min sida samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
 					<li>
 						Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak,
 						ingen prestation och inget spel.
@@ -159,18 +140,6 @@
 				</ul>
 				<a class="cta-secondary account-cta" href={REGISTER_DESTINATION}>Skapa konto</a>
 			</div>
-			<figure class="journey-promise-visual">
-				<img
-					srcset="/images/scenes/progress-lake-day-800.webp 800w, /images/scenes/progress-lake-day-1200.webp 1200w, /images/scenes/progress-lake-day.webp 1672w"
-					sizes="(max-width: 899px) calc(100vw - 2.5rem), 48vw"
-					src="/images/scenes/progress-lake-day-800.webp"
-					alt="En stilla fjällsjö i morgonljus med en stuga vid stranden och en lägereld i förgrunden."
-					width="1672"
-					height="941"
-					loading="lazy"
-					decoding="async"
-				/>
-			</figure>
 		</div>
 	</section>
 
@@ -244,7 +213,6 @@
 		 sidfoten. Länkarna finns bara här och upprepas inte i sidfoten. -->
 	<HomeRecommendations />
 </div>
-{/if}
 
 <style>
 	:global(:root) {
@@ -360,168 +328,6 @@
 		line-height: 1.15;
 	}
 
-	.journey-promise-visual {
-		margin: 0;
-		overflow: hidden;
-		border-radius: 1rem;
-		box-shadow: 0 18px 42px rgba(4, 10, 18, 0.16);
-	}
-
-	.journey-promise-visual img {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 16 / 9;
-		object-fit: cover;
-	}
-
-	/* Platserna i kontosektionen: en rad var, samma vänsterlinje som stegen. */
-	.account-places {
-		display: grid;
-		gap: 0.6rem;
-		margin: 1.25rem 0 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.account-places li {
-		padding-left: 0.9rem;
-		border-left: 1px solid rgba(148, 163, 184, 0.22);
-		color: var(--home-text-muted);
-		line-height: 1.6;
-	}
-
-	.account-cta {
-		display: inline-flex;
-		margin-top: 1.5rem;
-	}
-
-	.section-kicker,
-	.home-section .section-kicker {
-		margin: 0 0 0.55rem;
-		color: #9ccbb7;
-		font-size: 0.78rem;
-		font-weight: 750;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-	}
-
-	.lead {
-		margin: 1rem 0 0;
-		max-width: 42ch;
-		font-size: clamp(1rem, 1.7vw, 1.12rem);
-		line-height: 1.65;
-		color: var(--home-text-muted-strong);
-	}
-
-	/* Löftesraden ligger mellan ingressen och disclaimern i visuell tyngd: något
-	   mindre och svagare än .lead, men tydligt starkare än .boundary. Marginalen
-	   nedåt håller den fri från CTA-raden så de två små, dämpade raderna i heron
-	   inte läses som ett block. */
-	.promise {
-		margin: 0.85rem 0 0.35rem;
-		max-width: 42ch;
-		font-size: 0.95rem;
-		line-height: 1.6;
-		color: rgba(220, 225, 235, 0.82);
-	}
-
-	.product-path {
-		margin: 1rem 0 0;
-		font-family: var(--font-heading);
-		font-size: 0.9rem;
-		font-weight: 650;
-		line-height: 1.5;
-		color: var(--home-text-cool);
-	}
-
-	/* ── Platsens karta ── */
-	/* Ingen scroll-margin-top här: app.css sätter redan scroll-padding-top på
-	   html för den sticky headern, safe-area inräknad. En marginal här hade
-	   adderats ovanpå den och lagt rubriken dubbelt så långt ner. */
-
-	.place-map {
-		display: grid;
-		gap: clamp(1rem, 2.4vw, 1.5rem);
-		margin: clamp(1.5rem, 3.4vw, 2.2rem) 0 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	/* Medvetet utan ikoner och ramar. Linjen till vänster är hela markeringen. */
-	.place-map li {
-		padding-left: clamp(0.9rem, 1.6vw, 1.15rem);
-		border-left: 1px solid rgba(148, 163, 184, 0.22);
-	}
-
-	.place-map h3 {
-		margin: 0;
-		font-family: var(--font-heading);
-		font-size: 1.05rem;
-		font-weight: 700;
-		letter-spacing: -0.01em;
-		color: var(--home-text-strong);
-	}
-
-	.place-map p {
-		margin: 0.45rem 0 0;
-		font-size: 0.95rem;
-		line-height: 1.65;
-		color: var(--home-text-muted);
-	}
-
-	@media (min-width: 760px) {
-		.place-map {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-	}
-
-	/* ── Så fungerar det ── */
-	.how-steps {
-		counter-reset: how-step;
-	}
-
-	.how-steps li::before {
-		counter-increment: how-step;
-		content: counter(how-step) / '';
-		float: left;
-		margin: 0.2rem 0.6rem 0 0;
-		font-family: var(--font-heading);
-		font-size: 0.82rem;
-		font-weight: 700;
-		color: var(--home-text-cool);
-	}
-
-	.home :global(summary.home-toggle) {
-		min-height: 44px;
-		padding-block: 0.7rem;
-		color: var(--home-link);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.home :global(summary.home-toggle:focus-visible) {
-		outline: 2px solid currentColor;
-		outline-offset: 3px;
-	}
-
-	.home-example-band {
-		padding: 0 1.25rem clamp(1.75rem, 3.6vw, 2.5rem);
-		background: var(--home-section-bg);
-	}
-
-	.home-example {
-		--example-surface: var(--home-dark-bg-soft);
-		--example-card: rgba(148, 163, 184, 0.06);
-		--example-text: var(--home-text-strong);
-		--example-muted: var(--home-text-muted-strong);
-		--example-border: rgba(148, 163, 184, 0.32);
-		--example-badge-bg: var(--home-text-cool);
-		--example-badge-fg: var(--home-dark-bg-important);
-		max-width: 44rem;
-		margin-inline: auto;
-	}
-
 	/* ── Hero ── */
 	/* Heron får en egen, bredare container än övriga sektioner (1080px). Utan
 	   den krympte proofen till en miniatyr på 1440/1920 medan sidorna fylldes
@@ -541,7 +347,7 @@
 	   så rubrik → ingress → CTA behåller sin hierarki. */
 	.hero-copy,
 	.hero-after {
-		max-width: 30rem;
+		max-width: 40rem;
 	}
 
 	/* På mobil står flödesraden och löftet under bilden. Marginalen uppåt
@@ -676,36 +482,6 @@
 
 	/* ── Responsivt ── */
 	@media (min-width: 900px) {
-		.journey-promise-inner {
-			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-		}
-
-		.hero-grid {
-			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-			grid-template-areas:
-				'copy proof'
-				'after proof';
-			column-gap: clamp(2rem, 3vw, 2.75rem);
-			row-gap: 0;
-		}
-
-		/* Texten och raderna under den läses som ett block i vänsterkolumnen,
-		   centrerat mot bilden som förut. */
-		.hero-copy {
-			grid-area: copy;
-			align-self: end;
-		}
-
-		.hero-proof {
-			grid-area: proof;
-			align-self: center;
-		}
-
-		.hero-after {
-			grid-area: after;
-			align-self: start;
-		}
-
 		.hero-after .product-path {
 			margin-top: 1rem;
 		}

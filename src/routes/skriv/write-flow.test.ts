@@ -58,12 +58,13 @@ describe('/skriv-flödet', () => {
 		}
 	});
 
-	it('öppnar inloggade skriv-CTA:er i dagbokens editor', () => {
-		const signedHome = read('../../lib/components/home/SignedInHome.svelte');
+	it('öppnar inloggades dagbok i den riktiga dagboken, inte i gästens skrivyta', () => {
+		const minSida = read('../dashboard/+page.svelte');
 		const layout = read('../+layout.svelte');
 
-		expect(signedHome).toContain('href="/dagbok/checkin#skriv-sjalv"');
-		expect(layout).toContain("href: '/dagbok/checkin#skriv-sjalv', label: 'Skriv'");
+		expect(minSida).toContain("href: '/dagbok/checkin', title: 'Min dagbok'");
+		expect(layout).toContain("{ href: '/dagbok/checkin', label: 'Min dagbok' }");
+		expect(minSida).not.toContain("'/skriv'");
 	});
 });
 

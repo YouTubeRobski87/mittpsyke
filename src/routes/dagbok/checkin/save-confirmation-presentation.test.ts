@@ -6,10 +6,6 @@ const successBlock = route.slice(
 	route.indexOf('{#if draftSuccess && !draftText}'),
 	route.indexOf('{#if loadError}')
 );
-const manualMilestoneBlock = route.slice(
-	route.indexOf('function recordManualDiaryMilestone'),
-	route.indexOf('async function loadEntries')
-);
 
 describe('dagbokens sparbekräftelse', () => {
 	it('bekräftar sparandet och förklarar kopplingen till Återblick', () => {
@@ -32,10 +28,9 @@ describe('dagbokens sparbekräftelse', () => {
 		expect(successBlock).not.toMatch(/har hittat|vi ser att|ditt mående har|beror på/i);
 	});
 
-	it('sparar Första ordet utan att låta toasten konkurrera med kvittot', () => {
-		expect(manualMilestoneBlock).toContain('awardFirstDiaryEntryMilestone(userId)');
-		expect(manualMilestoneBlock).toContain('markMilestoneSeen(firstDiaryEntryMilestone.id, userId)');
-		expect(manualMilestoneBlock).not.toContain('activeMilestoneToast = firstDiaryEntryMilestone');
-		expect(manualMilestoneBlock).toContain("reason: 'save confirmation is primary'");
+	it('har ingen milstolpe eller belöning efter sparandet (beslut 2026-12-26)', () => {
+		// Milstolpen "Första ordet" var död kod: ingen kod köade den, och den
+		// sparades bara tyst i webbläsaren. Den är borttagen i sin helhet.
+		expect(route).not.toMatch(/Milestone|milestone|Första ordet/);
 	});
 });

@@ -138,7 +138,7 @@ it('keeps one owner for each singleton field in SSR and during client navigation
 				expect(fields[key][0], path + ' ' + key).toBeTruthy();
 			}
 			expect(placeholder, path).toBeNull();
-			if (path === '/dashboard') expect(fields.title).toEqual(['Mitt MittPsyke | MittPsyke']);
+			if (path === '/dashboard') expect(fields.title).toEqual(['Min sida | MittPsyke']);
 			expect(fields.robots ?? [], path).toEqual(robots[path] ? [robots[path]] : (path.startsWith('/guider') && !staticGuidePaths.has(path)) || path.startsWith('/ovningar/') ||
 				['/ovningar', '/psykiskt-stod-online'].includes(path) ? ['index, follow'] : []);
 			expect(fields.link ?? [], path).toEqual(['https://mittpsyke.se' + path.split('?')[0]]);

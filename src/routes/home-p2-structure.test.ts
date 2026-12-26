@@ -55,20 +55,20 @@ describe('Startsidans P2-struktur', () => {
 			text.replace(/\s+/g, ' ').trim()
 		);
 		expect(places).toEqual([
-			'Översikten samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
+			'Min sida samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
 			'Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak, ingen prestation och inget spel.',
 			'I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.'
 		]);
 		expect(account).toMatch(/class="cta-secondary account-cta" href="\/register"[^>]*>Skapa konto<\/a>/);
-		expect(account).toContain('progress-lake-day-800.webp');
-		expect(account).not.toContain('progress-cabin-lakeside-afternoon');
+		// Beslut 2026-12-26: ingen landskapsbild i kontosektionen.
+		expect(account).not.toMatch(/<img|<figure/);
 	});
 
 	// Punkt 2 och 3 i helhetsanalysen 2026-10-31: stugbilden fanns flera gånger
 	// och listorna hade emojis och spelord som skavde mot löftet om att man
 	// inte behöver prestera.
-	it('visar stugbilden en gång och har inga emojis eller spelord', () => {
-		expect(body.match(/<img[^>]*src="\/images\/scenes\/progress-cabin-lakeside-afternoon-800\.webp"/g)).toHaveLength(1);
+	it('visar ingen stugbild och har inga emojis eller spelord', () => {
+		expect(body).not.toMatch(/<img[^>]*progress-cabin-lakeside/);
 		expect(body).not.toMatch(/\p{Extended_Pictographic}/u);
 		for (const phrase of ['Det du ser idag är bara början', 'Utforska din värld', 'Din värld stannar inte här']) {
 			expect(body).not.toContain(phrase);
@@ -173,8 +173,8 @@ describe('Startsidans P2-struktur', () => {
 		expect(hero).toContain('MittPsyke sparar ingen gästchatthistorik.');
 		expect(hero).toContain('href="/integritet">Läs mer</a>');
 		expect(hero).not.toContain('gästchatten sparas inte.');
-		expect(hero).toContain('cabin-proof--scene');
-		expect(body).not.toContain('cabin-proof--card');
+		// Beslut 2026-12-26: ingen stugbild, varken som scen eller kort.
+		expect(body).not.toContain('cabin-proof');
 	});
 
 	// Integritetstexten (dataflowCopy.anonymousDiary.short) knyts till

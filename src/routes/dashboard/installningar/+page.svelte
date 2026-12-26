@@ -2,8 +2,7 @@
 	import { clearAccountChatHistory, getLocalStorageSafely } from '$lib/state/chat-memory';
 	import SEO from '$lib/components/SEO.svelte';
 	import { goto } from '$app/navigation';
-	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
-	import CompanionAvatar from '$lib/components/CompanionAvatar.svelte';
+	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import { supabase } from '$lib/supabase';
 	import {
 		getSensitiveConsentRecord,
@@ -19,7 +18,6 @@
 	} from '$lib/types';
 	import { THEME_STORAGE_KEY } from '$lib/theme';
 	import { PUBLIC_CONTACT_EMAIL } from '$lib/contact';
-	import { COMPANION } from '$lib/progressCompanion';
 
 	let loading = $state(true);
 	let accountEmail = $state('');
@@ -34,8 +32,6 @@
 
 	// Personalization
 	let profileTheme = $state('neutral');
-	let weeklyGoalType = $state('diary_3_week');
-	let dashboardWidget = $state('dagbok');
 	let prefSaving = $state(false);
 	let prefMessage = $state('');
 	let prefMessageType = $state<'success' | 'error'>('success');
@@ -79,21 +75,6 @@
 		{ value: 'lavendel',  label: 'Lavendel',   color: '#8b7ab8' },
 		{ value: 'sand',      label: 'Sand',        color: '#b8956a' },
 		{ value: 'skogsgrön', label: 'Skogsgrön',  color: '#395d84' },
-	];
-
-	const GOALS = [
-		{ value: 'diary_3_week',     label: 'Skriva i dagboken 3 gånger i veckan' },
-		{ value: 'mood_daily',       label: 'Checka in mitt humör varje dag' },
-		{ value: 'write_when_needed', label: 'Skriva när tankarna blir mycket' },
-		{ value: 'calm_moments',     label: 'Skapa en lugn stund för mig själv några gånger i veckan' },
-		{ value: 'none',             label: 'Inget mål just nu' },
-	];
-
-	const WIDGETS = [
-		{ value: 'dagbok', label: 'Dagboken' },
-		{ value: 'mood',   label: 'Senaste humör' },
-		{ value: 'guide',  label: 'Guider' },
-		{ value: 'chat',   label: 'Chatten' },
 	];
 
 	let exportLoading = $state(false);
@@ -215,8 +196,6 @@
 			birthday = typeof meta.birthday === 'string' ? meta.birthday : '';
 			hasSavedBirthday = birthday !== '';
 			profileTheme = typeof meta.profile_theme === 'string' ? meta.profile_theme : 'neutral';
-			weeklyGoalType = typeof meta.weekly_goal_type === 'string' ? meta.weekly_goal_type : 'diary_3_week';
-			dashboardWidget = typeof meta.dashboard_widget === 'string' ? meta.dashboard_widget : 'dagbok';
 			healthConsentRecord = getSensitiveConsentRecord(meta);
 			personalGoals = Array.isArray(meta.personal_goals) ? (meta.personal_goals as PersonalGoal[]) : [];
 			aiDiaryContextEnabled = meta.ai_diary_context_enabled === true;
@@ -539,11 +518,12 @@
 		prefMessage = '';
 		prefSaving = true;
 
+		// Bara temat sparas. Veckomål och startsidekort är avvecklade (beslut
+		// 2026-12-26); tidigare sparade värden i user_metadata lämnas orörda,
+		// eftersom updateUser bara skriver över de nycklar som skickas.
 		const { error } = await supabase.auth.updateUser({
 			data: {
-				profile_theme: profileTheme,
-				weekly_goal_type: weeklyGoalType,
-				dashboard_widget: dashboardWidget
+				profile_theme: profileTheme
 			}
 		});
 
@@ -675,8 +655,7 @@
 </svelte:head>
 
 <div class="auth-page">
-	<PortalSubnav
-		active="installningar"
+	<AuthPageHeader
 		title="Kontoinställningar"
 		description="Hantera konto, tema och personliga val i lugn takt."
 	/>
@@ -724,18 +703,11 @@
 			{/if}
 		</section>
 
-		<!-- Personalization Section -->
+		<!-- Utseende: temat är den enda kvarvarande personliga inställningen här.
+		     Balder, veckomål och val av startsidekort är borttagna (beslut 2026-12-26). -->
 		<section class="auth-panel section-block">
-			<h2>Personalisera portalen</h2>
-			<p class="field-hint">Välj tema, mål och vilket kort du vill se på startsidan. Du kan ändra när du vill.</p>
-
-			<div class="companion-profile-card">
-				<CompanionAvatar size="xl" decorative />
-				<div class="companion-profile-copy">
-					<strong>{COMPANION.name}</strong>
-					<span>En lugn figur som följer med på några av sidorna.</span>
-				</div>
-			</div>
+			<h2>Utseende</h2>
+			<p class="field-hint">Välj färgtema för tjänsten. Du kan ändra när du vill.</p>
 
 			<p class="pref-label">Ditt tema</p>
 			<div class="theme-row" role="group" aria-label="Välj tema">
@@ -752,42 +724,7 @@
 				<span class="theme-name">{THEMES.find(t => t.value === profileTheme)?.label ?? ''}</span>
 			</div>
 
-			<!-- Goal picker -->
-			<p class="pref-label">Ditt veckomål</p>
-			<div class="option-list" role="radiogroup" aria-label="Välj veckomål">
-				{#each GOALS as g}
-					<label class="option-row {weeklyGoalType === g.value ? 'selected' : ''}">
-						<input
-							type="radio"
-							name="weeklyGoal"
-							value={g.value}
-							bind:group={weeklyGoalType}
-							class="sr-only"
-						/>
-						<span class="option-dot"></span>
-						<span class="option-text">{g.label}</span>
-					</label>
-				{/each}
-			</div>
-
-			<!-- Widget picker -->
-			<p class="pref-label">Ditt valda kort på startsidan</p>
-			<div class="option-list widget-row" role="radiogroup" aria-label="Välj widget">
-				{#each WIDGETS as w}
-					<label class="option-chip {dashboardWidget === w.value ? 'selected' : ''}">
-						<input
-							type="radio"
-							name="dashboardWidget"
-							value={w.value}
-							bind:group={dashboardWidget}
-							class="sr-only"
-						/>
-						{w.label}
-					</label>
-				{/each}
-			</div>
-
-			<button class="save-btn" onclick={savePreferences} aria-label="Spara personalisering" disabled={prefSaving}>
+			<button class="save-btn" onclick={savePreferences} aria-label="Spara tema" disabled={prefSaving}>
 				{prefSaving ? 'Sparar...' : 'Spara'}
 			</button>
 
@@ -842,10 +779,10 @@
 				(dataportabilitet) eller läsa mer om hur uppgifter hanteras.
 			</p>
 			<p class="field-hint">
-				Filen innehåller dina dagboksinlägg, kvällsincheckningar, svar till följeslagaren,
-				rörelsedata, veckoreflektioner, sparade teman, dina chattar, inlägg och kommentarer i
+				Filen innehåller dina dagboksinlägg, sparade teman, dina chattar, inlägg och kommentarer i
 				gemenskapen, trådar och svar från det tidigare forumet, dina användningshändelser samt
-				dina egna inställningar och mål. Den laddas ner som JSON direkt i webbläsaren.
+				dina egna inställningar och mål – och historiska uppgifter från avvecklade funktioner,
+				som kvällsincheckningar och svar till följeslagaren. Den laddas ner som JSON direkt i webbläsaren.
 			</p>
 			<div class="export-actions">
 				<button class="save-btn" onclick={exportMyData} disabled={exportLoading}>
@@ -1384,7 +1321,6 @@
 		min-width: 12rem;
 	}
 
-	
 	/* Personalization styles */
 	.pref-label {
 		font-family: var(--font-body);
@@ -1392,35 +1328,6 @@
 		font-weight: 600;
 		opacity: 0.75;
 		margin: 1rem 0 0.4rem;
-	}
-
-	.companion-profile-card {
-		display: flex;
-		align-items: center;
-		gap: 0.85rem;
-		max-width: 32rem;
-		padding: 0.75rem;
-		border: 1px solid hsl(var(--border));
-		border-radius: 14px;
-		background: hsl(var(--surface));
-	}
-
-	.companion-profile-copy {
-		display: grid;
-		gap: 0.18rem;
-		min-width: 0;
-		font-family: var(--font-body);
-	}
-
-	.companion-profile-copy strong {
-		font-size: 0.95rem;
-		line-height: 1.25;
-	}
-
-	.companion-profile-copy span {
-		font-size: 0.86rem;
-		line-height: 1.45;
-		color: hsl(var(--muted-foreground));
 	}
 
 	.theme-row {
@@ -1461,80 +1368,6 @@
 		font-size: 0.84rem;
 		opacity: 0.65;
 		margin-left: 0.2rem;
-	}
-
-	.option-list {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-		margin-bottom: 0.25rem;
-	}
-
-	.option-list.widget-row {
-		flex-direction: row;
-		flex-wrap: wrap;
-	}
-
-	.option-row {
-		display: flex;
-		align-items: center;
-		gap: 0.55rem;
-		padding: 0.55rem 0.75rem;
-		border-radius: var(--radius-input);
-		border: 1px solid hsl(var(--border));
-		background: hsl(var(--surface));
-		cursor: pointer;
-		transition: border-color 120ms ease, background 120ms ease;
-	}
-
-	.option-row:hover {
-		border-color: hsl(var(--muted-foreground) / 0.35);
-		background: hsl(var(--surface-soft));
-	}
-
-	.option-row.selected {
-		border-color: var(--primary, #436e8f);
-		background: var(--theme-bg, hsl(var(--surface-soft)));
-	}
-
-	.option-dot {
-		width: 0.75rem;
-		height: 0.75rem;
-		border-radius: 50%;
-		border: 2px solid var(--primary, #436e8f);
-		flex-shrink: 0;
-		transition: background 120ms ease;
-	}
-
-	.option-row.selected .option-dot {
-		background: var(--primary, #436e8f);
-	}
-
-	.option-text {
-		font-family: var(--font-body);
-		font-size: 0.9rem;
-		min-width: 0;
-	}
-
-	.option-chip {
-		padding: 0.4rem 0.85rem;
-		border-radius: 2rem;
-		border: 1px solid hsl(var(--border));
-		background: hsl(var(--surface));
-		font-family: var(--font-body);
-		font-size: 0.88rem;
-		cursor: pointer;
-		transition: border-color 120ms ease, background 120ms ease;
-	}
-
-	.option-chip:hover {
-		border-color: hsl(var(--muted-foreground) / 0.35);
-	}
-
-	.option-chip.selected {
-		border-color: var(--primary, #436e8f);
-		background: var(--theme-bg, hsl(var(--surface-soft)));
-		font-weight: 500;
 	}
 
 	.sr-only {
@@ -1609,30 +1442,6 @@
 			align-items: stretch;
 		}
 
-		.companion-profile-card {
-			align-items: flex-start;
-			border-radius: 12px;
-			padding: 0.65rem;
-		}
-
-		.option-list.widget-row {
-			flex-direction: column;
-			flex-wrap: nowrap;
-		}
-
-		.option-row,
-		.option-chip {
-			min-width: 0;
-		}
-
-		.option-chip {
-			width: 100%;
-			text-align: left;
-		}
-
-		.option-text {
-			overflow-wrap: anywhere;
-		}
 	}
 
 	@media (min-width: 740px) {
@@ -1646,18 +1455,4 @@
 		}
 	}
 </style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 

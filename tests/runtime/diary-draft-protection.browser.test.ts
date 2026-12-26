@@ -428,7 +428,8 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 	await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 650, deviceScaleFactor: 1, mobile: true });
 	await edit();
 	await type();
-	await click('.mobile-menu-button');
+	// Utloggningen ligger i profilmenyn (produktspecifikation 2027, avsnitt 6).
+	await click('.profile-avatar-link');
 	await button('Logga ut');
 	await waitForDialog();
 	expect(await evaluate("sessionStorage.getItem('test-sign-out')")).toBe(null);
@@ -450,8 +451,8 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 	await click('.editor-primary');
 	expect(posts).toHaveLength(postCount);
 	expect(await openDialog()).toBe(false);
-	await click('.mobile-menu-button');
-	await evaluate(`const logout = [...document.querySelectorAll('#mobile-menu button')]
+	if (!await evaluate('Boolean(document.querySelector("#header-profile-panel"))')) await click('.profile-avatar-link');
+	await evaluate(`const logout = [...document.querySelectorAll('#header-profile-panel button')]
 		.find(button => button.textContent.trim() === 'Logga ut');
 		logout.click();
 		logout.click();`, true);
@@ -463,7 +464,7 @@ it('skyddar utloggning före signOut och låter gästen återuppta lokalt utkast
 	expect(await evaluate("sessionStorage.getItem('test-sign-out')")).toBe(null);
 	await type('Text efter utloggningsfel.');
 	expect(await value()).toBe('Text efter utloggningsfel.');
-	if (!await evaluate('Boolean(document.querySelector("#mobile-menu"))')) await click('.mobile-menu-button');
+	if (!await evaluate('Boolean(document.querySelector("#header-profile-panel"))')) await click('.profile-avatar-link');
 	await button('Logga ut');
 	await waitForDialog();
 	await evaluate('void (window.testSignOutGate = new Promise(resolve => window.releaseTestSignOut = resolve))');
@@ -571,25 +572,30 @@ it.each([
 	}
 }, 90000);
 
-it('leder från Mitt Hem till anteckningarna utan att visa text på startsidan', async () => {
+it('skickar inloggade från startsidan till Min sida och vidare till dagboken utan att visa text', async () => {
 	await evaluate("document.cookie = 'test-signed-out=no; path=/'; document.cookie = 'test-entry=yes; path=/'");
 	for (const width of [320, 390, 1440]) {
 		await cdp('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: width < 600 });
-		await go('/');
-		await until(() => evaluate("window.testHydrated && document.querySelector('.diary-actions .signal-link') !== null"), 'home ready');
+		// Beslut 2026-12-25: inloggade på / omdirigeras till Min sida, så go()
+		// (som väntar på exakt samma adress) används inte här.
+		const previousDocument = await evaluate<number>('performance.timeOrigin');
+		allowTestSetupNavigation = true;
+		try {
+			await cdp('Page.navigate', { url: base + '/' });
+			await until(() => evaluate(`location.pathname === '/dashboard' && performance.timeOrigin !== ${previousDocument}`), 'redirect to Min sida');
+		} finally {
+			allowTestSetupNavigation = false;
+		}
+		await until(() => evaluate("window.testHydrated && location.pathname === '/dashboard' && document.querySelector('.min-sida__card[href=\"/dagbok/checkin\"]') !== null"), 'Min sida ready');
 		expect(await bodyIncludes('Syntetisk anteckning')).toBe(false);
 		expect(await evaluate("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
-		await evaluate("document.querySelector('.diary-actions .primary-action').focus()");
-		await key('Tab', 9);
-		expect(await evaluate("document.activeElement?.matches('.diary-actions .signal-link')")).toBe(true);
+		// Tangentbord: Tabba från sidans början tills första kortet har fokus.
+		await evaluate('document.activeElement?.blur()');
+		for (let i = 0; i < 25 && !await evaluate("document.activeElement?.matches('.min-sida__card')"); i += 1) await key('Tab', 9);
+		expect(await evaluate("document.activeElement?.matches('.min-sida__card[href=\"/dagbok/checkin\"]')")).toBe(true);
 		expect(await evaluate("getComputedStyle(document.activeElement).outlineStyle")).not.toBe('none');
-		await click('.diary-actions .signal-link');
-		await until(() => evaluate("document.activeElement?.matches('#senaste-inlagg .flow-heading')"), 'focused diary heading');
-		await until(() => evaluate(`(() => {
-			const rect = document.activeElement.getBoundingClientRect();
-			return rect.top >= document.querySelector('.site-header').getBoundingClientRect().bottom
-				&& rect.bottom <= visualViewport.height;
-		})()`), 'visible diary heading');
-		expect(await bodyIncludes('Syntetisk anteckning')).toBe(true);
+		await click('.min-sida__card[href="/dagbok/checkin"]');
+		await until(() => evaluate("location.pathname === '/dagbok/checkin'"), 'diary opened');
+		await until(() => bodyIncludes('Syntetisk anteckning'), 'diary entries');
 	}
 }, 90000);
