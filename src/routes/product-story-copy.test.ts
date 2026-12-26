@@ -13,7 +13,7 @@ const siteStructuredData = projectFile('../lib/site-structured-data.ts');
 describe('MittPsykes produktberättelse och dataflöden', () => {
 	it('beskriver skrivande, sparande och mönster som produktens sammanhang', () => {
 		expect(aboutPage.replace(/\s+/g, ' ')).toContain('en lugn plats för att skriva av sig, reflektera och kunna återvända till sina egna ord över tid');
-		expect(aboutPage).toContain('Mitt Hem');
+		expect(aboutPage).not.toContain('Mitt Hem');
 		expect(aboutPage).toContain('Översikten');
 		expect(aboutPage).not.toContain('Kvällstugan');
 		expect(aboutPage).toContain('Balder är MittPsykes enda följeslagare.');

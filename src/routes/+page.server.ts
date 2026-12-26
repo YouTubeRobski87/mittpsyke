@@ -30,8 +30,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		const diary = await loadDiaryEntryCountResult(locals.supabase, user.id);
 
 		return {
-			title: 'Mitt hem',
-			description: 'En lugn översikt över dina platser i MittPsyke.',
+			title: 'Start',
+			description: 'Din dagbok, ditt samtalsstöd och din återblick i MittPsyke.',
 			isSignedInHome: true,
 			homeOverview: {
 				displayName:

@@ -7,6 +7,7 @@
 // Körs bara när EXPORT_IT_DATABASE_URL pekar på en tom databas, till exempel
 // via scripts/test-export-isolation.sh. Får aldrig pekas mot produktion.
 import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -134,20 +135,23 @@ describe.skipIf(!DATABASE_URL)('dataexport mot isolerad databas', () => {
 	it('serverlästa delar är inte tillgängliga med användarens token utan samtycke', () => {
 		for (const spec of serviceTables) {
 			const userColumn = spec.userColumn ?? 'user_id';
+			// Frågekortets svar ligger under en pseudonym. Seeden använder en egen,
+			// syntetisk hash. Den riktiga härledningen låses i export.test.ts.
+			const owner = userColumn === 'user_ref' ? createHash('sha256').update(USER_A).digest('hex') : USER_A;
 			// Som användaren blir det antingen noll rader utan fel (forum_reports:
 			// rättighet finns men ingen policy) eller ett behörighetsfel
 			// (user_ai_consents: ingen rättighet alls). I det första fallet skulle
 			// exporten se fullständig ut fast data saknas.
 			let asOwner: string;
 			try {
-				asOwner = asUser(USER_A, `select count(*) from public.${spec.table} where ${userColumn} = '${USER_A}'`);
+				asOwner = asUser(USER_A, `select count(*) from public.${spec.table} where ${userColumn} = '${owner}'`);
 			} catch (error) {
 				asOwner = String((error as { stderr?: Buffer }).stderr ?? error).includes('permission denied') ? 'nekad' : 'fel';
 			}
 			expect(['0', 'nekad'], `${spec.table} går att läsa som användare, flytta den till _EXPORT_TABLES`).toContain(asOwner);
 
 			const raw = asServiceRole(
-				`select json_agg(t) from (select ${spec.columns} from public.${spec.table} where ${userColumn} = '${USER_A}') t`
+				`select json_agg(t) from (select ${spec.columns} from public.${spec.table} where ${userColumn} = '${owner}') t`
 			);
 			const rows = rowsJson(raw);
 			expect(rows.length, spec.table).toBe(1);

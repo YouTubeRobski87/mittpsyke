@@ -8,10 +8,12 @@ import { RateLimiter } from '$lib/server/rate-limit';
 import { isMissingTableError } from '$lib/server/supabase-admin';
 import {
 	AI_CONSENT_EXPORT_COLUMNS,
+	COMPREHENSION_EXPORT_COLUMNS,
 	FORUM_REPORT_EXPORT_COLUMNS,
 	REFLECTION_EXPORT_COLUMNS,
 	readOwnSummaryReflections,
 	readOwnAiConsents,
+	readOwnComprehensionAnswers,
 	readOwnForumReports
 } from '$lib/server/account-export-service-reads';
 import { chunk, readAllPages } from '$lib/server/export-pagination';
@@ -87,7 +89,8 @@ export const _EXPORT_TABLES: readonly ExportTable[] = [
 export const _SERVICE_SECTIONS = [
 	{ key: 'egna_reflektioner', table: 'period_summary_reflections', userColumn: 'user_id', columns: REFLECTION_EXPORT_COLUMNS.join(', ') },
 	{ key: 'ai_samtycken', table: 'user_ai_consents', userColumn: 'user_id', columns: AI_CONSENT_EXPORT_COLUMNS.join(', ') },
-	{ key: 'forumrapporter', table: 'forum_reports', userColumn: 'reporter_id', columns: FORUM_REPORT_EXPORT_COLUMNS.join(', ') }
+	{ key: 'forumrapporter', table: 'forum_reports', userColumn: 'reporter_id', columns: FORUM_REPORT_EXPORT_COLUMNS.join(', ') },
+	{ key: 'aterblick_fragor', table: 'framsteg_comprehension_responses', userColumn: 'user_ref', columns: COMPREHENSION_EXPORT_COLUMNS.join(', ') }
 ] as const;
 
 /**
@@ -308,6 +311,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	if (consents) data.ai_samtycken = consents;
 	const reports = await section('forumrapporter', 'forum_reports', () => readOwnForumReports(user.id));
 	if (reports) data.forumrapporter = reports;
+	const comprehension = await section('aterblick_fragor', 'framsteg_comprehension_responses', () =>
+		readOwnComprehensionAnswers(user.id)
+	);
+	if (comprehension) data.aterblick_fragor = comprehension;
 
 	const sms = await section('sms_installningar', 'user_sms_preferences', async () => {
 		const { data: row, error } = await supabase
