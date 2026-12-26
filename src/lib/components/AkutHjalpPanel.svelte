@@ -8,8 +8,15 @@
 	// Inga öppningar loggas eller spåras.
 	let dialogRef = $state<HTMLDialogElement | null>(null);
 
-	function open() {
-		dialogRef?.showModal();
+	// Knappen är en länk till den statiska reservsidan /akut (static/akut.html).
+	// Utan JavaScript, eller om panelen inte går att öppna, leder den dit. Med
+	// JavaScript öppnas panelen i stället. Ctrl-, cmd-, shift- och mittenklick
+	// lämnas åt webbläsaren så att sidan kan öppnas i en ny flik.
+	function open(event: MouseEvent) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		if (!dialogRef || typeof dialogRef.showModal !== 'function') return;
+		event.preventDefault();
+		dialogRef.showModal();
 	}
 
 	function close() {
@@ -22,16 +29,17 @@
 	}
 </script>
 
-<button
-	type="button"
+<a
+	href="/akut"
 	class="akut-button"
 	aria-haspopup="dialog"
 	aria-controls="akut-hjalp-panel"
+	data-sveltekit-reload
 	onclick={open}
 >
 	<LifeBuoy size={16} aria-hidden="true" />
 	<span>Akut hjälp</span>
-</button>
+</a>
 
 <dialog
 	bind:this={dialogRef}

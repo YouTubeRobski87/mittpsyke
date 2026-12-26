@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Statisk reservsida för akut hjälp. Serveras som fil av adapter-node (/akut)
+     utan SvelteKit, inloggning, samtycke, AI eller Supabase. Inget JavaScript,
+     inga externa resurser och ingen spårning. Kontaktvägarna hålls i synk med
+     src/lib/crisis-contacts.ts; testet static-akut.test.ts kontrollerar det.
+     Kontrollerade mot officiella källor 2026-12-25 och 2026-12-26. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<meta name="color-scheme" content="dark" />
+<title>Akut hjälp | MittPsyke</title>
+<link rel="icon" href="/favicon.png" />
+<style>
+	:root { color-scheme: dark; }
+	* { box-sizing: border-box; }
+	body {
+		margin: 0;
+		background: #11151d;
+		color: #f2f2f2;
+		font: 1rem/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	}
+	main { width: min(36rem, 100%); margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+	h1 { margin: 0 0 0.5rem; font-size: 1.6rem; color: #fed7aa; }
+	p { margin: 0 0 1rem; }
+	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+	a.contact {
+		display: block;
+		padding: 0.9rem 1rem;
+		border-radius: 0.9rem;
+		border: 1px solid rgba(253, 186, 116, 0.35);
+		background: #1b222d;
+		color: #f2f2f2;
+		text-decoration: none;
+		min-height: 44px;
+	}
+	a.contact:focus-visible { outline: 3px solid #fed7aa; outline-offset: 2px; }
+	a.contact strong { display: block; font-size: 1.1rem; color: #fff; }
+	a.contact span { color: #c7c9d1; }
+	.urgent { border-color: rgba(253, 186, 116, 0.8); }
+	.note { margin-top: 1.5rem; color: #c7c9d1; font-size: 0.95rem; }
+	.note a { color: #7dd3fc; }
+</style>
+</head>
+<body>
+<main>
+	<h1>Akut hjälp</h1>
+	<p>MittPsyke är inte akuthjälp. Här når du människor som kan hjälpa dig nu.</p>
+	<ul>
+		<li><a class="contact urgent" href="tel:112"><strong>Ring 112</strong><span>Vid akut fara för liv eller hälsa.</span></a></li>
+		<li><a class="contact" href="tel:90101"><strong>Mind Självmordslinjen 90101</strong><span>Om du har tankar på att ta ditt liv. Öppet dygnet runt.</span></a></li>
+		<li><a class="contact" href="tel:116111"><strong>Bris 116&nbsp;111 (under&nbsp;18&nbsp;år)</strong><span>Ring, sms:a eller chatta via bris.se. Öppet dygnet runt, gratis och anonymt.</span></a></li>
+		<li><a class="contact" href="tel:1177"><strong>Ring 1177</strong><span>Sjukvårdsrådgivning dygnet runt.</span></a></li>
+		<li><a class="contact" href="https://stodlinjer.se" rel="noopener noreferrer"><strong>Stödlinjer.se</strong><span>Fler stödlinjer och jourer att prata med.</span></a></li>
+	</ul>
+	<p class="note">Den här sidan fungerar även när resten av MittPsyke inte gör det. <a href="/">Till startsidan</a></p>
+</main>
+</body>
+</html>
