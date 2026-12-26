@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createComprehensionUserRef } from '$lib/server/framsteg-comprehension-ref';
+import { createUserRef as createFunnelUserRef } from '$lib/server/funnel-events';
 import { isMissingTableError } from '$lib/server/supabase-admin';
 
 // Innehåll som INTE försvinner av sig självt när auth-användaren raderas.
@@ -16,6 +18,13 @@ import { isMissingTableError } from '$lib/server/supabase-admin';
 // - forum_replies och forum_threads (det tidigare forumet): user_id har ON
 //   DELETE SET NULL, så inläggen låg kvar utan ägare. Svar tas bort före
 //   trådar. En raderad tråd tar med sig alla svar i den i kaskad, även andras.
+// - framsteg_comprehension_responses (Återblicks tidigare frågekort): svaren
+//   ligger under en pseudonym och har ingen nyckel till kontot.
+// - product_funnel_events (pseudonymiserade användningshändelser): samma sak,
+//   med en egen pseudonym. Så länge kontot finns kan MittPsyke räkna fram
+//   pseudonymen från användar-id:t, så händelserna är personuppgifter och
+//   raderas med kontot (beslut 2026-12-26). Kräver DELETE för service_role,
+//   migrationen 20261226100000.
 //
 // community_posts och community_comments har ON DELETE CASCADE och följer med
 // kontot av sig själva. forum_reports behålls som modereringsunderlag; där
@@ -51,6 +60,33 @@ async function listUserFiles(client: SupabaseClient, bucket: string, userId: str
  */
 export async function deleteAccountContent(client: SupabaseClient, userId: string): Promise<void> {
 	if (!userId.trim()) throw new Error('Saknar användar-id.');
+
+	// Härleds före all radering. Utan hemligheten går det inte att veta om svar
+	// finns kvar, och när kontot är borta går de inte längre att hitta.
+	const comprehensionRef = createComprehensionUserRef(userId);
+	if (!comprehensionRef) throw new Error('Kunde inte härleda pseudonym för frågekortssvaren.');
+	const funnelRef = createFunnelUserRef(userId);
+	if (!funnelRef) throw new Error('Kunde inte härleda pseudonym för användningshändelserna.');
+
+	// Först av raderingarna, så att ett fel här stoppar innan något annat är borta.
+	const { error: comprehensionError } = await client
+		.from('framsteg_comprehension_responses')
+		.delete()
+		.eq('user_ref', comprehensionRef);
+	if (comprehensionError && !isMissingTableError(comprehensionError, 'framsteg_comprehension_responses')) {
+		throw new Error(`Kunde inte radera frågekortssvar: ${comprehensionError.message}`);
+	}
+
+	// Också pseudonymt och utan nyckel till kontot: raderas innan kontot är
+	// borta, annars går händelserna inte längre att hitta. Saknas rättigheten
+	// (migrationen inte körd) stoppar raderingen här, innan innehåll försvinner.
+	const { error: funnelError } = await client
+		.from('product_funnel_events')
+		.delete()
+		.eq('user_ref', funnelRef);
+	if (funnelError && !isMissingTableError(funnelError, 'product_funnel_events')) {
+		throw new Error(`Kunde inte radera användningshändelser: ${funnelError.message}`);
+	}
 
 	for (const bucket of ACCOUNT_STORAGE_BUCKETS) {
 		const paths = await listUserFiles(client, bucket, userId);

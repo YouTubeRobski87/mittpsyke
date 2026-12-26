@@ -1,0 +1,25 @@
+-- KÖRS INTE AUTOMATISKT. Kräver Robbans separata godkännande.
+--
+-- Kontoradering ska även ta bort användarens pseudonymiserade
+-- användningshändelser (beslut 2026-12-26). Så länge kontot finns kan
+-- MittPsyke räkna fram pseudonymen (user_ref) från användar-id:t med
+-- serverhemligheten, så händelserna är personuppgifter.
+--
+-- 20260831140000 drog in all ändringsrätt för service_role för att
+-- trattobservationer inte ska kunna redigeras i efterhand. Här ges bara
+-- DELETE tillbaka. UPDATE, TRUNCATE, REFERENCES och TRIGGER förblir indragna,
+-- så händelser kan fortfarande inte redigeras. anon och authenticated får
+-- ingenting.
+--
+-- Påverkar inga data när den körs. Själva raderingen görs av appen
+-- (src/lib/server/account-deletion.ts), en användare i taget, när ett konto
+-- raderas.
+--
+-- Ordning: kör migrationen FÖRE driftsättningen av koden. Annars stoppar
+-- kontoraderingen med ett behörighetsfel (inget raderas, användaren får fel).
+--
+-- Återställning:
+--   revoke delete on table public.product_funnel_events from service_role;
+-- (gör att kontoradering stoppar igen tills koden backas.)
+
+grant delete on table public.product_funnel_events to service_role;

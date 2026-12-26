@@ -14,6 +14,8 @@ import {
 	readOwnSummaryReflections,
 	readOwnAiConsents,
 	readOwnComprehensionAnswers,
+	readOwnUsageEvents,
+	USAGE_EVENT_EXPORT_COLUMNS,
 	readOwnForumReports
 } from '$lib/server/account-export-service-reads';
 import { chunk, readAllPages } from '$lib/server/export-pagination';
@@ -90,7 +92,8 @@ export const _SERVICE_SECTIONS = [
 	{ key: 'egna_reflektioner', table: 'period_summary_reflections', userColumn: 'user_id', columns: REFLECTION_EXPORT_COLUMNS.join(', ') },
 	{ key: 'ai_samtycken', table: 'user_ai_consents', userColumn: 'user_id', columns: AI_CONSENT_EXPORT_COLUMNS.join(', ') },
 	{ key: 'forumrapporter', table: 'forum_reports', userColumn: 'reporter_id', columns: FORUM_REPORT_EXPORT_COLUMNS.join(', ') },
-	{ key: 'aterblick_fragor', table: 'framsteg_comprehension_responses', userColumn: 'user_ref', columns: COMPREHENSION_EXPORT_COLUMNS.join(', ') }
+	{ key: 'aterblick_fragor', table: 'framsteg_comprehension_responses', userColumn: 'user_ref', columns: COMPREHENSION_EXPORT_COLUMNS.join(', ') },
+	{ key: 'anvandningshandelser', table: 'product_funnel_events', userColumn: 'user_ref', columns: USAGE_EVENT_EXPORT_COLUMNS.join(', ') }
 ] as const;
 
 /**
@@ -315,6 +318,8 @@ export const GET: RequestHandler = async ({ request }) => {
 		readOwnComprehensionAnswers(user.id)
 	);
 	if (comprehension) data.aterblick_fragor = comprehension;
+	const usageEvents = await section('anvandningshandelser', 'product_funnel_events', () => readOwnUsageEvents(user.id));
+	if (usageEvents) data.anvandningshandelser = usageEvents;
 
 	const sms = await section('sms_installningar', 'user_sms_preferences', async () => {
 		const { data: row, error } = await supabase
