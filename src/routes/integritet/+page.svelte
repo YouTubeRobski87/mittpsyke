@@ -492,7 +492,8 @@
 			kontoinställningarna. Där laddar du ner en JSON-fil direkt i webbläsaren. Den innehåller e-post och
 			skapandedatum för kontot, dina dagboksinlägg, kvällsincheckningar, svar till följeslagaren, rörelsedata,
 			veckoreflektioner, sparade teman (AI-minnet), dina chattar, inlägg och kommentarer i gemenskapen, trådar
-			och svar från det tidigare forumet, SMS-inställningar samt dina egna inställningar och mål. För bilder och
+			och svar från det tidigare forumet, SMS-inställningar, svaren på Återblicks tidigare frågekort, dina
+			pseudonymiserade användningshändelser (vilka händelser och när, i klartext) samt dina egna inställningar och mål. För bilder och
 			videor innehåller filen deras sökvägar, inte själva filerna. Inlägg och kommentarer i gemenskapen som du
 			redan tagit bort kommer inte med.</p>
 		<p class="opacity-80 leading-relaxed text-sm mb-2"><strong>Radera själv.</strong> Enskilda dagboksinlägg
