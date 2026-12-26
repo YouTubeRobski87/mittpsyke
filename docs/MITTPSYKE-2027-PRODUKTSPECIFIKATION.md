@@ -1,7 +1,7 @@
 # MittPsyke 2027 – Produktspecifikation
 
 **Status:** Godkänd av Robban 2026-12-25 kl. 21.00 som gemensam produktreferens för Claude, Codex och andra arbetssessioner.
-**Senast uppdaterad:** 2026-12-25 kl. 21 (svensk tid).
+**Senast uppdaterad:** 2026-12-26 (svensk tid) – renodlingsfasen avslutad, se avsnitt 14.
 **Kontrollerad mot:** `main` @ `f551d38` (Merge PR #277, 2026-12-25 19:04), `AGENTS.md`, `docs/NORTH_STAR.md`, GitHub REST API (PR-status) samt publicerad HTML på mittpsyke.se 2026-12-25 19:21.
 **Plats:** `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md`, länkad från `AGENTS.md` och `docs/NORTH_STAR.md`.
 
@@ -90,9 +90,13 @@ Kontrollerat 2026-12-25 kl. 21 mot `origin/main` @ `f551d38`. Driftsättning på
 | #278 | Ta bort jspdf och adapter-static | Mergad 2026-12-25 |
 | #279 | Ta bort oanvänd endpoint för följeslagarens dagliga fråga | Mergad 2026-12-25 |
 | #280 | Komplettera kontoexporten med svaren på Återblicks frågekort | Mergad 2026-12-25 |
-| #281 | Förslag (ej körd migration): dra in rätten att registrera veckonärvaro | Öppen. Databasändring – **körs inte utan Robbans godkännande** |
+| #281 | Dra in rätten att registrera veckonärvaro | Mergad. Migrationen körd i produktion 2026-12-26 efter godkännande; behörigheter verifierade |
 | #282 | Produktspecifikation och dokumentation | Mergad 2026-12-25 |
 | #283 | Kvarvarande texter om Mitt Hem och spelvärlden | Mergad 2026-12-25 |
+| #284 | Min sida, navigation, akutpanel, inställningar, publik startsida, humörspårning, integritetstexter | Öppen (utkast). **Ingen merge före Robbans visuella godkännande** |
+| #285 | Kontoradering av Återblicks frågekortssvar | Mergad och driftsatt 2026-12-26 |
+| #286 | Porträttoptimering (ur #224) | Mergad och driftsatt 2026-12-26 |
+| #287 | Användningshändelser i export och kontoradering | Mergad och driftsatt 2026-12-26 (`9d655ff`); migration `20261226100000` körd |
 
 Status kontrollerad via GitHub REST API 2026-12-25 kl. 21. #278–281 är skapade av parallella sessioner; samordna innan nytt arbete påbörjas i samma filer.
 
@@ -171,6 +175,7 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 ### Publik header och startsida
 
 - Publik startsida anpassas till den renodlade tjänsten; referenser till Mitt Hem, Min plats och spelvärlden tas bort.
+- **Beslut 2026-12-26:** stugbilden med Balder vid lägerelden och landskapsbilden i kontosektionen tas bort. Startsidan har samma lugna identitet som Min sida, med befintliga tokens och utan ny stor dekorativ illustration. SEO-innehåll, gästfunktionalitet och tydliga ingångar till dagbok och samtalsstöd bevaras. Implementerad i #284.
 - Gäster kan fortfarande skriva och chatta utan konto.
 - Den publika navigationen ändras endast så långt som krävs för konsekventa namn (avsnitt 4).
 
@@ -229,10 +234,12 @@ AI-säkerhet:
 
 | Uppgift | Export | Kontoradering |
 |---|---|---|
-| Svar på Återblicks tidigare frågekort (`framsteg_comprehension_responses`) | Mergad och driftsatt (#280) | Implementerad (#285, ej mergad) |
-| Pseudonymiserade användningshändelser (`product_funnel_events`) | Implementerad (#287, ej mergad) | Implementerad (#287, ej mergad); kräver migration `20261226100000` (ej körd) |
+| Svar på Återblicks tidigare frågekort (`framsteg_comprehension_responses`) | Driftsatt (#280) | Driftsatt (#285) |
+| Pseudonymiserade användningshändelser (`product_funnel_events`) | Driftsatt (#287) | Driftsatt (#287) |
 
-Leveransordning och återställning: se PR #287. Migrationen körs före driftsättningen så att kontoraderingen aldrig blir otillgänglig.
+Migrationen `20261226100000_allow_funnel_event_erasure` kördes 2026-12-26 före driftsättningen och innehåller exakt `grant delete on table public.product_funnel_events to service_role;` – inga andra behörighets- eller dataändringar. Verifierat efteråt: `service_role` DELETE ja, UPDATE/TRUNCATE nej; `authenticated` och `anon` saknar DELETE och SELECT; antal rader oförändrat. Både export och radering väljer rader enbart på pseudonymen för den inloggade användarens eget id (serverberäknad, aldrig från klienten), och integrationstesterna mot Postgres visar att ingen annan användares rader exporteras eller raderas. `FUNNEL_USER_REF_SALT` finns i Render (kontrollerat utan att värdet visats eller loggats).
+
+Integritetstexterna beskriver avvecklade funktioner (kvällsincheckningar, följeslagarsvar, rörelsedata, veckoreflektioner, frågekortssvar) som **historiska uppgifter** som exporteras och raderas men inte längre samlas in (#284).
 
 
 **Beslutad.**
@@ -317,15 +324,15 @@ Genomsökt: all synlig text i `src/**/*.svelte`, artiklar (`src/content`), `llms
 
 **Inga kvarvarande synliga referenser** till Mitt Hem, Min plats, Kvällstugan, världsstadier, besökare, belöningar, upplåsningar eller veckomål i inloggade eller publika ytor. Ingen dubblerad navigation: portalraden är borttagen och headern har exakt de beslutade delarna.
 
-Kvar att besluta eller åtgärda:
+Fynd från inventeringen och beslut 2026-12-26:
 
-| Fynd | Var | Bedömning |
+| Fynd | Beslut | Status |
 |---|---|---|
-| Stugbild med Balder vid lägereld ("Platsen utifrån i solnedgången") | Publika startsidan (`CabinProof.svelte`) | Bildspråk från spelvärlden och en stor dekorativ landskapsbild. Kräver beslut, påverkar publik design. |
-| Förhandsvisning med "14 dagar med avtryck" i streakmärke | `/humorsparning` (publik SEO-sida) | Liknar en streak och visar en heatmap som behöver kontrolleras mot den faktiska Återblick-vyn. |
-| Milstolpe "Första ordet" | Dagboken (`MilestoneToast`, `milestone-state.ts`) | Visas inte i praktiken: ingen kod köar milstolpen. Sparas tyst i webbläsaren. Död kod att ta bort. |
-| "Mina mål" (egna mål med bock) | Inställningar | Användarens egna mål, används som valfri AI-kontext. Inte veckomålet. Behållen tills vidare. |
-| Kvällsincheckningar i integritetstexter | `/integritet`, Din data | Beskriver historiska data som fortfarande exporteras. Korrekt, men delar av texten är skriven i presens som om nya incheckningar kan skapas. |
+| Stugbild med Balder vid lägereld på publika startsidan | Tas bort; lugn identitet som Min sida | Implementerad i #284 (`CabinProof`, scenbilder och relight-skript borttagna) |
+| "14 dagar med avtryck" och heatmap på `/humorsparning` | Tas bort; förhandsvisningen ska motsvara Återblicks diagram, neutral visualisering | Implementerad i #284 (påhittat linjediagram, 30 dagar / 3 / 6 månader) |
+| Milstolpen "Första ordet" | Död kod tas bort efter beroendekontroll | Implementerad i #284 (`MilestoneToast`, `milestone-state.ts` borttagna) |
+| "Mina mål" | Behålls, utan poäng, streaks, belöningar, aktivitetskrav eller prestationsbaserade påminnelser | Verifierat; test i `settings-renodling.test.ts` |
+| Kvällsincheckningar i integritetstexter | Beskrivs som historiska uppgifter | Implementerad i #284 |
 
 ## Öppna beslut och blockerare
 
@@ -333,3 +340,7 @@ Kvar att besluta eller åtgärda:
 2. **Merge av PR #278–281** kräver Robbans godkännande; #281 innehåller en databasändring. Blockerar verifieringen före steg C.
 3. ~~Målsida för kortet Hitta stöd~~ – beslutad 2026-12-26: `/guider` med sektion för mänskligt stöd.
 4. ~~Portalraden~~ – beslutad 2026-12-26: borttagen.
+
+## 14. Renodlingsfasen avslutad (beslut 2026-12-26)
+
+Med besluten ovan avslutas renodlingsfasen. **Inga ytterligare funktioner eller större designförändringar utan nytt uttryckligt beslut från Robban.** Kvar är endast Robbans visuella godkännande och merge av #284; därefter driftsätts den manuellt på Render och verifieras.

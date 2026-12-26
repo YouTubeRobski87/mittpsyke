@@ -184,7 +184,6 @@
 	.mood-chart {
 		display: block;
 		width: 100%;
-		max-width: 32rem;
 		height: auto;
 		margin-top: 0.9rem;
 	}
