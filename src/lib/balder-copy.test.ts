@@ -17,7 +17,6 @@ const PAGES = {
 	home: 'src/routes/+page.svelte',
 	about: 'src/routes/om-mittpsyke/+page.svelte',
 	howItWorks: 'src/routes/sa-fungerar-mittpsyke/+page.svelte',
-	cabinProof: 'src/lib/components/home/CabinProof.svelte',
 	progress: 'src/routes/framsteg/+page.svelte'
 } as const;
 
@@ -69,6 +68,9 @@ describe('det Balder-copyn aldrig får säga', () => {
 
 	it('hittar faktiskt Balder-copy att granska', () => {
 		const total = Object.values(PAGES).flatMap(balderCopy);
-		expect(total.length).toBeGreaterThanOrEqual(6);
+		// Stugbilden (med Balder i alt-texten) togs bort 2026-12-26, så Balder
+		// nämns på färre ställen. Kontrollen ska bara se till att testet faktiskt
+		// hittar copy att granska; de förbjudna formuleringarna är oförändrade.
+		expect(total.length).toBeGreaterThanOrEqual(5);
 	});
 });

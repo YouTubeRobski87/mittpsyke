@@ -17,7 +17,6 @@
 	} from '$lib/analytics';
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
 	import { DAILY_QUESTION_CONSENT_COPY } from '$lib/daily-question-consent-copy';
-	import MilestoneToast from '$lib/components/MilestoneToast.svelte';
 	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import LocalEntriesImportPrompt from '$lib/components/LocalEntriesImportPrompt.svelte';
 	import { confirmLocalTextSaved, type LocalDiaryEntry } from '$lib/diary-local-history';
@@ -30,17 +29,6 @@
 		consumeDiaryPromptHandoff,
 		readDiaryDraft
 	} from '$lib/diary-draft';
-	import {
-		awardMilestone,
-		consumePendingMilestone,
-		getEarnedMilestonesStorageKey,
-		getMilestoneStorageKey,
-		hasEarnedMilestone,
-		hasSeenMilestone,
-		loadEarnedMilestones,
-		markMilestoneSeen,
-		type MilestoneId
-	} from '$lib/milestone-state';
 	import {
 		SENSITIVE_CONSENT_HEADER,
 		SENSITIVE_CONSENT_VERSION,
@@ -94,26 +82,6 @@
 		needsGeneration?: boolean;
 		code?: string;
 		error?: string;
-	};
-
-	type ActiveMilestoneToast = {
-		id: MilestoneId;
-		title: string;
-		text: string;
-	};
-
-	const firstDiaryEntryMilestoneRecord = {
-		id: 'first-diary-entry-v4',
-		title: 'Första ordet',
-		description:
-			'Du lät något få en plats utanför huvudet. Det kan vara litet och ändå betyda mycket.',
-		category: 'diary'
-	};
-
-	const firstDiaryEntryMilestone: ActiveMilestoneToast = {
-		id: 'first_diary_entry',
-		title: firstDiaryEntryMilestoneRecord.title,
-		text: firstDiaryEntryMilestoneRecord.description
 	};
 
 	const DIARY_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -245,7 +213,6 @@
 	function isLinkedEntry(entryId: string): boolean {
 		return linkedEntry.status === 'found' && linkedEntry.entry.id === entryId;
 	}
-	let activeMilestoneToast = $state<ActiveMilestoneToast | null>(null);
 
 	$effect(() => {
 		entries = data.entries ?? [];
@@ -364,135 +331,6 @@
 	function clearMoodSelection() {
 		draftMood = '';
 		draftMoodPreview = 5;
-	}
-
-	function logMilestoneDebug(details: {
-		milestoneKey?: string;
-		alreadyShown?: boolean;
-		previousCount: number | null;
-		savedEntryId?: string | null;
-		toastTriggered?: boolean;
-		shouldShowMilestone?: boolean;
-		reason?: string;
-		source: string;
-	}) {
-		if (!dev) return;
-		console.info('[MittPsyke milestone]', details);
-	}
-
-	function getMilestoneUserId() {
-		return sessionUser?.id ?? null;
-	}
-
-	function awardFirstDiaryEntryMilestone(userId: string | null | undefined = getMilestoneUserId()) {
-		return awardMilestone(firstDiaryEntryMilestoneRecord, userId);
-	}
-
-	function showMilestoneOnce(
-		milestone: ActiveMilestoneToast,
-		userId: string | null | undefined,
-		context: { previousCount: number | null; savedEntryId?: string | null; source: string }
-	) {
-		const milestoneKey = getMilestoneStorageKey(milestone.id, userId);
-
-		if (!userId) {
-			logMilestoneDebug({
-				...context,
-				milestoneKey,
-				alreadyShown: false,
-				toastTriggered: false,
-				reason: 'no user/browser'
-			});
-			return;
-		}
-
-		const alreadyShown = hasSeenMilestone(milestone.id, userId);
-		if (alreadyShown) {
-			logMilestoneDebug({
-				...context,
-				milestoneKey,
-				alreadyShown,
-				toastTriggered: false,
-				reason: 'already shown'
-			});
-			return;
-		}
-
-		activeMilestoneToast = milestone;
-		if (milestone.id === 'first_diary_entry') {
-			awardFirstDiaryEntryMilestone(userId);
-		}
-		markMilestoneSeen(milestone.id, userId);
-		logMilestoneDebug({
-			...context,
-			milestoneKey,
-			alreadyShown,
-			toastTriggered: true
-		});
-	}
-
-	function recordManualDiaryMilestone(userId: string | null | undefined, savedEntryId?: string | null) {
-		const milestoneKey = getMilestoneStorageKey(firstDiaryEntryMilestone.id, userId);
-		const earnedMilestonesKey = getEarnedMilestonesStorageKey(userId);
-
-		if (dev) {
-			console.debug('[milestone] manual diary save success');
-			console.debug('[milestone] key', milestoneKey);
-			console.debug('[milestone] userId', userId ?? 'guest');
-		}
-
-		if (!browser) {
-			if (dev) {
-				console.debug('[milestone] alreadyShown', false);
-				console.debug('[milestone] toast triggered', false, 'reason', 'no user/browser');
-			}
-			return;
-		}
-
-		const alreadyShown = hasSeenMilestone(firstDiaryEntryMilestone.id, userId);
-		if (dev) {
-			console.debug('[milestone] alreadyShown', alreadyShown);
-		}
-
-		if (alreadyShown) {
-			if (!hasEarnedMilestone(firstDiaryEntryMilestoneRecord.id, userId)) {
-				if (dev) {
-					console.debug('[milestone] earned before', loadEarnedMilestones(userId));
-				}
-				const nextMilestones = awardFirstDiaryEntryMilestone(userId);
-				if (dev) {
-					console.debug('[milestone] earned after', nextMilestones);
-					console.debug('[milestone] localStorage raw', window.localStorage.getItem(earnedMilestonesKey));
-				}
-			}
-			if (dev) {
-				console.debug('[milestone] toast triggered', false, 'reason', 'already shown');
-			}
-			return;
-		}
-
-		if (dev) {
-			console.debug('[milestone] silent milestone branch reached');
-			console.debug('[milestone] earned before', loadEarnedMilestones(userId));
-		}
-		const nextMilestones = awardFirstDiaryEntryMilestone(userId);
-		if (dev) {
-			console.debug('[milestone] earned after', nextMilestones);
-			console.debug('[milestone] localStorage raw', window.localStorage.getItem(earnedMilestonesKey));
-		}
-		// Milstolpen finns kvar i dagbokens historik, men sparbekräftelsen är den
-		// huvudsakliga återkopplingen efter en manuell sparning. En samtidig toast
-		// skulle konkurrera med den lugna överlämningen till Framsteg.
-		markMilestoneSeen(firstDiaryEntryMilestone.id, userId);
-		logMilestoneDebug({
-			milestoneKey,
-			alreadyShown,
-			previousCount: null,
-			savedEntryId,
-			toastTriggered: false,
-			reason: 'save confirmation is primary',
-			source: 'manual diary save success'
-		});
 	}
 
 	// Monteras om när en lokal text sparats via skrivfältet, så att importrutan
@@ -1304,15 +1142,6 @@
 				if (videoPath) {
 					supabase.storage.from('diary-videos').remove([videoPath]).catch(() => {});
 				}
-				logMilestoneDebug({
-					milestoneKey: getMilestoneStorageKey('first_diary_entry', session.user.id),
-					alreadyShown: hasSeenMilestone('first_diary_entry', session.user.id),
-					previousCount: null,
-					savedEntryId: null,
-					toastTriggered: false,
-					reason: 'save failed',
-					source: 'dagbok/checkin'
-				});
 				draftError = payload?.error || 'Kunde inte spara inlägget just nu.';
 				return;
 			}
@@ -1334,7 +1163,6 @@
 			) {
 				resetDraft();
 			}
-			recordManualDiaryMilestone(getMilestoneUserId(), payload.diary.id);
 
 			// Samma städning av överlämnade gästutkast som före ändringen.
 			clearDiaryDraft();
@@ -1436,22 +1264,7 @@
 
 		if (entriesState === 'ready') await focusLinkedEntry();
 
-		try {
-			const milestoneUserId = getMilestoneUserId();
-			const pendingMilestone = consumePendingMilestone(milestoneUserId);
-			if (pendingMilestone === 'first_diary_entry') {
-				showMilestoneOnce(firstDiaryEntryMilestone, milestoneUserId, {
-					previousCount: 0,
-					savedEntryId: null,
-					source: 'pending redirect'
-				});
-			}
-		} catch (error) {
-			// Gäller bara milstolpen. Inläggen hanteras ovan och påverkas inte.
-			console.error('Dagbok: kunde inte visa milstolpe', error);
-		} finally {
-			loading = false;
-		}
+		loading = false;
 	}
 
 	onMount(() => {
@@ -1501,15 +1314,6 @@
 <svelte:head>
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
-
-<MilestoneToast
-	visible={Boolean(activeMilestoneToast)}
-	title={activeMilestoneToast?.title ?? ''}
-	text={activeMilestoneToast?.text ?? ''}
-	onclose={() => {
-		activeMilestoneToast = null;
-	}}
-/>
 
 <div class="auth-page">
 	{#if loading}

@@ -73,10 +73,10 @@ describe('Den publika startsidans hero', () => {
 		expect(publicHome).not.toContain('Skriv utan konto <span aria-hidden="true">→</span>');
 	});
 
-	// Stegkortet låg som överlägg i heron och doldes under 1120px, så varje
-	// telefon fick landskapet utan produkt-UI. Heron bär nu bara scenen.
-	it('låter heron bära scenen utan stegkortet ovanpå', () => {
-		expect(hero).toContain('<CabinProof priority />');
-		expect(hero).not.toContain('variant=');
+	// Beslut 2026-12-26: stugbilden med Balder vid lägerelden är borttagen.
+	// Heron är en lugn textkolumn utan dekorativ landskapsbild.
+	it('har ingen stugbild eller annan stor dekorativ bild i heron', () => {
+		expect(publicHome).not.toContain('CabinProof');
+		expect(hero).not.toMatch(/<img|<picture|scene/i);
 	});
 });

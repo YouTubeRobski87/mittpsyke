@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 // bild som saknas och att oanvända bilder inte samlas på hög igen.
 
 const SCENES = 'static/images/scenes';
-/** Källbild som scripts/scene-relight.py gör startsidans dagvariant av. */
-const SOURCE_IMAGES = ['progress-lake.webp'];
+/** Inga källbilder kvar: startsidans sjöbild togs bort 2026-12-26. */
+const SOURCE_IMAGES: string[] = [];
 
 function sourceFiles(dir: string): string[] {
 	return readdirSync(dir).flatMap((name) => {
@@ -26,13 +26,16 @@ const references = new Set(
 );
 
 describe('scenbilder', () => {
+	// Sedan 2026-12-26 finns inga scenbilder kvar (stugbilderna och sjöbilden på
+	// startsidan togs bort). Testet ser till att ingen referens pekar på en bild
+	// som saknas och att mappen inte fylls på med oanvända bilder igen.
 	it('finns för varje referens i koden', () => {
-		expect(references.size).toBeGreaterThan(0);
 		for (const name of references) expect(existsSync(join(SCENES, name)), name).toBe(true);
 	});
 
 	it('används allihop', () => {
-		const unused = readdirSync(SCENES).filter((name) => !references.has(name) && !SOURCE_IMAGES.includes(name));
+		const files = existsSync(SCENES) ? readdirSync(SCENES) : [];
+		const unused = files.filter((name) => !references.has(name) && !SOURCE_IMAGES.includes(name));
 		expect(unused).toEqual([]);
 	});
 });

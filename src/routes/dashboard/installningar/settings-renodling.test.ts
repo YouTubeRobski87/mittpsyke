@@ -27,3 +27,18 @@ describe('inställningssidan efter renodlingen', () => {
 		}
 	});
 });
+
+describe('Mina mål', () => {
+	// Beslut 2026-12-26: användarens egna mål behålls, men utan poäng, streaks,
+	// belöningar, aktivitetskrav eller prestationsbaserade påminnelser.
+	const goals = markup.slice(markup.indexOf('<h2>Mina mål</h2>'), markup.indexOf('</section>', markup.indexOf('<h2>Mina mål</h2>')));
+
+	it('finns kvar som frivilliga, egna mål', () => {
+		expect(goals).toContain('Helt frivilligt och bara synligt för dig.');
+		expect(goals).toContain('Lägg till mål');
+	});
+
+	it('har inga poäng, streaks, belöningar, krav eller påminnelser', () => {
+		expect(goals).not.toMatch(/poäng|streak|belöning|milstolpe|i rad|varje dag|påminn|deadline|procent|%/i);
+	});
+});

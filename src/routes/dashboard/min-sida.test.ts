@@ -130,3 +130,19 @@ describe('Hitta stöd', () => {
 		expect(section).not.toMatch(/fetch\(|href="\/chat|\bAI\b/);
 	});
 });
+
+describe('Humörspårning (publik sida)', () => {
+	const mood = readFileSync(join(process.cwd(), 'src/routes/humorsparning/+page.svelte'), 'utf8');
+
+	it('har ingen streak, räknare eller avtrycksmärke', () => {
+		expect(mood).not.toMatch(/dagar med avtryck|streak-badge|streak-number/);
+		expect(mood).not.toContain('heatmap');
+	});
+
+	it('visar ett påhittat exempel som motsvarar Återblicks diagram, med textalternativ', () => {
+		expect(mood).toContain('role="img"');
+		expect(mood).toMatch(/aria-label="Påhittat exempel: humörvärden/);
+		expect(mood).toContain('30 dagar,\n\t\t\t\t3 månader eller 6 månader');
+		expect(mood).not.toMatch(/>Se (mitt )?framsteg</);
+	});
+});
