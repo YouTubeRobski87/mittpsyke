@@ -33,8 +33,8 @@ Framsteg) saknar sidfot. Vid driftstörning visas ingenting alls.
 2. Statisk akutsida `/akut` som förrenderas (`export const prerender = true`),
    saknar beroende till Supabase och AI och listar `CRISIS_CONTACTS`.
    Den blir målet för punkt 1 och kan länkas från felsidan.
-3. Felsida med kontaktuppgifter. `src/error.html` (SvelteKits statiska
-   reservsida) bör innehålla 112, 90101, Bris 116 111 och 1177 som vanliga
+3. Felsida med kontaktuppgifter. Repot saknar i dag `src/error.html`
+   (SvelteKits statiska reservsida). En sådan bör innehålla 112, 90101, Bris 116 111 och 1177 som vanliga
    tel-länkar. Täcker fel inne i appen, men inte att hela Render-tjänsten är nere.
 4. Reservsida utanför Render. Vid fullständigt avbrott krävs något som ligger
    framför eller bredvid Render: till exempel en anpassad felsida i CDN/DNS-
