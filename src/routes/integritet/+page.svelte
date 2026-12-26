@@ -264,8 +264,7 @@
 			<li>Pseudonymen skapas som en hash av ditt användar-id med en hemlig nyckel på servern, så varken id eller
 				e-post står i klartext. Det är en pseudonymisering, inte en anonymisering: MittPsyke kan räkna fram
 				samma pseudonym igen från ett känt användar-id.</li>
-			<li>Händelserna lagras i Supabase inom EU. De raderas inte när kontot raderas, men kan då inte längre
-				kopplas till ett konto i MittPsyke.</li>
+			<li>Händelserna lagras i Supabase inom EU och raderas när du raderar ditt konto.</li>
 		</ul>
 	</section>
 
@@ -344,7 +343,7 @@
 					<td class="px-4 py-3">Supabase</td>
 					<td class="px-4 py-3">EU (Frankfurt)</td>
 					<td class="px-4 py-3">Berättigat intresse</td>
-					<td class="px-4 py-3">Sparas utan koppling till kontot i klartext. Raderas inte med kontot</td>
+					<td class="px-4 py-3">Sparas utan koppling till kontot i klartext. Raderas med kontot</td>
 				</tr>
 				<tr>
 					<th scope="row" class="px-4 py-3 font-normal text-left">Tekniska loggar</th>
@@ -425,7 +424,7 @@
 		<li>{dataflowCopy.accountChat.storage} {dataflowCopy.accountChat.retention}</li>
 		<li>{dataflowCopy.savedDiary.storage}</li>
 		<li>AI-minnet ersätts löpande och innehåller högst tio teman. Det raderas när du raderar kontot.</li>
-		<li>Pseudonymiserade användningshändelser raderas inte när kontot raderas, men kan då inte längre kopplas till ett konto.</li>
+		<li>Pseudonymiserade användningshändelser och svaren på Återblicks tidigare frågekort raderas när du raderar kontot.</li>
 		<li>Tekniska loggar och säkerhetsuppgifter sparas hos Render och Cloudflare enligt deras egna lagringstider.</li>
 		<li>{dataflowCopy.guestChat.retention}</li>
 		<li>När uppgifter inte längre behövs raderas eller anonymiseras de.</li>

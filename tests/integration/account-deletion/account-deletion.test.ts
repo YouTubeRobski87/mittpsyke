@@ -145,6 +145,27 @@ describe.skipIf(!DATABASE_URL)('kontoradering mot isolerad databas', () => {
 		expect(psql(`select has_table_privilege('service_role', 'public.framsteg_comprehension_responses', 'delete')`)).toBe('t');
 	});
 
+	it('appens kontoradering tar bort egna användningshändelser men inte andras', async () => {
+		// Händelserna saknar nyckel till kontot och ligger under funnel-pseudonymen.
+		const ref = (userId: string) =>
+			createHmac('sha256', 'test-salt').update(`product_funnel_events:v1:${userId}`).digest('hex');
+		const count = (userId: string) =>
+			psql(`select count(*) from public.product_funnel_events where user_ref = '${ref(userId)}'`);
+		for (const userId of [USER_A, USER_D]) {
+			psql(`insert into public.product_funnel_events (event_name, user_ref) values ('first_entry_saved', '${ref(userId)}')`);
+		}
+
+		const { deleteAccountContent } = await import('../../../src/lib/server/account-deletion');
+		await deleteAccountContent(sqlClient(), USER_D);
+
+		expect(count(USER_D)).toBe('0');
+		expect(count(USER_A)).toBe('1');
+		// Migrationen 20261226100000 ger bara DELETE; redigering är fortsatt stängd.
+		expect(psql(`select has_table_privilege('service_role', 'public.product_funnel_events', 'delete')`)).toBe('t');
+		expect(psql(`select has_table_privilege('service_role', 'public.product_funnel_events', 'update')`)).toBe('f');
+		expect(psql(`select has_table_privilege('authenticated', 'public.product_funnel_events', 'delete')`)).toBe('f');
+	});
+
 	it('även en radering direkt i auth.users tar med chattarna', () => {
 		psql(`insert into auth.users (id, email) values ('${USER_D}', 'd@example.test')`);
 		psql(`with c as (insert into public.conversations (user_id, title) values ('${USER_D}', 'D') returning id)
