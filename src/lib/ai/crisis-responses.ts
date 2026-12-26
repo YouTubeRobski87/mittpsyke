@@ -18,6 +18,8 @@ Ring 112 om du befinner dig i omedelbar fara.
 
 Mind Självmordslinjen – ring 90101, öppen dygnet runt.
 
+Är du under 18 år: Bris – ring eller sms:a 116 111, eller chatta på bris.se, dygnet runt.
+
 1177 – för råd och vägledning om psykisk hälsa och vård.
 
 Stödlinjer.se – lista över fler stödlinjer och chattar.

@@ -5,8 +5,8 @@ export type SupportLine = {
 	url: string;
 };
 
-// Håll medvetet i synk med CRISIS_RESPONSE i src/routes/api/chat/+server.ts -
-// samma fyra, redan vetta stödlinjer, inte en egen källa att hålla uppdaterad separat.
+// Håll medvetet i synk med CRISIS_RESPONSE i src/lib/ai/crisis-responses.ts -
+// samma kontaktvägar, redan vetta stödlinjer, inte en egen källa att hålla uppdaterad separat.
 export const supportLines: SupportLine[] = [
 	{
 		slug: '112',
@@ -21,6 +21,13 @@ export const supportLines: SupportLine[] = [
 		description:
 			'Ring 90101, öppen dygnet runt, för dig som har tankar på självmord eller är orolig för någon annan.',
 		url: 'tel:90101'
+	},
+	{
+		slug: 'bris',
+		title: 'Bris – för dig under 18 år',
+		description:
+			'Ring eller sms:a 116 111, eller chatta och mejla via bris.se. Öppet varje dag, även på natten. Anonymt och kostnadsfritt.',
+		url: 'tel:116111'
 	},
 	{
 		slug: '1177',

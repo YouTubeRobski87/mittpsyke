@@ -49,6 +49,7 @@
 		<ul>
 			<li><a href="tel:112"><strong>Ring 112</strong></a> om du eller någon annan är i omedelbar fara.</li>
 			<li><a href="tel:90101">Mind Självmordslinjen 90101</a>, öppen dygnet runt.</li>
+			<li><a href="tel:116111">Bris 116&nbsp;111</a> för dig under 18 år, dygnet runt.</li>
 			<li><a href="tel:1177">1177</a> för råd om psykisk hälsa och vård.</li>
 			<li>
 				<a href="https://stodlinjer.se" target="_blank" rel="noopener noreferrer">Stödlinjer.se</a> för
@@ -115,8 +116,8 @@
 		<li>Inloggades tillåtna återupptagningshistorik kan sparas i webbläsaren och synkas till kontot. Om synken misslyckas kan den lokala kopian finnas kvar. Rensa historik tar bort den lokala kopian och försöker radera återupptagningskopian från kontot. Som gäst sparas chatten inte i någon beständig historik.</li>
 		<li>Äldre sparat material kontrolleras när det ska användas igen. Kontrollen hittar det som matchar spärrens regler och kända säkerhetssvar. Den raderar inte äldre sparade kopior.</li>
 		<li>
-			Du får ett fast svar som hänvisar till 112, Mind Självmordslinjen 90101, 1177 och
-			Stödlinjer.se. Gäller det risk mot någon annan hänvisar svaret till 112, 1177 och Stödlinjer.se.
+			Du får ett fast svar som hänvisar till 112, Mind Självmordslinjen 90101, Bris 116&nbsp;111
+			för den som är under 18 år, 1177 och Stödlinjer.se. Gäller det risk mot någon annan hänvisar svaret till 112, 1177 och Stödlinjer.se.
 		</li>
 		<li>
 			I serverns drifts­logg noteras att spärren slog till, vilken av de två listorna som träffade,
@@ -135,7 +136,7 @@
 	</p>
 	<ul class="opacity-80 leading-relaxed mb-3 list-disc pl-6 space-y-2">
 		<li>
-			<strong>Akut:</strong> en röd panel med knappar för 112, Mind 90101, 1177 och Stödlinjer.se.
+			<strong>Akut:</strong> en röd panel med knappar för 112, Mind 90101, Bris 116&nbsp;111, 1177 och Stödlinjer.se.
 		</li>
 		<li>
 			<strong>Förhöjd:</strong> vid uttryck för hopplöshet, utmattning eller ensamhet visas en

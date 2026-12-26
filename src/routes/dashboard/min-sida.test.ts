@@ -78,10 +78,11 @@ describe('Akut hjälp', () => {
 		expect(panel).toContain('<h2 id="akut-hjalp-title">Akut hjälp</h2>');
 	});
 
-	it('innehåller 112, Mind Självmordslinjen, 1177 och Stödlinjer.se som statiska länkar', () => {
+	it('innehåller 112, Mind Självmordslinjen, Bris, 1177 och Stödlinjer.se som statiska länkar', () => {
 		expect(CRISIS_CONTACTS.map((contact) => contact.href)).toEqual([
 			'tel:112',
 			'tel:90101',
+			'tel:116111',
 			'tel:1177',
 			'https://stodlinjer.se'
 		]);
