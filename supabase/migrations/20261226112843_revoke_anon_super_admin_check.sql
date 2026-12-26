@@ -12,6 +12,6 @@
 -- service_role påverkas inte.
 --
 -- Ändrar inga data, tabeller, policyer eller andra funktioner.
--- Återställning: supabase/rollback/20261226130000_revoke_anon_super_admin_check.sql
+-- Återställning: supabase/rollback/20261226112843_revoke_anon_super_admin_check.sql
 
 revoke execute on function public.current_user_is_super_admin() from anon;

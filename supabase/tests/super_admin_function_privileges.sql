@@ -1,4 +1,4 @@
--- Kontroll efter migrationen 20261226130000. Läser bara rättigheter.
+-- Kontroll efter migrationen 20261226112843. Läser bara rättigheter.
 -- Förväntat: f, t, t, f
 select
 	has_function_privilege('anon', 'public.current_user_is_super_admin()', 'execute') as anon_far_anropa,
