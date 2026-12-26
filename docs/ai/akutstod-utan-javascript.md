@@ -1,7 +1,7 @@
 # Akutstöd utan JavaScript och vid driftstörning (utredning 2026-12-26)
 
-Status: punkt 1–3 är genomförda i PR:en `sakerhet/akutstod-utan-js`
-(se "Genomfört" nedan). Punkt 4–5 är utredda men inte genomförda: de kräver
+Status: förslag 1–3 i avsnittet "Ursprungliga förslag" är genomförda i PR #294
+(se "Genomfört" nedan). Förslag 4–5 är utredda men inte genomförda: de kräver
 konfiguration utanför repot och Robbans godkännande. Ändringar i akutflödet kräver
 godkännande och sakkunnig granskning enligt
 `docs/ai/underlag-sakkunnig-granskning-krisflode.md`.
