@@ -69,6 +69,23 @@
 	tabindex="-1"
 >
 	<h2 id={`${idPrefix}-title`} class="text-sm font-semibold">{title}</h2>
+	<!-- Akutinfon står direkt under rubriken så att den syns ovanför de klistrade
+	     knapparna även på smala och låga skärmar (360×640, granskning av #293). -->
+	{#if showEmergencyGuidance}
+		<p class="consent-emergency mt-2 text-xs leading-relaxed">
+			Vid akut fara: <a class="font-semibold" href="tel:112">ring&nbsp;112</a>.
+			Tankar på att ta ditt liv: <a class="font-semibold" href="tel:90101">Mind Självmordslinjen&nbsp;90101</a>.
+			Under 18: <a class="font-semibold" href="tel:116111">Bris&nbsp;116&nbsp;111</a>.
+			För vårdråd, kontakta
+			<a
+				class="font-semibold"
+				href="https://www.1177.se"
+				target="_blank"
+				rel="noopener noreferrer">1177</a
+			>.
+		</p>
+	{/if}
+
 	{#if usesCustomCopy}
 		<p id={`${idPrefix}-copy`} class="mt-2 text-sm leading-relaxed opacity-85">
 			{GENERAL_SAFETY_COPY} {dataLabel || 'Det du delar här'} kan
@@ -98,20 +115,6 @@
 		</p>
 	{/if}
 
-	{#if showEmergencyGuidance}
-		<p class="consent-emergency mt-2 text-xs leading-relaxed">
-			Vid akut fara: <a class="underline underline-offset-2 font-semibold" href="tel:112">ring 112</a>.
-			Tankar på att ta ditt liv: <a class="underline underline-offset-2" href="tel:90101">Mind Självmordslinjen 90101</a>.
-			Under 18: <a class="underline underline-offset-2" href="tel:116111">Bris 116 111</a>.
-			För vårdråd, kontakta
-			<a
-				class="underline underline-offset-2"
-				href="https://www.1177.se"
-				target="_blank"
-				rel="noopener noreferrer">1177</a
-			>.
-		</p>
-	{/if}
 
 	{#if showDataflowDetails}
 		<details class="consent-more mt-3">
@@ -162,6 +165,13 @@
 </div>
 
 <style>
+	/* Den globala regeln a { text-decoration: none } i app.css vinner över
+	   Tailwinds underline. Akutlänkarna ska synas som länkar. */
+	.consent-emergency a {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
 	/* Ogenomskinlig bakgrund i samma ton som rutan (sidbakgrund + rutans egen
 	   2%-slöja) så texten som skrollar under inte syns igenom. Utan
 	   skrollbehållare beter sig sticky som statisk, så de andra ytorna som

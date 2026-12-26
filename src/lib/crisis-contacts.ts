@@ -25,7 +25,7 @@ export const CRISIS_CONTACTS: readonly CrisisContact[] = [
 		href: 'tel:90101'
 	},
 	{
-		label: 'Bris 116 111 – för dig under 18',
+		label: 'Bris 116\u00a0111 (under\u00a018\u00a0år)',
 		description: 'Ring, sms:a eller chatta. Öppet dygnet runt, gratis och anonymt.',
 		href: 'tel:116111'
 	},

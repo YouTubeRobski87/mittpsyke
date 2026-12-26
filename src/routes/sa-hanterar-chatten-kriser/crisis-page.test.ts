@@ -15,7 +15,7 @@ describe('/sa-hanterar-chatten-kriser', () => {
 	it('visar akutnumren först', () => {
 		const firstH2 = page.indexOf('<h2');
 		expect(page.slice(firstH2, firstH2 + 200)).toContain('Om du är i fara just nu');
-		for (const value of ['tel:112', 'tel:90101', 'tel:1177', 'https://stodlinjer.se']) {
+		for (const value of ['tel:112', 'tel:90101', 'tel:116111', 'tel:1177', 'https://stodlinjer.se']) {
 			expect(page).toContain(value);
 		}
 	});

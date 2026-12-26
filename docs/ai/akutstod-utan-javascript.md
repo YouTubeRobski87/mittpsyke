@@ -15,10 +15,15 @@ effekt.
 | Knappen Akut hjälp i sidhuvudet (`AkutHjalpPanel.svelte`) | Fungerar inte. Knappen är en `<button>` som öppnar panelen via Svelte-tillstånd | Inget visas |
 | Sidfotens kolumn "Vid akut läge" (tel-länkar) | Fungerar, server-renderad | Inget visas |
 | Sidfoten på `/chat*`, `/dashboard/*`, `/framsteg` | Döljs på dessa sidor | Inget visas |
-| Samtyckesrutan i chatten | 112 och 1177 (med PR:en sakerhet/bris-unga även 90101 och Bris) | Inget visas |
-| Krissvaret i chatten (servern) | Kräver JavaScript för att skicka meddelandet | Inget svar |
+| Samtyckesrutan i chatten | Server-renderad: 112, 90101, Bris 116 111 och 1177 (från #293). Visas bara innan samtycke har givits | Inget visas |
+| Chattens akutpanel (vid akut nivå) | Kräver JavaScript | Inget visas |
+| Krissvaret i chatten (servern) | Kräver JavaScript för att skicka meddelandet. Når bara den som redan har samtyckt: utan samtycke returneras 403 innan riskvakten körs | Inget svar |
+| Felsidan `+error.svelte` | Server-renderad: 112, 1177 och Stödlinjer.se, men inte 90101 eller Bris | Inget visas |
+| Meddelandet när AI-budgeten är slut | Saknar Bris | Inget visas |
 
-Slutsats: utan JavaScript når en besökare akutnumren bara via sidfoten, och
+Slutsats: det enda som är oberoende av samtycke, AI och inloggning är sidhuvudets
+Akut hjälp, och den kräver JavaScript (länkarna finns i HTML:en men i en stängd
+`<dialog>`). Utan JavaScript når en besökare akutnumren bara via sidfoten, och
 just de sidor där en person i kris troligast befinner sig (chatt, Min sida,
 Framsteg) saknar sidfot. Vid driftstörning visas ingenting alls.
 
