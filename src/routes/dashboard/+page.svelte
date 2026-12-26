@@ -39,7 +39,7 @@
 				{@const Icon = entry.icon}
 				<li>
 					<a class="min-sida__card" href={entry.href}>
-						<Icon size={22} strokeWidth={1.6} aria-hidden="true" />
+						<Icon size={26} strokeWidth={1.5} aria-hidden="true" />
 						<span class="min-sida__card-title">{entry.title}</span>
 						<span class="min-sida__card-text">{entry.text}</span>
 					</a>
@@ -60,7 +60,7 @@
 		--min-sida-card: color-mix(in srgb, var(--primary) 36%, hsl(var(--background)));
 		--min-sida-card-hover: color-mix(in srgb, var(--primary) 46%, hsl(var(--background)));
 		--min-sida-line: color-mix(in srgb, var(--primary) 45%, hsl(var(--background)));
-		max-width: 46rem;
+		max-width: 52rem;
 		margin: 0 auto;
 		padding: 1.5rem 1rem 3rem;
 		display: grid;
@@ -77,7 +77,7 @@
 
 	.min-sida__head h1 {
 		margin: 0;
-		font-size: clamp(1.45rem, 1.2rem + 1vw, 1.85rem);
+		font-size: clamp(1.55rem, 1.25rem + 1.1vw, 2rem);
 		font-weight: 650;
 		line-height: 1.25;
 	}
@@ -108,7 +108,7 @@
 		align-content: start;
 		gap: 0.4rem;
 		height: 100%;
-		min-height: 7.5rem;
+		min-height: 8.75rem;
 		padding: 1.1rem 1.15rem 1.2rem;
 		border-radius: var(--radius-card);
 		background: var(--min-sida-card);
@@ -132,13 +132,13 @@
 	}
 
 	.min-sida__card-title {
-		font-size: 1.08rem;
+		font-size: 1.25rem;
 		font-weight: 650;
 		line-height: 1.3;
 	}
 
 	.min-sida__card-text {
-		font-size: 0.92rem;
+		font-size: 0.97rem;
 		line-height: 1.5;
 		color: hsl(var(--foreground) / 0.88);
 	}
