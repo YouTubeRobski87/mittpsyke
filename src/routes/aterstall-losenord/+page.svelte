@@ -2,8 +2,9 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/supabase';
+	import { classifyRecoveryLink, hasRecoveryCode, readLinkErrorCode } from '$lib/password-recovery';
 
-	type Phase = 'loading' | 'form' | 'success' | 'invalid';
+	type Phase = 'loading' | 'form' | 'success' | 'expired' | 'unusable';
 	let phase = $state<Phase>('loading');
 	let password = $state('');
 	let password2 = $state('');
@@ -11,37 +12,23 @@
 	let errorMsg = $state('');
 
 	onMount(() => {
-		// Hantera PKCE-kod (?code=...) eller hash-baserat flöde
-		const params = new URLSearchParams(window.location.search);
-		const code = params.get('code');
-
-		if (code) {
-			supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-				if (error) { phase = 'invalid'; return; }
-				phase = 'form';
+		let active = true;
+		void (async () => {
+			// Felkoden läses innan något annat; klienten rör inte felparametrarna.
+			const linkErrorCode = readLinkErrorCode(window.location.href);
+			// Klienten växlar ?code= själv vid start (PKCE). Sidan väntar in det i
+			// stället för att växla koden en gång till, vilket var MP-01.
+			const { error: initError } = await supabase.auth.initialize();
+			const { data: { session } } = await supabase.auth.getSession();
+			if (!active) return;
+			phase = classifyRecoveryLink({
+				linkErrorCode,
+				initErrorCode: initError?.code ?? null,
+				codeStillInUrl: hasRecoveryCode(window.location.href),
+				hasSession: session !== null
 			});
-			return;
-		}
-
-		// Hash-baserat flöde — PASSWORD_RECOVERY event triggas automatiskt
-		const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-			if (event === 'PASSWORD_RECOVERY') phase = 'form';
-		});
-
-		// Kontrollera om session redan finns (t.ex. vid omladdning)
-		supabase.auth.getSession().then(({ data: { session } }) => {
-			if (session && phase === 'loading') phase = 'form';
-		});
-
-		// Timeout om varken kod eller hash finns
-		const timeout = setTimeout(() => {
-			if (phase === 'loading') phase = 'invalid';
-		}, 5000);
-
-		return () => {
-			subscription.unsubscribe();
-			clearTimeout(timeout);
-		};
+		})();
+		return () => { active = false; };
 	});
 
 	async function updatePassword() {
@@ -67,13 +54,21 @@
 	{#if phase === 'loading'}
 		<p class="text-center opacity-60 text-sm">Verifierar länk…</p>
 
-	{:else if phase === 'invalid'}
-		<h1 class="text-2xl font-bold text-center mb-4">Länken är ogiltig</h1>
-		<p class="text-center text-sm opacity-70 mb-6">Länken har gått ut eller använts redan. Begär ett nytt återställningsmail.</p>
+	{:else if phase === 'expired'}
+		<h1 class="text-2xl font-bold text-center mb-4">Länken har gått ut</h1>
+		<p class="text-center text-sm opacity-70 mb-6">Återställningslänkar gäller bara en kort stund och kan bara användas en gång. Begär ett nytt mail och öppna länken direkt.</p>
 		<a
 			href="/login"
 			class="block w-full text-center px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium"
-		>Tillbaka till inloggning</a>
+		>Begär ett nytt mail</a>
+
+	{:else if phase === 'unusable'}
+		<h1 class="text-2xl font-bold text-center mb-4">Länken kan inte användas</h1>
+		<p class="text-center text-sm opacity-70 mb-6">Länken har redan använts, eller så öppnades den i en annan webbläsare än den där du begärde den. Öppna den senaste länken i samma webbläsare, eller begär ett nytt mail.</p>
+		<a
+			href="/login"
+			class="block w-full text-center px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium"
+		>Begär ett nytt mail</a>
 
 	{:else if phase === 'success'}
 		<h1 class="text-2xl font-bold text-center mb-4">Lösenordet är uppdaterat</h1>
