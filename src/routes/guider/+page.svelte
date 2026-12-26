@@ -199,6 +199,7 @@
 
 	.human-support__link {
 		display: grid;
+		align-content: start;
 		gap: 0.2rem;
 		min-height: 44px;
 		height: 100%;
