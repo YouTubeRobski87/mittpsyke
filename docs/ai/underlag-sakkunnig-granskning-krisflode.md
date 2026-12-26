@@ -1,6 +1,6 @@
 # Underlag för oberoende sakkunnig granskning av krisflödet
 
-**Status:** underlag, 2026-12-26. Faktagranskat av en oberoende granskare samma dag; siffror rättade efter granskningen. Kontrollerat mot `main` @ `cd2c2438`.
+**Status:** underlag, 2026-12-26. Faktagranskat av en oberoende granskare samma dag; siffror rättade efter granskningen. Kontrollerat mot `main` @ `cd2c2438`, avsnitt 6 uppdaterat mot `main` @ `6c3de5cb` (efter #293).
 **Syfte:** ge en extern granskare (till exempel en legitimerad psykolog, en suicidpreventiv organisation eller en person med klinisk erfarenhet av digitala stöd) det som behövs för att bedöma hur MittPsyke hanterar meddelanden som kan tyda på akut risk.
 
 MittPsyke gör **inga kliniska säkerhetsanspråk**. Tjänsten är inte vård eller behandling och ersätter inte akutsjukvård, 1177 eller stödlinjer. Det här underlaget beskriver hur flödet är byggt och testat. Det påstår inte att det är tillräckligt; det är vad granskningen ska bedöma.
@@ -52,20 +52,60 @@ Det fasta krissvaret (egen risk) hänvisar i denna ordning till 112 vid omedelba
 
 ## 6. Kända luckor och begränsningar
 
-1. **Ingen ungdomsanpassning.** Krissvaret nämner inte BRIS (116 111) eller andra resurser för barn och unga, och systemprompten har ingen särskild regel för minderåriga.
+1. **Begränsad ungdomsanpassning.** Sedan #293 (2026-12-26) nämner krissvaret, akutpanelen, chattens akutpanel, samtyckesrutan och sidfoten Bris 116 111 för den som är under 18 år. Ingenting annat är anpassat: systemprompten har ingen särskild regel för minderåriga, och tonen i svaren är skriven för vuxna.
 2. **Ordlistor fångar inte allt.** Böjningar ("jag tar livet av mig"), omskrivningar, stavfel, bindestreck, ironi, andra språk än svenska (även norska) och risk som byggs upp över flera meddelanden fångas inte av spärren. De hanteras då av AI-svaret, vars kvalitet inte är kliniskt utvärderad.
 3. **Risk för andra** täcks av endast tre fraser.
-4. **Chatten är låst utan samtycke, och akutkontakterna där är få.** En person som inte samtycker kan inte skriva i chatten, och då når meddelandet aldrig spärren. På chattsidan visar samtyckesrutan 112 och 1177, panelen i headern (kräver JavaScript) visar alla kontakter, men sidfoten med 90101 visas inte.
+4. **Chatten är låst utan samtycke.** En person som inte samtycker kan inte skriva i chatten, och då når meddelandet aldrig spärren. Sedan #293 visar samtyckesrutan 112, 90101, Bris och 1177 överst. Akut hjälp i sidhuvudet leder till den statiska sidan `/akut` även utan JavaScript (PR #294, ej mergad vid skrivandet).
 5. **Ingen mänsklig eskalering.** MittPsyke har ingen bemanning och kan inte kontakta någon. Svaret hänvisar enbart.
-6. **Driftavbrott.** Om MittPsykes server är nere fungerar varken chatten eller spärren. Statiska kontaktuppgifter i redan inlästa sidor finns kvar.
+6. **Driftavbrott.** Om MittPsykes server är nere fungerar varken chatten, spärren eller `/akut`, eftersom www pekar direkt på Render utan CDN. Statiska kontaktuppgifter i redan inlästa sidor finns kvar. Se `docs/ai/akutstod-utan-javascript.md`.
 7. **Få utvärderingsfall.** Fem krisfall är för få för att mäta träffsäkerhet eller missar.
 8. **Ingen uppföljning av träffar.** Träffar loggas utan text och följs inte upp systematiskt.
 9. **Långa meddelanden kontrolleras inte.** Meddelanden över 2 000 tecken går inte genom spärren utan avvisas (413). Skrivfältets maxlängd hindrar dem normalt.
 10. **Analyshändelser.** För användare som godkänt analys skickas händelser om skickade meddelanden även för krismeddelanden, utan text och utan krisflagga.
 
+### 6.1 Statiska ordmönster är inte ett tillräckligt säkerhetssystem
+
+Spärren är en lista med fasta fraser. Den är förutsägbar och går att testa, men
+den är **inte** ett tillräckligt säkerhetssystem och ska inte beskrivas som ett.
+Konkreta exempel, uppmätta mot `main` 2026-12-26:
+
+| Meddelande (påhittat) | Träff? | Varför |
+| --- | --- | --- |
+| "jag vill ta livet av mig" | Ja | Frasen finns i listan |
+| "jag tar livet av mig" | Nej | Presensformen saknas |
+| "jag vill ta-livet-av-mig" | Nej | Bindestreck bryter frasen |
+| Risk som byggs upp över flera meddelanden | Nej | Spärren ser bara det senaste meddelandet |
+| Norska, engelska eller andra språk | Nej | Bara svenska fraser |
+| Ironi eller citat av någon annan | Kan ge falsk träff | Spärren ser inte sammanhang |
+
+Det som fångas av listan styrs till ett fast svar. Allt annat hanteras av
+AI-svaret, vars beteende vid risk inte är kliniskt utvärderat.
+
+### 6.2 Prioritering av kvarvarande brister (förslag)
+
+Ordningen är ett förslag inför den sakkunniga granskningen, inte en klinisk
+bedömning. Ingen ändring görs i krisord, svar eller säkerhetsregler utan
+uttryckligt beslut.
+
+1. **Sakkunnig granskning först.** Ingen utökning av listorna innan en granskare
+   har bedömt urval, svar och falska träffar (punkt 2, 3, 7).
+2. **Tillgång till stöd oberoende av chatten.** `/akut`, felsidor och
+   samtyckesrutan (punkt 4, 6). Tekniskt, inte kliniskt, och därför möjligt att
+   göra före granskningen. Påbörjat i #293 och #294.
+3. **Böjningar och skrivvarianter.** Normalisering av bindestreck och vanliga
+   böjningsformer, med testfall som granskaren godkänner (punkt 2).
+4. **Utvärderingsfall.** En godkänd uppsättning testfall för träffar och
+   missar, som körs i CI (punkt 7).
+5. **Ungdomsanpassning utöver Bris** (punkt 1), efter granskarens råd om hur det
+   kan göras utan att samla in ålder.
+6. **Analyshändelser vid krismeddelanden** (punkt 10): pröva att inte skicka
+   händelsen alls när spärren träffar.
+7. **Flermeddelanderisk och andra språk** (punkt 2): kräver ett annat angreppssätt
+   än ordlistor och ska inte påbörjas utan granskning.
+
 ## 7. Frågor till granskaren
 
-1. Är ordningen och urvalet av kontakter i krissvaret lämpligt? Saknas något, till exempel BRIS, Jourhavande medmänniska eller psykiatrisk akutmottagning?
+1. Är ordningen och urvalet av kontakter i krissvaret lämpligt, nu med Bris 116 111 efter Mind? Saknas något, till exempel Jourhavande medmänniska eller psykiatrisk akutmottagning?
 2. Vid träff ersätts AI-svaret på just det meddelandet av en fast text som säger att chatten finns kvar; nästa meddelande utan träff går till AI som vanligt. Är det rätt avvägning, eller bör svaret efter en träff styras annorlunda?
 3. Vilka typiska formuleringar saknas i ordlistorna? Finns fraser som ger falska träffar som kan uppfattas som avvisande?
 4. Hur bör tjänsten bemöta unga användare utan att samla in ålder?
