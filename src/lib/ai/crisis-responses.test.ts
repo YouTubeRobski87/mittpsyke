@@ -29,6 +29,13 @@ describe('säkerhetssvar', () => {
 		expect(CRISIS_RESPONSE).toContain('Stödlinjer.se');
 	});
 
+	// Bris kontrollerat mot bris.se 2026-12-26: 116 111, dygnet runt, under 18.
+	it('hänvisar unga till Bris 116 111 vid akut kris', () => {
+		expect(CRISIS_RESPONSE).toContain('116 111');
+		expect(CRISIS_RESPONSE).toContain('under 18');
+		expect(CRISIS_RESPONSE.indexOf('112')).toBeLessThan(CRISIS_RESPONSE.indexOf('116 111'));
+	});
+
 	it('hänvisar till 1177 vid risk för någon annan', () => {
 		expect(THIRD_PARTY_RISK_RESPONSE).toContain('1177');
 	});

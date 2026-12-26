@@ -101,6 +101,8 @@
 	{#if showEmergencyGuidance}
 		<p class="consent-emergency mt-2 text-xs leading-relaxed">
 			Vid akut fara: <a class="underline underline-offset-2 font-semibold" href="tel:112">ring 112</a>.
+			Tankar på att ta ditt liv: <a class="underline underline-offset-2" href="tel:90101">Mind Självmordslinjen 90101</a>.
+			Under 18: <a class="underline underline-offset-2" href="tel:116111">Bris 116 111</a>.
 			För vårdråd, kontakta
 			<a
 				class="underline underline-offset-2"

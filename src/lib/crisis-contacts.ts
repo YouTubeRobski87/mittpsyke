@@ -2,6 +2,8 @@
 // sidfotens kolumn "Vid akut läge". Uppgifterna är kontrollerade mot officiella
 // källor 2026-12-25: 112 (SOS Alarm), Mind Självmordslinjen 90101 (mind.se,
 // öppen dygnet runt), 1177 sjukvårdsrådgivning (1177.se, dygnet runt).
+// Bris kontrollerat mot bris.se 2026-12-26: ring och sms:a 116 111, chatt och
+// mejl, öppet varje dag även på natten, kostnadsfritt, för dig under 18 år.
 // Statiska värden: inget hämtas utifrån och inget kräver inloggning eller AI.
 
 export type CrisisContact = {
@@ -21,6 +23,11 @@ export const CRISIS_CONTACTS: readonly CrisisContact[] = [
 		label: 'Mind Självmordslinjen 90101',
 		description: 'Om du har tankar på att ta ditt liv. Öppet dygnet runt.',
 		href: 'tel:90101'
+	},
+	{
+		label: 'Bris 116 111 – för dig under 18',
+		description: 'Ring, sms:a eller chatta. Öppet dygnet runt, gratis och anonymt.',
+		href: 'tel:116111'
 	},
 	{
 		label: 'Ring 1177',
