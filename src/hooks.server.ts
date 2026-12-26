@@ -239,7 +239,7 @@ export const securityHeaders: Handle = async ({ event, resolve }) => {
 	if (isHtml && frameworkSources.length === 0) {
 		console.error('[csp] ramverkets nonce saknas för', event.url.pathname, '- använder unsafe-inline som reserv')
 	}
-	const scriptSources = ["'self'", ...(isHtml && frameworkSources.length === 0 ? ["'unsafe-inline'"] : [...frameworkSources, ...SVELTE_EVENT_REPLAY_SOURCES])].join(' ')
+	const scriptSources = ["'self'", ...(isHtml && frameworkSources.length === 0 ? ["'unsafe-inline'"] : [...new Set([...frameworkSources, ...SVELTE_EVENT_REPLAY_SOURCES])])].join(' ')
 	const csp = [
 		// Standard
 		"default-src 'self'",
