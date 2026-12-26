@@ -185,6 +185,10 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - Balder: liten statisk figur bredvid rubriken.
 - Läsbarhet, lugna färger, tydlig hierarki, mobilanpassning. Ingen spelmekanik eller prestationsbaserad design.
 
+### Inställningar
+
+**Beslut 2026-12-26:** inställningssidan renodlas. Borttaget: Balder, veckomålet och valet av kort på startsidan. Kvar: tilltalsnamn, utseende (tema), lösenord, mejlutskick, Din data (export), SMS-uppdateringar, samtycken, Mina mål, AI-kontext och Radera konto. Tidigare sparade värden för veckomål och startsidekort ligger kvar i `user_metadata` men läses och skrivs inte längre. **Status:** implementerad i PR #284, ej mergad.
+
 ## 8. Tillgänglighetskrav
 
 **Beslutad.**
@@ -220,6 +224,16 @@ AI-säkerhet:
 - Inga betalda AI-anrop i test. Mockad adapter.
 
 ## 10. Integritet, historiska användardata, export och kontoradering
+
+**Beslut 2026-12-26:** export och kontoradering ska täcka samma personuppgifter, även pseudonymiserade.
+
+| Uppgift | Export | Kontoradering |
+|---|---|---|
+| Svar på Återblicks tidigare frågekort (`framsteg_comprehension_responses`) | Mergad och driftsatt (#280) | Implementerad (#285, ej mergad) |
+| Pseudonymiserade användningshändelser (`product_funnel_events`) | Implementerad (#287, ej mergad) | Implementerad (#287, ej mergad); kräver migration `20261226100000` (ej körd) |
+
+Leveransordning och återställning: se PR #287. Migrationen körs före driftsättningen så att kontoraderingen aldrig blir otillgänglig.
+
 
 **Beslutad.**
 
@@ -296,6 +310,22 @@ AI-säkerhet:
 - Ingen driftsättning utan godkänd merge.
 
 ---
+
+## Slutinventering 2026-12-26
+
+Genomsökt: all synlig text i `src/**/*.svelte`, artiklar (`src/content`), `llms.txt`, samt produktion (publika sidor). Status gäller `min-sida-navigation` (#284) ovanpå `main`.
+
+**Inga kvarvarande synliga referenser** till Mitt Hem, Min plats, Kvällstugan, världsstadier, besökare, belöningar, upplåsningar eller veckomål i inloggade eller publika ytor. Ingen dubblerad navigation: portalraden är borttagen och headern har exakt de beslutade delarna.
+
+Kvar att besluta eller åtgärda:
+
+| Fynd | Var | Bedömning |
+|---|---|---|
+| Stugbild med Balder vid lägereld ("Platsen utifrån i solnedgången") | Publika startsidan (`CabinProof.svelte`) | Bildspråk från spelvärlden och en stor dekorativ landskapsbild. Kräver beslut, påverkar publik design. |
+| Förhandsvisning med "14 dagar med avtryck" i streakmärke | `/humorsparning` (publik SEO-sida) | Liknar en streak och visar en heatmap som behöver kontrolleras mot den faktiska Återblick-vyn. |
+| Milstolpe "Första ordet" | Dagboken (`MilestoneToast`, `milestone-state.ts`) | Visas inte i praktiken: ingen kod köar milstolpen. Sparas tyst i webbläsaren. Död kod att ta bort. |
+| "Mina mål" (egna mål med bock) | Inställningar | Användarens egna mål, används som valfri AI-kontext. Inte veckomålet. Behållen tills vidare. |
+| Kvällsincheckningar i integritetstexter | `/integritet`, Din data | Beskriver historiska data som fortfarande exporteras. Korrekt, men delar av texten är skriven i presens som om nya incheckningar kan skapas. |
 
 ## Öppna beslut och blockerare
 
