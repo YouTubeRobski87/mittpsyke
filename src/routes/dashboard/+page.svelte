@@ -1,18 +1,26 @@
 <script lang="ts">
-	import { BookMarked, BookOpen, HeartHandshake, MessageCircle } from 'lucide-svelte';
+	import { BookMarked, BookOpen, ChevronRight, HeartHandshake, MessageCircle, Newspaper } from 'lucide-svelte';
 	import DraftContinuityCard from '$lib/components/DraftContinuityCard.svelte';
 	import SEO from '$lib/components/SEO.svelte';
 
 	// Min sida (produktspecifikation 2027, avsnitt 4–5). Fyra jämnstora ingångar
-	// till befintliga funktioner, samma fyra som i menyn. Ingen Balder, inga
-	// landskapsbilder och inga dubblerade val. Akut hjälp ligger i headern och
-	// inställningarna i profilmenyn.
+	// till befintliga funktioner och Artiklar som femte, radbred ingång (beslut
+	// 2026-12-26). Samma fem som i menyn. Ingen Balder, inga landskapsbilder och
+	// inga dubblerade val. Akut hjälp ligger i headern och inställningarna i
+	// profilmenyn.
 	const entries = [
 		{ href: '/dagbok/checkin', title: 'Min dagbok', text: 'Sätt ord på dina tankar.', icon: BookOpen },
 		{ href: '/chat', title: 'Samtalsstöd med AI', text: 'Samtala med AI.', icon: MessageCircle },
 		{ href: '/framsteg', title: 'Återblick', text: 'Reflektion och insikter.', icon: BookMarked },
 		{ href: '/guider', title: 'Hitta stöd', text: 'Guider och mänskligt stöd.', icon: HeartHandshake }
 	] as const;
+
+	// Artikelöversikten ligger på /blogg (/artiklar omdirigeras dit med 301).
+	const articles = {
+		href: '/blogg',
+		title: 'Artiklar',
+		text: 'Läs och lär dig mer om psykisk hälsa.'
+	} as const;
 </script>
 
 <svelte:head>
@@ -45,6 +53,16 @@
 					</a>
 				</li>
 			{/each}
+			<li class="min-sida__wide">
+				<a class="min-sida__card min-sida__card--wide" href={articles.href}>
+					<Newspaper size={26} strokeWidth={1.5} aria-hidden="true" />
+					<span class="min-sida__card-body">
+						<span class="min-sida__card-title">{articles.title}</span>
+						<span class="min-sida__card-text">{articles.text}</span>
+					</span>
+					<ChevronRight class="min-sida__card-chevron" size={22} strokeWidth={1.5} aria-hidden="true" />
+				</a>
+			</li>
 		</ul>
 	</nav>
 
@@ -120,6 +138,31 @@
 	.min-sida__card :global(svg) {
 		margin-bottom: 0.6rem;
 		color: hsl(var(--foreground) / 0.92);
+	}
+
+	/* Artiklar: hela radens bredd, ikon till vänster och pil till höger. */
+	.min-sida__wide {
+		grid-column: 1 / -1;
+	}
+
+	.min-sida__card--wide {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		column-gap: 1rem;
+		min-height: 0;
+	}
+
+	.min-sida__card--wide :global(svg) {
+		margin-bottom: 0;
+	}
+
+	.min-sida__card-body {
+		display: grid;
+		gap: 0.25rem;
+	}
+
+	.min-sida__card--wide :global(.min-sida__card-chevron) {
+		color: hsl(var(--foreground) / 0.7);
 	}
 
 	.min-sida__card:hover {

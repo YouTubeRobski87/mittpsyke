@@ -85,15 +85,15 @@ describe('mobilmenyn för utloggade', () => {
 });
 
 describe('menyn för inloggade', () => {
-	// Produktspecifikation 2027, avsnitt 6: menyn innehåller exakt de fyra
+	// Produktspecifikation 2027, avsnitt 6: menyn innehåller exakt de fem
 	// huvudingångarna, samma som korten på Min sida.
-	it('innehåller exakt Min dagbok, Samtalsstöd med AI, Återblick och Hitta stöd', () => {
+	it('innehåller exakt Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd och Artiklar', () => {
 		const items = navList('signedInMenuItems');
-		expect(labels(items)).toEqual(['Min dagbok', 'Samtalsstöd med AI', 'Återblick', 'Hitta stöd']);
-		expect(items.map((item) => item.href)).toEqual(['/dagbok/checkin', '/chat', '/framsteg', '/guider']);
+		expect(labels(items)).toEqual(['Min dagbok', 'Samtalsstöd med AI', 'Återblick', 'Hitta stöd', 'Artiklar']);
+		expect(items.map((item) => item.href)).toEqual(['/dagbok/checkin', '/chat', '/framsteg', '/guider', '/blogg']);
 	});
 
-	it('renderar bara de fyra ingångarna för inloggade', () => {
+	it('renderar bara de fem ingångarna för inloggade', () => {
 		const signedIn = mobileMenu.slice(mobileMenu.indexOf('{#if currentUser}'), mobileMenu.indexOf('{:else}'));
 		expect(signedIn).toMatch(/\{#each signedInMenuItems as item\}\s*\{@render mobileMenuLink\(item, ''\)\}\s*\{\/each\}/);
 		expect(signedIn).not.toContain('href="/sok"');
@@ -153,7 +153,7 @@ describe('inga dubbla vägar och få toppnivålänkar', () => {
 
 	it('har högst fem huvudvägar och lägger det övriga läsbara indraget under Läs', () => {
 		expect(navList('mobileGuestPrimaryNavItems')).toHaveLength(5);
-		expect(navList('signedInMenuItems')).toHaveLength(4);
+		expect(navList('signedInMenuItems')).toHaveLength(5);
 		expect(labels(navList('mobileReadSubNavItems'))).toEqual(['Artiklar', 'Berättelser', 'Övningar']);
 		expect(mobileMenu).toMatch(/\{#if item === MOBILE_READ_NAV_ITEM\}\s*\{#each mobileReadSubNavItems as subItem\}\s*\{@render mobileMenuLink\(subItem, 'mobile-menu-sub-link'\)\}/);
 		expect(layout).not.toContain('signedInPortalNavItems');
