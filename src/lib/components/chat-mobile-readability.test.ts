@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { THEMES } from '$lib/theme';
 
 /**
  * Regressionsskydd för läsbarheten i mobilchatten.
@@ -52,14 +51,18 @@ describe('inmatningsytan följer sidans navy', () => {
 	});
 });
 
-describe('vit text på temafärgen håller kontrasten i alla teman', () => {
+describe('vit text på accentfärgen håller kontrasten', () => {
 	it('mörkar accenten i stället för att lägga vit text direkt på den', () => {
 		expect(code).toContain('--chat-accent-fill: color-mix(in srgb, var(--primary) 62%, #0b1220)');
 		expect(code).not.toContain('bg-[var(--primary)] text-white');
 	});
 
-	it.each(Object.entries(THEMES))('ger minst 4,5:1 i temat %s', (_key, theme) => {
-		const fill = luminance(mixWithNavy(theme.accent));
+	// Sedan 2026-12-26 finns bara en palett. Accenten läses ur app.css, så att
+	// en ändrad grundfärg prövas här utan att testet behöver uppdateras.
+	it('ger minst 4,5:1 med appens enda accentfärg', () => {
+		const accent = withoutComments(appCss).match(/--primary:\s*(#[0-9a-f]{6})/i)?.[1];
+		expect(accent).toBeDefined();
+		const fill = luminance(mixWithNavy(accent ?? ''));
 		expect((1 + 0.05) / (fill + 0.05)).toBeGreaterThanOrEqual(4.5);
 	});
 });

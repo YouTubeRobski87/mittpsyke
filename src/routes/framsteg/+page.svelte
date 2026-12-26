@@ -2,7 +2,6 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import { watchDiaryAccess } from '$lib/watch-diary-access';
 	import { onMount, untrack } from 'svelte';
-	import { THEMES, THEME_STORAGE_KEY, getCachedTheme } from '$lib/theme';
 	import { browser } from '$app/environment';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -150,25 +149,13 @@
 		entryCount: number;
 		// 'error' när servern inte kunde läsa antalet inlägg. Saknas = 'ready'.
 		entriesStatus?: LoadStatus;
-		profileTheme?: keyof typeof THEMES | null;
 		isAnonymous?: boolean;
 		helpfulReminderAccount?: { id: string; reminders: HelpfulReminderState[] | null };
 	}
 
 	// ── Theme ──
 
-	let profileTheme = $state<keyof typeof THEMES>(getCachedTheme());
 	const isAnonymous = $derived(Boolean(data.isAnonymous));
-	const currentTheme = $derived(THEMES[profileTheme] ?? THEMES.neutral);
-	const themeStyle = $derived(
-		`--theme-accent: ${currentTheme.accent}; --theme-bg: ${currentTheme.bg};`
-	);
-	$effect(() => {
-		const nextProfileTheme = data.profileTheme;
-		if (nextProfileTheme && THEMES[nextProfileTheme]) {
-			profileTheme = nextProfileTheme;
-		}
-	});
 
 	// ── Props + State ──
 	let loadedMoodSamples = $state<MoodSample[]>([]);
@@ -490,16 +477,10 @@
 		if (isAnonymous) {
 			progressLoaded = true;
 			insightsVisible = true;
-			if (browser) {
-				localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
-			}
 			return;
 		}
 
 		void loadProgressData();
-		if (browser) {
-			localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
-		}
 		insightsVisible = true;
 
 		const stopWatching = watchDiaryAccess(clearInsights, loadProgressData, () => {
@@ -648,7 +629,7 @@
 	{/if}
 {/snippet}
 
-<div class="auth-page framsteg-page" style={themeStyle}>
+<div class="auth-page framsteg-page">
 	<div class="auth-shell framsteg-shell">
 		<header class="auth-hero">
 			<div>

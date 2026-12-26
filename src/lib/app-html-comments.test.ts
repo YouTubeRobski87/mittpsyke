@@ -11,14 +11,11 @@ describe('app.html', () => {
 		expect(appHtml.includes('<!--')).toBe(false);
 	});
 
-	it('har inga radkommentarer i inbäddade skript', () => {
-		const scripts = [...appHtml.matchAll(/<script(?![^>]*type="text\/plain")[^>]*>([\s\S]*?)<\/script>/g)].map(
-			([, body]) => body
-		);
-		expect(scripts.length).toBeGreaterThan(0);
-		for (const body of scripts) {
-			expect(/^\s*\/\//m.test(body)).toBe(false);
-		}
+	it('har inga körbara inbäddade skript', () => {
+		// Temaskriptet togs bort 2026-12-26 (en enda färgpalett). Utan inbäddade
+		// skript kan CSP:n klara sig utan 'unsafe-inline' för app.html.
+		const scripts = [...appHtml.matchAll(/<script(?![^>]*type="text\/plain")[^>]*>([\s\S]*?)<\/script>/g)];
+		expect(scripts).toHaveLength(0);
 	});
 
 	it('har förklaringarna kvar i dokumentationen', () => {

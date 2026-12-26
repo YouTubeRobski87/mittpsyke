@@ -25,7 +25,6 @@
 		trackPageView,
 		disableAnalytics
 	} from '$lib/analytics';
-	import { getCachedTheme, getThemeColors, THEME_STORAGE_KEY } from '$lib/theme';
 	import CookieBanner from '$lib/components/CookieBanner.svelte';
 	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import AkutHjalpPanel from '$lib/components/AkutHjalpPanel.svelte';
@@ -597,30 +596,17 @@
 		};
 	});
 
-	// Apply color theme globally (CSS variables on <html>)
+	// MittPsyke har en enda marinblå färgpalett (beslut 2026-12-26). Tidigare
+	// valda färgteman sparades i webbläsaren; nyckeln tas bort så att ingen
+	// gammal färg kan ligga kvar. Valet i kontots metadata (profile_theme) rörs
+	// inte och följer med i dataexporten som en historisk uppgift.
 	$effect(() => {
 		if (!browser) return;
-
-		function applyColorTheme() {
-			const key = getCachedTheme();
-			const colors = getThemeColors(key);
-			const el = document.documentElement;
-			el.style.setProperty('--primary', colors.accent);
-			el.style.setProperty('--theme-accent', colors.accent);
-			el.style.setProperty('--theme-bg', colors.bg);
+		try {
+			localStorage.removeItem('mittpsyke:theme');
+		} catch {
+			// Lagringen kan vara avstängd; då finns inget att ta bort.
 		}
-
-		applyColorTheme();
-
-		const onChanged = () => applyColorTheme();
-		window.addEventListener('mittpsyke:theme-changed', onChanged);
-		window.addEventListener('storage', (e) => {
-			if (e.key === THEME_STORAGE_KEY) applyColorTheme();
-		});
-
-		return () => {
-			window.removeEventListener('mittpsyke:theme-changed', onChanged);
-		};
 	});
 
 	// Samma gräns för goto(), formulär och bakåt/framåt: kör Rampify redan på

@@ -21,11 +21,37 @@ Use generous whitespace, large rounded cards, calm visual hierarchy, soft shadow
 
 Avoid crowded sections, harsh contrast, dense tables, many small controls and bright warning colors unless truly necessary.
 
-## Color direction
+## Färgidentitet (fastställd 2026-12-26)
 
-Use forest green, light green, sage, sand, lavender, pale sky blue and warm off-white.
+MittPsyke har **en** fast visuell identitet: en mörk, marinblå palett enligt den godkända
+konceptbilden `docs/design/min-sida-koncept.png`. Den beslutades av Robban 2026-12-26 (#291).
+Alternativa färgteman finns inte längre och ska inte återinföras.
 
-Avoid harsh red, neon colors, cold gray-heavy UI, dark clinical panels on the main dashboard and too many saturated accents.
+Gemensamma designtokens i `src/app.css` (`:root`). Använd dem i stället för hårdkodade färger:
+
+| Token | Värde | Användning |
+| --- | --- | --- |
+| `--background` | `hsl(222 26% 9%)` | Sidbakgrund |
+| `--surface`, `--surface-muted`, `--surface-soft` | mörka marinblå ytor | Kort och paneler |
+| `--foreground` | `hsl(0 0% 95%)` | Brödtext |
+| `--muted-foreground` | `hsl(240 5% 65%)` | Dämpad text |
+| `--primary` (`--primary-rgb`) | `#436e8f` | Marinblå accent: knappar, markeringar, ytor och kanter |
+| `--primary-soft`, `--primary-border-soft` | `--primary` med låg opacitet | Mjuka accentytor och kanter |
+| `--theme-accent`, `--theme-bg` | `--primary` respektive `--primary` med 8 % opacitet | Äldre komponenter; samma marinblå accent |
+| `--primary-dark` | `#7dd3fc` | **Blå text och textlänkar på mörk yta** |
+| `--focus-ring` | `--primary` 35 % | Fokusmarkering |
+
+Regler:
+
+- Marinblå `--primary` som textfärg på mörk yta ger ca 2,9:1 och klarar inte WCAG AA. Blå text
+  och textlänkar använder `--primary-dark` (ca 9,6:1 mot panelerna).
+- Akut hjälp behåller sin varma accent (`#fed7aa` text, `rgba(253, 186, 116, …)` kant och yta)
+  så att den skiljer sig från resten av gränssnittet. Den ska inte bli marinblå.
+- Fel och varningar använder `--error-surface`/`--error-foreground`, inte accentfärgen.
+- Användarens tidigare sparade färgval (`profile_theme` i kontots metadata) bevaras som historisk
+  uppgift och följer med dataexporten, men läses inte av gränssnittet. Den gamla nyckeln
+  `mittpsyke:theme` i webbläsaren tas bort vid sidladdning.
+- Undvik neonfärger, skarpt rött och många mättade accenter.
 
 ## Cards
 

@@ -24,30 +24,6 @@
         color-scheme: dark;
       }
     </style>
-    <script>
-      (function() {
-        try {
-          var theme = localStorage.getItem('mittpsyke:theme');
-          if (theme) {
-            var themes = {
-              neutral:    { a: '#436e8f', b: 'rgba(67, 110, 143, 0.08)' },
-              salvia:     { a: '#5f7fa5', b: 'rgba(95, 127, 165, 0.09)' },
-              'havsbl\u00e5':    { a: '#5b8db8', b: 'rgba(91, 141, 184, 0.09)' },
-              lavendel:   { a: '#8b7ab8', b: 'rgba(139, 122, 184, 0.09)' },
-              sand:       { a: '#b8956a', b: 'rgba(184, 149, 106, 0.09)' },
-              'skogsgr\u00f6n': { a: '#395d84', b: 'rgba(57, 93, 132, 0.09)' }
-            };
-            var t = themes[theme];
-            if (t) {
-              var s = document.documentElement.style;
-              s.setProperty('--primary', t.a);
-              s.setProperty('--theme-accent', t.a);
-              s.setProperty('--theme-bg', t.b);
-            }
-          }
-        } catch(e) {}
-      })();
-    </script>
     <script type="text/plain" id="ga-verification" data-src="https://www.googletagmanager.com/gtag/js?id=G-8XG01VCB5N">
       gtag('config', 'G-8XG01VCB5N');
     </script>
