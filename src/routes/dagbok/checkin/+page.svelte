@@ -2260,6 +2260,12 @@
 		color: var(--color-primary-hover);
 	}
 
+	/* Marinblå --primary gav 2,94:1 mot den mörka panelen. Textlänkar på mörk
+	   yta använder samma ljusblå token som övriga textlänkar (--primary-dark). */
+	:global(.dark) .diary-start-secondary-action {
+		color: var(--primary-dark);
+	}
+
 	:global(.dark) .diary-start-secondary-action:hover:not(:disabled) {
 		color: hsl(214 92% 88%);
 	}

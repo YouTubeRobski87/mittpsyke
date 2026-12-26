@@ -2043,10 +2043,9 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Fylld accentyta med vit text. --primary följer användarens färgtema, och
-	 * de ljusare temana (Sand, Lavendel, Havsblå, Salvia) gav vit text under
-	 * 4,5:1. Accenten mörkas därför mot navy här, så att kontrasten håller i
-	 * alla teman utan att temat tappar sin färg. */
+	/* Fylld accentyta med vit text. Accenten mörkas mot navy så att vit text
+	 * håller minst 4,5:1. (De tidigare ljusare färgtemana är borttagna sedan
+	 * 2026-12-26, men blandningen behålls som marginal.) */
 	.chat-container {
 		--chat-accent-fill: color-mix(in srgb, var(--primary) 62%, #0b1220);
 	}

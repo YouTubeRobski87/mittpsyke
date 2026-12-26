@@ -176,9 +176,11 @@
 		gap: 0.7rem;
 	}
 
+	/* Marinblå accent som textfärg gav 2,96:1. Textlänkar på mörk yta använder
+	   --primary-dark enligt docs/DESIGN_SYSTEM.md. */
 	.secondary-link {
 		display: inline-block;
-		color: var(--theme-accent, #436e8f);
+		color: var(--primary-dark);
 		text-decoration: underline;
 		font-size: 0.95rem;
 		font-weight: 500;
