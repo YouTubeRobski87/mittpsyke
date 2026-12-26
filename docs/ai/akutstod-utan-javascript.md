@@ -17,7 +17,7 @@ effekt.
 | Sidfoten på `/chat*`, `/dashboard/*`, `/framsteg` | Döljs på dessa sidor | Inget visas |
 | Samtyckesrutan i chatten | Server-renderad: 112, 90101, Bris 116 111 och 1177 (från #293). Visas bara innan samtycke har givits | Inget visas |
 | Chattens akutpanel (vid akut nivå) | Kräver JavaScript | Inget visas |
-| Krissvaret i chatten (servern) | Kräver JavaScript för att skicka meddelandet. Når bara den som redan har samtyckt: utan samtycke returneras 403 innan riskvakten körs | Inget svar |
+| Krissvaret i chatten (servern) | Kräver JavaScript för att skicka meddelandet. Servern kör riskvakten före samtyckeskontrollen (`+server.ts`, riskvakt före 403), men chattens gränssnitt låter inte den som inte har samtyckt skicka något | Inget svar |
 | Felsidan `+error.svelte` | Server-renderad: 112, 1177 och Stödlinjer.se, men inte 90101 eller Bris | Inget visas |
 | Meddelandet när AI-budgeten är slut | Saknar Bris | Inget visas |
 
