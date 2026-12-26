@@ -17,7 +17,7 @@ it('queues only allowed QR sources and drops URL-encoded campaign markers', asyn
 	].join('\n');
 	const modules: Record<string, string> = {
 		'f7a-qr-fixture': fixture,
-		'$app/environment': 'export const browser = true, dev = false;',
+		'$app/env': 'export const browser = true, dev = false;',
 		'$env/dynamic/public': "export const env = { PUBLIC_GA_MEASUREMENT_ID: 'G-SYNTHETIC' };"
 	};
 	const bundle = await build({

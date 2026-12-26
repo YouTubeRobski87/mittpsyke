@@ -34,7 +34,7 @@ vi.mock('$env/dynamic/public', () => ({
 		PUBLIC_SUPABASE_ANON_KEY: 'anon-key'
 	}
 }));
-vi.mock('$app/environment', () => ({ dev: false }));
+vi.mock('$app/env', () => ({ dev: false }));
 
 vi.mock('$lib/server/ai/text-generation', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/server/ai/text-generation')>();

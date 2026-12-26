@@ -44,7 +44,8 @@ export async function createIsolatedKitServer(options: {
 		optimizeDeps: { entries: options.optimizeEntries },
 		plugins: [
 			tailwindcss(),
-			await sveltekit({ outDir: join(options.tempDir, 'kit'), preprocess: vitePreprocess() }),
+			// Samma $lib-alias som vite.config.ts (SvelteKit 3 tog bort $lib).
+			await sveltekit({ outDir: join(options.tempDir, 'kit'), preprocess: vitePreprocess(), alias: { '$lib': 'src/lib' } }),
 			...options.plugins
 		]
 	});

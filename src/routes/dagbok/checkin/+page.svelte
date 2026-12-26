@@ -2,7 +2,7 @@
 	import { helpfulTags, readHelpfulTags } from '$lib/diary-helpful';
 	import { HELPFUL_REMINDER_LABELS, HELPFUL_REMINDER_OPTIONS, type HelpfulReminder } from '$lib/progress-helpful-reminders';
 	import SEO from '$lib/components/SEO.svelte';
-	import { browser, dev } from '$app/environment';
+	import { browser, dev } from '$app/env';
 	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { PROGRESS_PATH, progressReturnHref } from '$lib/progress-url';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';

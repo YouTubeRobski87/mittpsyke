@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { hostileDiaryMarkdown, ordinaryDiaryMarkdown } from '../../tests/runtime/diary-markdown-cases';
 
-vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/env', () => ({ browser: false }));
 import { renderDiaryMarkdown } from './markdown';
 
 describe('production diary markdown during SSR (escaped text, not DOMPurify)', () => {

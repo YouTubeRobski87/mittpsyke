@@ -2,7 +2,7 @@
 	import '../app.css';
 	// Brödtextens vanligaste vikt förladdas. Filen hashas av Vite och cachas länge.
 	import bodyFontRegular from '$lib/assets/fonts/recursive/RecursiveT-Regular.woff2';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { setContext } from 'svelte';
 	import { DIARY_LEAVE_CONTEXT, type DiaryLeaveContext } from '$lib/diary-leave-context';
 	import { isPrivateLocation } from '$lib/analytics-boundary';

@@ -24,7 +24,7 @@ it('runs the production markdown function and real DOMPurify in Chromium, includ
 		logLevel: 'error',
 		plugins: [{
 			name: 'browser-environment-only',
-			resolveId: (id) => id === '$app/environment' ? '\0diary-browser-env' : undefined,
+			resolveId: (id) => id === '$app/env' ? '\0diary-browser-env' : undefined,
 			load: (id) => id === '\0diary-browser-env' ? 'export const browser = true;' : undefined
 		}],
 		build: {

@@ -62,7 +62,7 @@ it('keeps every article element inside real Chromium viewports', async () => {
 				// Sidan importerar analytics (article_view), som läser $app/environment
 				// och $env/dynamic/public. Utan mätnings-ID är analys avstängd här.
 				name: 'article-layout-app-state',
-				resolveId: (id) => ['$app/state', '$app/environment', '$env/dynamic/public'].includes(id) ? `\0article-layout:${id}` : undefined,
+				resolveId: (id) => ['$app/state', '$app/env', '$env/dynamic/public'].includes(id) ? `\0article-layout:${id}` : undefined,
 				load: (id) => {
 					if (id === '\0article-layout:$app/state') return "export const page={url:new URL('https://mittpsyke.se/blogg/amne/test/testartikel')}";
 					if (id === '\0article-layout:$app/environment') return 'export const browser=true;export const dev=false;export const building=false;export const version="test";';

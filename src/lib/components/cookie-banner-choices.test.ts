@@ -47,7 +47,7 @@ describe('cookiebannerns två val', () => {
 // mätnings-ID satt), med en minimal falsk DOM som registrerar varje skript
 // som läggs till i <head>.
 
-vi.mock('$app/environment', () => ({ browser: true, dev: false }));
+vi.mock('$app/env', () => ({ browser: true, dev: false }));
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_GA_MEASUREMENT_ID: 'G-TEST123' } }));
 
 type FakeScript = {

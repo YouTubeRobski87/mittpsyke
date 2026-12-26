@@ -12,7 +12,7 @@
 // lämnar över text där. Den läses som fallback, men skrivs aldrig härifrån —
 // då hade vi fått två konkurrerande sanningar igen.
 
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 /** Kanonisk nyckel. Anonyma dagboksutkast skrivs alltid hit. */
 export const DIARY_DRAFT_KEY = 'mittpsyke_guest_entry';

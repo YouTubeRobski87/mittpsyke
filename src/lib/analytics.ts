@@ -1,4 +1,4 @@
-import { browser, dev } from '$app/environment';
+import { browser, dev } from '$app/env';
 import { env } from '$env/dynamic/public';
 import { CAMPAIGN_VALUES, isPrivateLocation, shouldLoadPageTracker } from '$lib/analytics-boundary';
 export { shouldLoadPageTracker } from '$lib/analytics-boundary';

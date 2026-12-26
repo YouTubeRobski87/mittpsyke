@@ -45,7 +45,7 @@ beforeAll(async () => {
 	].join('\n');
 	const modules: Record<string, string> = {
 		'rampify-conversion-fixture': fixture,
-		'$app/environment': 'export const browser = true, dev = false;',
+		'$app/env': 'export const browser = true, dev = false;',
 		'$env/dynamic/public': "export const env = { PUBLIC_GA_MEASUREMENT_ID: 'G-SYNTHETIC' };"
 	};
 	const bundle = await build({

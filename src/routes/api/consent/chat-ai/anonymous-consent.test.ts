@@ -6,7 +6,7 @@ const mockEnv = vi.hoisted(() => ({
 const mockApp = vi.hoisted(() => ({ dev: false }));
 
 vi.mock('$env/dynamic/private', () => mockEnv);
-vi.mock('$app/environment', () => mockApp);
+vi.mock('$app/env', () => mockApp);
 
 import { DELETE, GET, POST } from './anonymous/+server';
 import {

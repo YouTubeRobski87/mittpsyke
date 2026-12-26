@@ -1,5 +1,5 @@
 import { redirect, fail } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { createdAccountFromSignUp, SIGN_UP_COMPLETED_COOKIE } from '$lib/sign-up-event';
 import { safeInternalRedirect, withSafeRedirect } from '$lib/safe-redirect';
 import type { Actions } from './$types';

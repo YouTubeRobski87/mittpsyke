@@ -29,7 +29,7 @@ it('Rampify får aldrig söktexten när besökaren går bakåt in i /sok', async
 	].join('\n');
 	const modules: Record<string, string> = {
 		'rampify-history-fixture': fixture,
-		'$app/environment': 'export const browser = true, dev = false;',
+		'$app/env': 'export const browser = true, dev = false;',
 		'$env/dynamic/public': "export const env = { PUBLIC_GA_MEASUREMENT_ID: 'G-SYNTHETIC' };"
 	};
 	const bundle = await build({

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import SEO from '$lib/components/SEO.svelte';
 	import HomeSafetyStrip from '$lib/components/HomeSafetyStrip.svelte';

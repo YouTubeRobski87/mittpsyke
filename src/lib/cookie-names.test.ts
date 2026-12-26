@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { serialize } from 'cookie';
+import { stringifySetCookie } from 'cookie';
 import { describe, expect, it } from 'vitest';
 
 // Alla kaknamn som servern själv bestämmer prövas mot det riktiga
@@ -23,10 +23,19 @@ describe('kaknamn', () => {
 	});
 
 	it.each(names)('%s godtas av kakbiblioteket', (name) => {
-		expect(serialize(name, '1', { path: '/' })).toBe(`${name}=1; Path=/`);
+		expect(stringifySetCookie({ name, value: '1', path: '/' })).toBe(`${name}=1; Path=/`);
 	});
 
-	it('biblioteket avvisar kolon, som tidigare gav fel 500 vid registrering', () => {
-		expect(() => serialize('mittpsyke:sign-up-completed', '1')).toThrow('argument name is invalid');
+	// cookie 2 (SvelteKit 3) godtar tecken som cookie 0.7 avvisade, bland annat
+	// kolon, som tidigare gav fel 500 vid registrering. Namnen prövas därför också
+	// mot RFC 6265 (token enligt RFC 7230), oberoende av biblioteksversionen.
+	const RFC_6265_TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+	it.each(names)('%s är ett giltigt kaknamn enligt RFC 6265', (name) => {
+		expect(name).toMatch(RFC_6265_TOKEN);
+	});
+
+	it('RFC-kontrollen avvisar kolon, som tidigare gav fel 500 vid registrering', () => {
+		expect('mittpsyke:sign-up-completed').not.toMatch(RFC_6265_TOKEN);
 	});
 });

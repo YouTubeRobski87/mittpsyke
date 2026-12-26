@@ -10,7 +10,7 @@
 // Historiken är ett tillägg ovanpå den, aldrig en ersättare, så ingen befintlig
 // text kan gå förlorad vid uppgraderingen.
 
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import {
 	DIARY_DRAFT_KEY,
 	DIARY_DRAFT_SAVED_AT_KEY,

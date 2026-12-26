@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { building } from '$app/environment';
+import { building } from '$app/env';
 import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 
