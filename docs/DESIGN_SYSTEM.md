@@ -37,7 +37,7 @@ Gemensamma designtokens i `src/app.css` (`:root`). Använd dem i stället för h
 | `--muted-foreground` | `hsl(240 5% 65%)` | Dämpad text |
 | `--primary` (`--primary-rgb`) | `#436e8f` | Marinblå accent: knappar, markeringar, ytor och kanter |
 | `--primary-soft`, `--primary-border-soft` | `--primary` med låg opacitet | Mjuka accentytor och kanter |
-| `--theme-accent`, `--theme-bg` | alias till `--primary` | Äldre komponenter; samma marinblå accent |
+| `--theme-accent`, `--theme-bg` | `--primary` respektive `--primary` med 8 % opacitet | Äldre komponenter; samma marinblå accent |
 | `--primary-dark` | `#7dd3fc` | **Blå text och textlänkar på mörk yta** |
 | `--focus-ring` | `--primary` 35 % | Fokusmarkering |
 
