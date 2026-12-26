@@ -40,6 +40,9 @@
 	--error-surface: 0 26% 19%;
 	--error-foreground: 0 60% 83%;
 	--primary: #436e8f;
+	/* En gemensam marinblå accent för hela appen (tidigare per färgtema). */
+	--theme-accent: var(--primary);
+	--theme-bg: rgba(var(--primary-rgb), 0.08);
 	--primary-rgb: 67, 110, 143;
 	--focus-ring: rgba(var(--primary-rgb), 0.35);
 	--primary-soft: rgba(var(--primary-rgb), 0.08);

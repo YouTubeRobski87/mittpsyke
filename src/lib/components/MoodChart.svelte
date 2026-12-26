@@ -179,19 +179,16 @@
 
 	onMount(() => {
 		let mounted = true;
-		const onThemeChanged = () => buildChart();
 
 		void (async () => {
 			const chartJs = await import('chart.js/auto');
 			if (!mounted) return;
 			ChartClass = chartJs.Chart;
 			buildChart();
-			window.addEventListener('mittpsyke:theme-changed', onThemeChanged);
 		})();
 
 		return () => {
 			mounted = false;
-			window.removeEventListener('mittpsyke:theme-changed', onThemeChanged);
 		};
 	});
 

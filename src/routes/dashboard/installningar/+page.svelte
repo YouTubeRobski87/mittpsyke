@@ -16,7 +16,6 @@
 		SmsPreferenceErrorResponse,
 		SmsPreferenceSuccessResponse
 	} from '$lib/types';
-	import { THEME_STORAGE_KEY } from '$lib/theme';
 	import { PUBLIC_CONTACT_EMAIL } from '$lib/contact';
 
 	let loading = $state(true);
@@ -30,11 +29,6 @@
 	let nameSaving = $state(false);
 	let nameMessage = $state('');
 
-	// Personalization
-	let profileTheme = $state('neutral');
-	let prefSaving = $state(false);
-	let prefMessage = $state('');
-	let prefMessageType = $state<'success' | 'error'>('success');
 
 	// SMS updates
 	let smsPhoneNumber = $state('');
@@ -68,14 +62,6 @@
 	let aiContextMessage = $state('');
 	let aiContextMessageType = $state<'success' | 'error'>('success');
 
-	const THEMES = [
-		{ value: 'neutral',   label: 'Neutral',    color: '#436e8f' },
-		{ value: 'salvia',    label: 'Salvia',      color: '#5f7fa5' },
-		{ value: 'havsblå',   label: 'Havsblå',    color: '#5b8db8' },
-		{ value: 'lavendel',  label: 'Lavendel',   color: '#8b7ab8' },
-		{ value: 'sand',      label: 'Sand',        color: '#b8956a' },
-		{ value: 'skogsgrön', label: 'Skogsgrön',  color: '#395d84' },
-	];
 
 	let exportLoading = $state(false);
 	let exportMessage = $state('');
@@ -195,7 +181,6 @@
 			displayName = typeof meta.display_name === 'string' ? meta.display_name : '';
 			birthday = typeof meta.birthday === 'string' ? meta.birthday : '';
 			hasSavedBirthday = birthday !== '';
-			profileTheme = typeof meta.profile_theme === 'string' ? meta.profile_theme : 'neutral';
 			healthConsentRecord = getSensitiveConsentRecord(meta);
 			personalGoals = Array.isArray(meta.personal_goals) ? (meta.personal_goals as PersonalGoal[]) : [];
 			aiDiaryContextEnabled = meta.ai_diary_context_enabled === true;
@@ -514,37 +499,6 @@
 		}
 	}
 
-	async function savePreferences() {
-		prefMessage = '';
-		prefSaving = true;
-
-		// Bara temat sparas. Veckomål och startsidekort är avvecklade (beslut
-		// 2026-12-26); tidigare sparade värden i user_metadata lämnas orörda,
-		// eftersom updateUser bara skriver över de nycklar som skickas.
-		const { error } = await supabase.auth.updateUser({
-			data: {
-				profile_theme: profileTheme
-			}
-		});
-
-		prefSaving = false;
-
-		if (error) {
-			prefMessage = 'Något gick fel. Försök igen.';
-			prefMessageType = 'error';
-		} else {
-			await supabase.auth.refreshSession();
-			prefMessage = 'Dina val har sparats ✓';
-			prefMessageType = 'success';
-			setTimeout(() => { prefMessage = ''; }, 3000);
-			// Cache theme locally for instant load on dashboard
-			if (typeof localStorage !== 'undefined') {
-				localStorage.setItem(THEME_STORAGE_KEY, profileTheme);
-				window.dispatchEvent(new CustomEvent('mittpsyke:theme-changed'));
-			}
-		}
-	}
-
 	async function savePassword() {
 		passwordMessage = '';
 
@@ -657,7 +611,7 @@
 <div class="auth-page">
 	<AuthPageHeader
 		title="Kontoinställningar"
-		description="Hantera konto, tema och personliga val i lugn takt."
+		description="Hantera konto och personliga val i lugn takt."
 	/>
 
 	<div class="settings-page auth-shell">
@@ -703,35 +657,6 @@
 			{/if}
 		</section>
 
-		<!-- Utseende: temat är den enda kvarvarande personliga inställningen här.
-		     Balder, veckomål och val av startsidekort är borttagna (beslut 2026-12-26). -->
-		<section class="auth-panel section-block">
-			<h2>Utseende</h2>
-			<p class="field-hint">Välj färgtema för tjänsten. Du kan ändra när du vill.</p>
-
-			<p class="pref-label">Ditt tema</p>
-			<div class="theme-row" role="group" aria-label="Välj tema">
-				{#each THEMES as t}
-					<button
-						class="theme-dot {profileTheme === t.value ? 'selected' : ''}"
-						style="--dot-color: {t.color};"
-						onclick={() => (profileTheme = t.value)}
-						aria-label={t.label}
-						aria-pressed={profileTheme === t.value}
-						title={t.label}
-					></button>
-				{/each}
-				<span class="theme-name">{THEMES.find(t => t.value === profileTheme)?.label ?? ''}</span>
-			</div>
-
-			<button class="save-btn" onclick={savePreferences} aria-label="Spara tema" disabled={prefSaving}>
-				{prefSaving ? 'Sparar...' : 'Spara'}
-			</button>
-
-			{#if prefMessage}
-				<p class="feedback {prefMessageType}">{prefMessage}</p>
-			{/if}
-		</section>
 
 		<!-- Password Section -->
 		<section class="auth-panel section-block">
@@ -1321,54 +1246,12 @@
 		min-width: 12rem;
 	}
 
-	/* Personalization styles */
-	.pref-label {
-		font-family: var(--font-body);
-		font-size: 0.88rem;
-		font-weight: 600;
-		opacity: 0.75;
-		margin: 1rem 0 0.4rem;
-	}
 
-	.theme-row {
-		display: flex;
-		align-items: center;
-		gap: 0.55rem;
-		flex-wrap: wrap;
-		margin-bottom: 0.25rem;
-	}
 
-	.theme-dot {
-		width: 2rem;
-		height: 2rem;
-		border-radius: 50%;
-		background: var(--dot-color);
-		border: 3px solid transparent;
-		cursor: pointer;
-		transition: transform 120ms ease, border-color 120ms ease;
-		outline: none;
-		padding: 0;
-	}
 
-	.theme-dot:hover {
-		transform: scale(1.12);
-	}
 
-	.theme-dot.selected {
-		border-color: var(--dot-color);
-		box-shadow: 0 0 0 2px white, 0 0 0 4px var(--dot-color);
-	}
 
-	:global(.dark) .theme-dot.selected {
-		box-shadow: 0 0 0 2px #1a1814, 0 0 0 4px var(--dot-color);
-	}
 
-	.theme-name {
-		font-family: var(--font-body);
-		font-size: 0.84rem;
-		opacity: 0.65;
-		margin-left: 0.2rem;
-	}
 
 	.sr-only {
 		position: absolute;
