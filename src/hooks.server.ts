@@ -167,6 +167,22 @@ const seoHeadCleanup: Handle = async ({ event, resolve }) => {
 // publik startsida och Mitt Hem. Layouten kan ge personliga data på alla sidor.
 const privateRoute = /^\/(?:api|admin|auth|analys|avregistrera|chat|checkin|dagbok|dashboard|framsteg|insikter|installningar|min-portal|notiser|portal|skriv|share|spegelvattnet)(?:\/|$)/
 
+/**
+ * Plockar ut nonce- och hashvärden ur script-src i SvelteKits egen policy.
+ * Bara de formerna tas med; allt annat i ramverkets policy ersätts av vår.
+ */
+// Svelte 5 renderar onerror/onload="this.__e=event" på <img>, så att händelser
+// före hydreringen inte tappas. Hashen gäller exakt den strängen och tillsammans
+// med 'unsafe-hashes' tillåts bara den hanteraren (samma värde i svelte.config.js).
+export const SVELTE_EVENT_REPLAY_SOURCES = ["'unsafe-hashes'", "'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='"]
+
+export function frameworkScriptSources(frameworkCsp: string | null): string[] {
+	if (!frameworkCsp) return []
+	const directive = frameworkCsp.split(';').map((part) => part.trim()).find((part) => part.startsWith('script-src '))
+	if (!directive) return []
+	return directive.split(/\s+/).filter((token) => /^'(?:nonce-[A-Za-z0-9+/=_-]+|sha(?:256|384|512)-[A-Za-z0-9+/=]+)'$/.test(token))
+}
+
 export const securityHeaders: Handle = async ({ event, resolve }) => {
 	const route = event.route.id ?? event.url.pathname
 	// Läs före resolve eftersom sessionen kan förnyas eller rensas under anropet.
@@ -213,12 +229,23 @@ export const securityHeaders: Handle = async ({ event, resolve }) => {
 		: '*.supabase.co'
 
 	const blockAnalytics = protectedDocument || event.locals.privateLayout || response.status >= 400
+	// SvelteKits egna inbäddade skript får en nonce (svelte.config.js). Den läses
+	// ur ramverkets policy och läggs i vår, i stället för 'unsafe-inline'.
+	const frameworkSources = frameworkScriptSources(response.headers.get('content-security-policy'))
+	// Reserv: saknar ett HTML-svar ramverkets nonce (t.ex. om csp-inställningen
+	// i svelte.config.js tappats) skulle all hydrering blockeras, även akutpanelen.
+	// Då behålls det gamla 'unsafe-inline' och felet loggas, hellre än en trasig sida.
+	const isHtml = response.headers.get('content-type')?.includes('text/html') ?? false
+	if (isHtml && frameworkSources.length === 0) {
+		console.error('[csp] ramverkets nonce saknas för', event.url.pathname, '- använder unsafe-inline som reserv')
+	}
+	const scriptSources = ["'self'", ...(isHtml && frameworkSources.length === 0 ? ["'unsafe-inline'"] : [...new Set([...frameworkSources, ...SVELTE_EVENT_REPLAY_SOURCES])])].join(' ')
 	const csp = [
 		// Standard
 		"default-src 'self'",
 		// Scripts: self + godkända analysleverantörer
-		blockAnalytics ? "script-src 'self' 'unsafe-inline'" :
-		`script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://www.rampify.dev`,
+		blockAnalytics ? `script-src ${scriptSources}` :
+		`script-src ${scriptSources} https://www.googletagmanager.com https://www.google-analytics.com https://www.rampify.dev`,
 		// Styles: self + unsafe-inline (Tailwind/Svelte)
 		"style-src 'self' 'unsafe-inline'",
 		// Bilder: GA4 skickar en del träffar som bildanrop till googletagmanager.com (/td, /a)
