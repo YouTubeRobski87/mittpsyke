@@ -292,7 +292,7 @@ export function consumeAIQuota(subject: AIQuotaSubject, now = Date.now()): Promi
 // ---------------------------------------------------------------------------
 
 export const AI_QUOTA_HELP_LINE =
-	'Behöver du prata med någon nu kan du ringa Mind Självmordslinjen på 90101, dygnet runt. Vid akut fara, ring 112.';
+	'Behöver du prata med någon nu kan du ringa Mind Självmordslinjen på 90101, dygnet runt. Är du under 18 år kan du ringa Bris på 116\u00a0111. Vid akut fara, ring 112.';
 
 export const AI_QUOTA_MESSAGES: Record<AIQuotaScope, string> = {
 	minute: `Du skickar lite för snabbt. Vänta en minut och försök igen. Din text finns kvar. ${AI_QUOTA_HELP_LINE}`,

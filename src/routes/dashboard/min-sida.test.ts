@@ -72,8 +72,9 @@ describe('Min sida', () => {
 describe('Akut hjälp', () => {
 	const panel = strip(render(AkutHjalpPanel).body);
 
-	it('visar en knapp med synlig text som öppnar en dialog', () => {
-		expect(panel).toMatch(/<button[^>]*class="akut-button"[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<span>Akut hjälp<\/span>/);
+	// Utan JavaScript leder länken till den statiska reservsidan /akut.
+	it('visar en länk med synlig text som öppnar en dialog och fungerar utan JavaScript', () => {
+		expect(panel).toMatch(/<a[^>]*href="\/akut"[^>]*class="akut-button"[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<span>Akut hjälp<\/span>/);
 		expect(panel).toMatch(/<dialog[^>]*id="akut-hjalp-panel"[^>]*aria-labelledby="akut-hjalp-title"/);
 		expect(panel).toContain('<h2 id="akut-hjalp-title">Akut hjälp</h2>');
 	});
@@ -95,7 +96,8 @@ describe('Akut hjälp', () => {
 	it('kan stängas med en synlig knapp och använder den inbyggda dialogen för Escape och fokus', () => {
 		const component = readFileSync(join(process.cwd(), 'src/lib/components/AkutHjalpPanel.svelte'), 'utf8');
 		expect(panel).toContain('aria-label="Stäng akut hjälp"');
-		expect(component).toContain('dialogRef?.showModal()');
+		expect(component).toContain('dialogRef.showModal()');
+		expect(component).toContain('event.preventDefault()');
 	});
 
 	it('hämtar inget, kräver ingen inloggning och spårar inga öppningar', () => {
