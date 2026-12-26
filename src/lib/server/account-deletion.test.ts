@@ -17,6 +17,8 @@ function fakeClient(options: {
 	failOn?: string;
 	missingJournalTable?: boolean;
 	missingComprehensionTable?: boolean;
+	missingFunnelTable?: boolean;
+	funnelPermissionDenied?: boolean;
 }) {
 	const calls: Call[] = [];
 	const fail = (target: string) => (options.failOn === target ? { message: `fel i ${target}` } : null);
@@ -49,6 +51,12 @@ function fakeClient(options: {
 							if (table === 'framsteg_comprehension_responses' && options.missingComprehensionTable) {
 								return { error: { code: '42P01', message: 'relation does not exist' } };
 							}
+							if (table === 'product_funnel_events' && options.missingFunnelTable) {
+								return { error: { code: '42P01', message: 'relation does not exist' } };
+							}
+							if (table === 'product_funnel_events' && options.funnelPermissionDenied) {
+								return { error: { code: '42501', message: 'permission denied for table product_funnel_events' } };
+							}
 							return { error: fail(`delete:${table}`) };
 						}
 					};
@@ -65,6 +73,41 @@ const USER = '11111111-2222-4333-8444-555555555555';
 describe('deleteAccountContent', () => {
 	beforeEach(() => {
 		privateEnv.FUNNEL_USER_REF_SALT = 'test-salt';
+	});
+
+	it('raderar de pseudonymiserade användningshändelserna med sin egen pseudonym', async () => {
+		const { client, calls } = fakeClient({});
+		await deleteAccountContent(client, USER);
+
+		// Räknas ut här på nytt med funnel-domänen, inte frågekortets.
+		const funnelRef = createHmac('sha256', 'test-salt').update(`product_funnel_events:v1:${USER}`).digest('hex');
+		expect(calls).toContainEqual({
+			kind: 'delete',
+			target: 'product_funnel_events',
+			detail: { column: 'user_ref', value: funnelRef }
+		});
+	});
+
+	it('raderar pseudonymiserade uppgifter innan något annat tas bort', async () => {
+		const { client, calls } = fakeClient({ files: { [ACCOUNT_STORAGE_BUCKETS[0]]: [{ id: 'f', name: 'bild.png' }] } });
+		await deleteAccountContent(client, USER);
+		const order = calls.filter((call) => call.kind === 'delete' || call.kind === 'remove').map((call) => call.target);
+		expect(order.slice(0, 2)).toEqual(['framsteg_comprehension_responses', 'product_funnel_events']);
+	});
+
+	it('stoppar utan att radera något mer när rättigheten saknas (migrationen inte körd)', async () => {
+		const { client, calls } = fakeClient({ funnelPermissionDenied: true });
+		await expect(deleteAccountContent(client, USER)).rejects.toThrow('Kunde inte radera användningshändelser');
+		expect(calls.filter((call) => call.kind === 'remove')).toHaveLength(0);
+		expect(calls.filter((call) => call.kind === 'delete').map((call) => call.target)).toEqual([
+			'framsteg_comprehension_responses',
+			'product_funnel_events'
+		]);
+	});
+
+	it('fortsätter när tabellen för användningshändelser inte finns', async () => {
+		const { client } = fakeClient({ missingFunnelTable: true });
+		await expect(deleteAccountContent(client, USER)).resolves.toBeUndefined();
 	});
 
 	it('raderar svaren på Återblicks frågekort, som ligger under en pseudonym', async () => {

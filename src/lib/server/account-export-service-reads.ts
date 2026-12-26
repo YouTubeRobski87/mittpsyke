@@ -1,6 +1,7 @@
 import { createServiceClient, isUuid } from '$lib/server/supabase-admin';
 import { readAllPages } from '$lib/server/export-pagination';
 import { createComprehensionUserRef } from '$lib/server/framsteg-comprehension-ref';
+import { createUserRef as createFunnelUserRef } from '$lib/server/funnel-events';
 
 // Strikt avgränsad serverläsning enbart för kontoexporten. AI-samtycken och
 // forumrapporter saknar egen SELECT-policy. Egna reflektioner blir osynliga
@@ -14,6 +15,9 @@ import { createComprehensionUserRef } from '$lib/server/framsteg-comprehension-r
 // - Ägarkolumnen tas bort ur svaret.
 // - Svaren på Återblicks tidigare frågekort ligger under en pseudonym. Den
 //   härleds här ur det verifierade användar-id:t och lämnar aldrig modulen.
+// - De pseudonymiserade användningshändelserna (product_funnel_events) läses
+//   på samma sätt med funnel-pseudonymen. Bara händelse, tidpunkt och
+//   aktivitetstyp lämnas ut, i klartext; aldrig pseudonymen, is_internal eller id.
 // - Forumrapporter returneras utan modereringsfält (resolved_at) och utan id:n
 //   för det rapporterade innehållet, som kan peka på andra personer.
 // - Fel loggas aldrig här. Anroparen loggar bara delens namn och felkod.
@@ -23,6 +27,23 @@ export const AI_CONSENT_EXPORT_COLUMNS = ['scope', 'status', 'policy_version', '
 export const FORUM_REPORT_EXPORT_COLUMNS = ['id', 'reason', 'details', 'created_at'] as const;
 
 export const COMPREHENSION_EXPORT_COLUMNS = ['clarity_answer', 'world_change_answer', 'created_at'] as const;
+
+export const USAGE_EVENT_EXPORT_COLUMNS = ['event_name', 'occurred_at', 'properties'] as const;
+
+// Begripliga beskrivningar av de fasta händelsenamnen (CHECK-villkoret i databasen).
+const USAGE_EVENT_LABELS: Record<string, string> = {
+	first_entry_saved: 'Första dagboksinlägget sparades',
+	second_active_day: 'Andra dagen med aktivitet',
+	first_meaningful_reflection: 'Första sparade aktiviteten (dagbok, chatt eller kvällsincheckning)',
+	w1_return: 'Återkom ungefär en vecka senare',
+	w4_return: 'Återkom ungefär fyra veckor senare'
+};
+
+const USAGE_ACTIVITY_LABELS: Record<string, string> = {
+	diary: 'dagbok',
+	authenticated_chat: 'inloggad chatt',
+	evening_checkin: 'kvällsincheckning'
+};
 
 export const REFLECTION_EXPORT_COLUMNS = ['summary_id', 'generated_at', 'first_date', 'last_date', 'content', 'ai_summary', 'ai_question'] as const;
 
@@ -108,6 +129,34 @@ export async function readOwnComprehensionAnswers(userId: string): Promise<Row[]
 		.order('created_at', { ascending: true });
 	if (error) throw new ExportServiceReadError('läsfel', error.code);
 	return ownRowsOnly(data as unknown as Row[] | null, 'user_ref', userRef);
+}
+
+/**
+ * Användarens pseudonymiserade användningshändelser, i begripligt format.
+ * Pseudonymen härleds ur det verifierade användar-id:t och lämnas aldrig ut.
+ */
+export async function readOwnUsageEvents(userId: string): Promise<Row[]> {
+	assertUserId(userId);
+	const userRef = createFunnelUserRef(userId);
+	// Som för frågekortssvaren: utan hemligheten är delen saknad, inte tom.
+	if (!userRef) throw new ExportServiceReadError('pseudonym kan inte härledas', 'no_user_ref');
+	const { data, error } = await requireClient()
+		.from('product_funnel_events')
+		.select('user_ref, ' + USAGE_EVENT_EXPORT_COLUMNS.join(', '))
+		.eq('user_ref', userRef)
+		.order('occurred_at', { ascending: true });
+	if (error) throw new ExportServiceReadError('läsfel', error.code);
+	return ownRowsOnly(data as unknown as Row[] | null, 'user_ref', userRef).map((row) => {
+		const eventName = String(row.event_name ?? '');
+		const properties = (row.properties ?? {}) as Record<string, unknown>;
+		const activity = typeof properties.activity_type === 'string' ? USAGE_ACTIVITY_LABELS[properties.activity_type] : undefined;
+		return {
+			handelse: USAGE_EVENT_LABELS[eventName] ?? eventName,
+			kod: eventName,
+			tidpunkt: row.occurred_at,
+			...(activity ? { aktivitet: activity } : {})
+		};
+	});
 }
 
 export async function readOwnForumReports(userId: string): Promise<Row[]> {

@@ -23,6 +23,10 @@ begin
     values (uid, gen_random_uuid(), now(), current_date, current_date, tag);
   insert into public.framsteg_comprehension_responses (user_ref, clarity_answer, world_change_answer)
     values (encode(sha256(convert_to(uid::text, 'UTF8')), 'hex'), 'yes', 'partial');
+  -- Användningshändelse under samma syntetiska pseudonym; properties bär taggen
+  -- så att testerna kan se att ingen annan användares rad följer med.
+  insert into public.product_funnel_events (event_name, user_ref, properties)
+    values ('first_entry_saved', encode(sha256(convert_to(uid::text, 'UTF8')), 'hex'), jsonb_build_object('tag', tag));
   insert into public.weekly_reflections (user_id, week_start, open_question) values (uid, date_trunc('week', current_date)::date, tag);
   insert into public.daily_questions (user_id, date, question_text) values (uid, current_date, tag);
   insert into public.user_memories (user_id, content) values (uid, tag);
