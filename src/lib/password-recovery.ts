@@ -5,6 +5,12 @@
 // växla koden en gång till: det andra försöket saknar code verifier och ger fel
 // trots att användaren redan är inloggad (MP-01). Sidan läser i stället vad
 // klienten kom fram till och visar rätt läge.
+//
+// Formuläret för nytt lösenord visas bara för en återställningssession, alltså
+// en session som Supabase Auth utfärdade för just återställningen (amr-metoden
+// "recovery"). En vanlig inloggning räcker inte: annars kunde en länk som inte
+// gick att använda byta lösenord på det konto som redan råkade vara inloggat,
+// till exempel på en delad dator.
 
 export type RecoveryLinkState = 'form' | 'expired' | 'unusable';
 
@@ -28,6 +34,37 @@ export function hasRecoveryCode(href: string): boolean {
 	return new URL(href).searchParams.has('code');
 }
 
+/** Felkod för ett startfel. Ett fel utan kod räknas ändå som fel. */
+export function initErrorCode(error: { code?: string | null } | null | undefined): string | null {
+	if (!error) return null;
+	return error.code || 'unknown';
+}
+
+/**
+ * Om åtkomsttoken utfärdades för en lösenordsåterställning (amr innehåller
+ * metoden "recovery"). Läser bara token för att välja vy; behörigheten prövas
+ * fortfarande av Supabase när lösenordet sparas.
+ */
+export function isRecoverySession(accessToken: string | null | undefined): boolean {
+	if (!accessToken) return false;
+	const payload = accessToken.split('.')[1];
+	if (!payload) return false;
+	try {
+		const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+		const claims: unknown = JSON.parse(json);
+		if (!claims || typeof claims !== 'object' || !('amr' in claims)) return false;
+		const amr = (claims as { amr: unknown }).amr;
+		if (!Array.isArray(amr)) return false;
+		return amr.some((entry: unknown) =>
+			entry === 'recovery' ||
+			(typeof entry === 'object' && entry !== null && 'method' in entry &&
+				(entry as { method: unknown }).method === 'recovery')
+		);
+	} catch {
+		return false;
+	}
+}
+
 export function classifyRecoveryLink(input: {
 	/** Felkod som Supabase skickade tillbaka i länken. */
 	linkErrorCode: string | null;
@@ -35,7 +72,8 @@ export function classifyRecoveryLink(input: {
 	initErrorCode: string | null;
 	/** Om ?code= finns kvar efter att klienten startat, dvs. inte har växlats. */
 	codeStillInUrl: boolean;
-	hasSession: boolean;
+	/** Om sessionen är en återställningssession (se isRecoverySession). */
+	hasRecoverySession: boolean;
 }): RecoveryLinkState {
 	const failure = input.linkErrorCode ?? input.initErrorCode;
 	if (failure) return EXPIRED_CODES.has(failure) ? 'expired' : 'unusable';
@@ -43,5 +81,5 @@ export function classifyRecoveryLink(input: {
 	// webbläsare (code verifier saknas). Formuläret visas då inte, även om en
 	// tidigare session finns kvar.
 	if (input.codeStillInUrl) return 'unusable';
-	return input.hasSession ? 'form' : 'unusable';
+	return input.hasRecoverySession ? 'form' : 'unusable';
 }

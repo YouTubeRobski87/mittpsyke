@@ -46,9 +46,11 @@ function base64url(value: string) {
 	return Buffer.from(value).toString('base64url');
 }
 
-function sessionBody() {
+// Supabase Auth lägger inloggningsmetoden i amr; en kodväxling för återställning
+// ger metoden "recovery" (AddClaimToSession i token.go).
+function sessionBody(method: 'recovery' | 'password' = 'recovery') {
 	const now = Math.floor(Date.now() / 1000);
-	const payload = { sub: USER.id, email: USER.email, aud: 'authenticated', role: 'authenticated', exp: now + 3600, iat: now };
+	const payload = { sub: USER.id, email: USER.email, aud: 'authenticated', role: 'authenticated', exp: now + 3600, iat: now, amr: [{ method, timestamp: now }] };
 	return {
 		access_token: `${base64url('{"alg":"HS256","typ":"JWT"}')}.${base64url(JSON.stringify(payload))}.signatur`,
 		token_type: 'bearer', expires_in: 3600, expires_at: now + 3600,
@@ -161,6 +163,20 @@ async function requestReset(context: BrowserContext): Promise<Page> {
 	return page;
 }
 
+// Loggar in i webbläsaren med en vanlig lösenordssession, som när någon redan är
+// inloggad på en delad dator. Använder appens egen klientinstans.
+async function signInWithPassword(page: Page) {
+	await page.goto(base + '/login');
+	const session = sessionBody('password');
+	// Som sträng, så att testmiljön inte skriver om import() i webbläsarkoden.
+	const tokens = JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token });
+	await page.evaluate(`(async () => {
+		const { supabase } = await import('/src/lib/supabase.ts');
+		const { error } = await supabase.auth.setSession(${tokens});
+		if (error) throw new Error(error.message);
+	})()`);
+}
+
 async function heading(page: Page) {
 	await expect.poll(() => page.getByText('Verifierar länk…').count(), { timeout: 10_000 }).toBe(0);
 	return (await page.locator('h1').first().textContent())?.trim();
@@ -252,6 +268,53 @@ describe('lösenordsåterställning (MP-01)', { timeout: 40_000 }, () => {
 		expect(await heading(page)).toBe('Länken kan inte användas');
 		await expect.poll(() => page.getByText('samma webbläsare').count()).toBeGreaterThan(0);
 		await otherBrowser.close();
+	});
+
+	it('en vanlig inloggning utan kod visar inte formuläret', async () => {
+		auth.reset();
+		const context = await newContext();
+		const page = await context.newPage();
+		await signInWithPassword(page);
+		await page.goto(`${base}/aterstall-losenord`);
+		expect(await heading(page)).toBe('Länken kan inte användas');
+		await expect.poll(() => page.locator('input[type="password"]').count()).toBe(0);
+		await context.close();
+	});
+
+	it('en hash-länk (implicit flöde) med en tidigare session visar inte formuläret', async () => {
+		auth.reset();
+		const context = await newContext();
+		const page = await context.newPage();
+		await signInWithPassword(page);
+		const fake = sessionBody('recovery');
+		await page.goto(`${base}/aterstall-losenord#access_token=${fake.access_token}&refresh_token=${fake.refresh_token}&expires_in=3600&token_type=bearer&type=recovery`);
+		expect(await heading(page)).toBe('Länken kan inte användas');
+		await expect.poll(() => page.locator('input[type="password"]').count()).toBe(0);
+		await context.close();
+	});
+
+	it('en utgången e-postlänk med en tidigare session visas som utgången', async () => {
+		auth.reset();
+		const context = await newContext();
+		const page = await context.newPage();
+		await signInWithPassword(page);
+		const params = 'error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+		await page.goto(`${base}/aterstall-losenord?${params}#${params}`);
+		expect(await heading(page)).toBe('Länken har gått ut');
+		await context.close();
+	});
+
+	it('omladdning efter lyckad växling visar formuläret igen', async () => {
+		auth.reset();
+		const context = await newContext();
+		const page = await requestReset(context);
+		const code = auth.issueCodeForLatestFlow();
+		await page.goto(`${base}/aterstall-losenord?code=${code}`);
+		expect(await heading(page)).toBe('Välj nytt lösenord');
+		await page.reload();
+		expect(await heading(page)).toBe('Välj nytt lösenord');
+		expect(auth.tokenCalls).toBe(1);
+		await context.close();
 	});
 
 	it('utan kod och utan session visas länken som ogiltig', async () => {

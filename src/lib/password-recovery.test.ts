@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { classifyRecoveryLink, hasRecoveryCode, readLinkErrorCode } from './password-recovery';
+import { classifyRecoveryLink, hasRecoveryCode, initErrorCode, isRecoverySession, readLinkErrorCode } from './password-recovery';
 
-const base = { linkErrorCode: null, initErrorCode: null, codeStillInUrl: false, hasSession: false };
+const base = { linkErrorCode: null, initErrorCode: null, codeStillInUrl: false, hasRecoverySession: false };
 
 describe('readLinkErrorCode', () => {
 	it('läser error_code ur adressen och ur fragmentet', () => {
@@ -23,9 +23,40 @@ describe('hasRecoveryCode', () => {
 	});
 });
 
+const token = (claims: object) => `x.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.y`;
+
+describe('initErrorCode', () => {
+	it('ger null utan fel och unknown för fel utan kod', () => {
+		expect(initErrorCode(null)).toBeNull();
+		expect(initErrorCode({})).toBe('unknown');
+		expect(initErrorCode({ code: '' })).toBe('unknown');
+		expect(initErrorCode({ code: 'flow_state_expired' })).toBe('flow_state_expired');
+	});
+});
+
+describe('isRecoverySession', () => {
+	it('känner igen amr med metoden recovery, som objekt eller sträng', () => {
+		expect(isRecoverySession(token({ amr: [{ method: 'recovery', timestamp: 1 }] }))).toBe(true);
+		expect(isRecoverySession(token({ amr: ['recovery'] }))).toBe(true);
+	});
+	it('avvisar vanlig inloggning, saknad amr och trasiga token', () => {
+		expect(isRecoverySession(token({ amr: [{ method: 'password', timestamp: 1 }] }))).toBe(false);
+		expect(isRecoverySession(token({ sub: 'x' }))).toBe(false);
+		expect(isRecoverySession('inte-en-token')).toBe(false);
+		expect(isRecoverySession('x.!!!.y')).toBe(false);
+		expect(isRecoverySession(null)).toBe(false);
+	});
+});
+
 describe('classifyRecoveryLink', () => {
+	it('visar inte formuläret för en vanlig inloggning utan återställning', () => {
+		expect(classifyRecoveryLink({ ...base, hasRecoverySession: false })).toBe('unusable');
+	});
+	it('ett startfel utan kod räknas som fel, även med återställningssession', () => {
+		expect(classifyRecoveryLink({ ...base, initErrorCode: initErrorCode({}), hasRecoverySession: true })).toBe('unusable');
+	});
 	it('visar formuläret när klienten har växlat koden till en session', () => {
-		expect(classifyRecoveryLink({ ...base, hasSession: true })).toBe('form');
+		expect(classifyRecoveryLink({ ...base, hasRecoverySession: true })).toBe('form');
 	});
 	it('utgången e-postlänk och utgånget flöde visas som utgångna', () => {
 		expect(classifyRecoveryLink({ ...base, linkErrorCode: 'otp_expired' })).toBe('expired');
@@ -36,10 +67,10 @@ describe('classifyRecoveryLink', () => {
 		expect(classifyRecoveryLink({ ...base, initErrorCode: 'bad_code_verifier', codeStillInUrl: true })).toBe('unusable');
 	});
 	it('ett fel i länken vinner över en befintlig session', () => {
-		expect(classifyRecoveryLink({ ...base, linkErrorCode: 'otp_expired', hasSession: true })).toBe('expired');
+		expect(classifyRecoveryLink({ ...base, linkErrorCode: 'otp_expired', hasRecoverySession: true })).toBe('expired');
 	});
 	it('en kod som inte växlades ger inget formulär, även med en tidigare session', () => {
-		expect(classifyRecoveryLink({ ...base, codeStillInUrl: true, hasSession: true })).toBe('unusable');
+		expect(classifyRecoveryLink({ ...base, codeStillInUrl: true, hasRecoverySession: true })).toBe('unusable');
 	});
 	it('varken kod eller session ger oanvändbar länk', () => {
 		expect(classifyRecoveryLink(base)).toBe('unusable');

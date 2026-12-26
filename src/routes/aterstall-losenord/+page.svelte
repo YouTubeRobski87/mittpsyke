@@ -2,7 +2,7 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/supabase';
-	import { classifyRecoveryLink, hasRecoveryCode, readLinkErrorCode } from '$lib/password-recovery';
+	import { classifyRecoveryLink, hasRecoveryCode, initErrorCode, isRecoverySession, readLinkErrorCode } from '$lib/password-recovery';
 
 	type Phase = 'loading' | 'form' | 'success' | 'expired' | 'unusable';
 	let phase = $state<Phase>('loading');
@@ -23,9 +23,9 @@
 			if (!active) return;
 			phase = classifyRecoveryLink({
 				linkErrorCode,
-				initErrorCode: initError?.code ?? null,
+				initErrorCode: initErrorCode(initError),
 				codeStillInUrl: hasRecoveryCode(window.location.href),
-				hasSession: session !== null
+				hasRecoverySession: isRecoverySession(session?.access_token)
 			});
 		})();
 		return () => { active = false; };
@@ -65,6 +65,7 @@
 	{:else if phase === 'unusable'}
 		<h1 class="text-2xl font-bold text-center mb-4">Länken kan inte användas</h1>
 		<p class="text-center text-sm opacity-70 mb-6">Länken har redan använts, eller så öppnades den i en annan webbläsare än den där du begärde den. Öppna den senaste länken i samma webbläsare, eller begär ett nytt mail.</p>
+		<p class="text-center text-sm opacity-70 mb-6">Är du redan inloggad kan du byta lösenord under <a href="/dashboard/installningar" class="underline">Inställningar</a>.</p>
 		<a
 			href="/login"
 			class="block w-full text-center px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium"
