@@ -89,15 +89,22 @@ describe('integritetspolicyn speglar faktisk databehandling', () => {
 		expect(policyText).toMatch(
 			/Dagbokstext, chattmeddelanden, kvällsincheckningens text, humörvärden, ämnen eller diagnoser, AI-svar, e-post och rått användar-id ingår aldrig/
 		);
-		expect(policyText).toContain('fast aktivitetstyp: dagbok, inloggad chatt');
-		expect(policyText).toContain('eller kvällsincheckning');
+		expect(policyText).toContain('fast aktivitetstyp: dagbok eller inloggad chatt');
+		// Kvällsincheckningen är avvecklad (beslut 2026-12-26) men finns kvar i äldre händelser.
+		expect(policyText).toContain('i äldre händelser även kvällsincheckning');
 	});
 
 	it('beskriver den prospektiva mätningen av meningsfull användning och återkomst', () => {
 		expect(policyText).toContain('användare med konto som omfattas av mätningen');
 		expect(policyText).toContain('ett dagboksinlägg');
 		expect(policyText).toContain('ett verkligt användarmeddelande i en inloggad chatt');
-		expect(policyText).toContain('en kvällsincheckning faktiskt har sparats');
+		expect(policyText).toContain('chatt faktiskt har sparats');
+		// Avvecklade funktioner beskrivs som historiska uppgifter, inte aktiv insamling,
+		// och det stämmer bara så länge ingen kod längre skickar kvällsincheckningar.
+		expect(policyText).toContain('Kvällsincheckningen är avvecklad och skapar inga nya händelser');
+		const callers = ['../api/diary/create/+server.ts', '../api/chat/+server.ts'];
+		for (const caller of callers) expect(read(caller)).not.toMatch(/evening_checkin/);
+		expect(policyText).not.toMatch(/dagbok, kvällsincheckningar, chattar och inställningar sparas/);
 		expect(policyText).toMatch(/börjar använda tjänsten och återkommer över tid/);
 		expect(policyText).toMatch(/första meningsfulla användningen.*ungefär vecka 1 och vecka 4/);
 		expect(policyText).toContain('Mätningen börjar när funktionen aktiveras');
@@ -119,8 +126,12 @@ describe('integritetspolicyn speglar faktisk databehandling', () => {
 		// Radering av kontot tar bort chattar, bilder och videor. Det är sant
 		// eftersom account-deletion raderar det som inte följer med i kaskad.
 		expect(policyText).toMatch(
-			/dagbok, bilder och videor, kvällsincheckningar, chattar, AI-minnet, inlägg och kommentarer i gemenskapen, trådar och svar i det tidigare forumet/
+			/dagbok, bilder och videor, chattar, AI-minnet, historiska uppgifter från avvecklade funktioner \(till exempel kvällsincheckningar\), inlägg och kommentarer i gemenskapen, trådar och svar i det tidigare forumet/
 		);
+		// Sedan #287 raderas användningshändelserna med kontot; policyn får inte påstå motsatsen.
+		expect(deletion).toContain("from('product_funnel_events')");
+		expect(policyText).toContain('dina pseudonymiserade användningshändelser och svaren på Återblicks tidigare frågekort.');
+		expect(policyText).not.toMatch(/användningshändelser och tekniska loggar hos driftleverantörerna raderas inte/);
 		expect(deletion).toContain("from('conversations').delete()");
 		expect(deletion).toContain("ACCOUNT_STORAGE_BUCKETS = ['diary-images', 'diary-videos']");
 		expect(deletion).toContain("FORUM_TABLES = ['forum_replies', 'forum_threads']");
