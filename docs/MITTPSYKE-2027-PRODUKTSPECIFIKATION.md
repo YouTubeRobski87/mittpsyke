@@ -112,11 +112,12 @@ Andra öppna PR:er som berör renodlingen: **#224** (bildoptimering för björne
 | Min dagbok | Sätt ord på dina tankar. | Öppen bok | `/dagbok` |
 | Samtalsstöd med AI | Samtala med AI. | Pratbubbla | `/chat` |
 | Återblick | Reflektion och insikter. | **Bok med bokmärke** (inte stapeldiagram) | `/framsteg` |
-| Hitta stöd | Guider och mänskligt stöd. | Hjärta/hand | Befintlig stöd- och guidesida – verifieras i kod |
+| Hitta stöd | Guider och mänskligt stöd. | Hjärta/hand | `/guider` (sektionen *Prata med en människa*, se nedan) |
 
 - Längst ner: **Integritet och trygghet** (länk till befintlig integritetsinformation). **Inget kugghjul.**
 - **Ingen Balder** på Min sida.
 - Inga välkomsttexter utöver rubrik och underrubrik, inga dekorativa landskapsbilder, inga dubblerade navigationsval.
+- **Beslut 2026-12-26 – Hitta stöd:** destinationen är `/guider`. Sidan har en sektion för mänskligt stöd (`#manskligt-stod`) med Stödlinjer.se och 1177, och en hänvisning till 112 och 90101. Samma verifierade kontaktvägar som Akut hjälp. Ingen ny sida och ingen AI-funktion. Akut hjälp ligger kvar separat och alltid synlig i headern.
 - "Samtalsstöd med AI" är det konsekventa namnet i navigation och på Min sida. Befintliga URL:er och sidtitlar för SEO-landningssidor ändras inte.
 
 ## 5. Designreferens: `min-sida-koncept.png`
@@ -145,6 +146,10 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - **Akut hjälp** – alltid synlig textetikett.
 - Hamburgermeny – innehåller exakt: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd.
 - Profilmeny – inställningar och kontohantering.
+
+### Inga dubblerade navigationssystem
+
+**Beslut 2026-12-26:** portalraden (`PortalSubnav`) är borttagen från dagbok, Mina reflektioner, inställningar, Gemenskapen och Spegelvattnet. Sidorna har bara sin rubrik (`AuthPageHeader`). Vägarna mellan dem går via headern: menyn (dagbok, Återblick), länken i Återblick (Mina reflektioner), logotypen och Min sida, samt profilmenyn (inställningar).
 
 ### Responsivt
 
@@ -296,4 +301,5 @@ AI-säkerhet:
 
 1. ~~Destination för Akut hjälp~~ – beslutad 2026-12-25: tillgänglig panel (avsnitt 9).
 2. **Merge av PR #278–281** kräver Robbans godkännande; #281 innehåller en databasändring. Blockerar verifieringen före steg C.
-3. **Målsida för kortet Hitta stöd** – ska verifieras i kod; ingen ny sida.
+3. ~~Målsida för kortet Hitta stöd~~ – beslutad 2026-12-26: `/guider` med sektion för mänskligt stöd.
+4. ~~Portalraden~~ – beslutad 2026-12-26: borttagen.

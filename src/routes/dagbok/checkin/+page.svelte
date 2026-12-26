@@ -18,7 +18,7 @@
 	import ConsentGate from '$lib/components/ConsentGate.svelte';
 	import { DAILY_QUESTION_CONSENT_COPY } from '$lib/daily-question-consent-copy';
 	import MilestoneToast from '$lib/components/MilestoneToast.svelte';
-	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
+	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import LocalEntriesImportPrompt from '$lib/components/LocalEntriesImportPrompt.svelte';
 	import { confirmLocalTextSaved, type LocalDiaryEntry } from '$lib/diary-local-history';
 	import VideoRecorder from '$lib/components/VideoRecorder.svelte';
@@ -1563,8 +1563,7 @@
 		</div>
 	{:else}
 		<!-- Inloggad dagboksvy -->
-		<PortalSubnav
-			active="dagbok"
+		<AuthPageHeader
 			title="Din dagbok"
 			description="Din dagbok är en privat plats för dagen. Skriv själv, eller låt en lugn röst hjälpa dig att börja."
 		/>
@@ -3610,47 +3609,6 @@
 		color: hsl(var(--error-foreground));
 	}
 
-	:global(.auth-page:has(.diary-layout) .auth-subnav) {
-		border-color: rgba(96, 165, 250, 0.18);
-		background:
-			linear-gradient(135deg, rgba(219, 234, 254, 0.55), rgba(238, 242, 255, 0.5)),
-			hsl(var(--surface));
-		box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-	}
-
-	:global(.auth-page:has(.diary-layout) .auth-subnav-link) {
-		color: hsl(var(--foreground) / 0.68);
-	}
-
-	:global(.auth-page:has(.diary-layout) .auth-subnav-link:hover) {
-		color: hsl(var(--foreground));
-		background: rgba(255, 255, 255, 0.62);
-	}
-
-	:global(.auth-page:has(.diary-layout) .auth-subnav-link.active) {
-		color: hsl(222 47% 20%);
-		background:
-			linear-gradient(135deg, rgba(219, 234, 254, 0.96), rgba(255, 255, 255, 0.86));
-		border-color: rgba(96, 165, 250, 0.38);
-		box-shadow:
-			0 8px 18px rgba(37, 99, 235, 0.1),
-			inset 0 1px 0 rgba(255, 255, 255, 0.7);
-	}
-
-	:global(.dark .auth-page:has(.diary-layout) .auth-subnav) {
-		border-color: rgba(96, 165, 250, 0.22);
-		background:
-			linear-gradient(135deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.92)),
-			hsl(var(--surface));
-	}
-
-	:global(.dark .auth-page:has(.diary-layout) .auth-subnav-link.active) {
-		color: hsl(210 40% 96%);
-		background:
-			linear-gradient(135deg, rgba(37, 99, 235, 0.34), rgba(79, 70, 229, 0.24));
-		border-color: rgba(96, 165, 250, 0.38);
-	}
-
 	@media (max-width: 760px) {
 		:global(.auth-page:has(.diary-layout)) {
 			padding-inline: 0.55rem;
@@ -3662,20 +3620,6 @@
 
 		:global(.auth-page:has(.diary-layout) .auth-hero p) {
 			display: none;
-		}
-
-		:global(.auth-page:has(.diary-layout) .auth-subnav) {
-			gap: 0.2rem;
-			padding: 0.2rem;
-			overflow-x: auto;
-			flex-wrap: nowrap;
-		}
-
-		:global(.auth-page:has(.diary-layout) .auth-subnav-link) {
-			flex: 0 0 auto;
-			min-width: 5.8rem;
-			padding: 0.42rem 0.55rem;
-			font-size: 0.8rem;
 		}
 
 		.diary-layout,

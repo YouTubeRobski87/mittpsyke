@@ -1,5 +1,5 @@
 <script lang="ts">
-	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
+	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import SummaryReflections from '$lib/components/progress/SummaryReflections.svelte';
 	import type { PageData } from './$types';
 
@@ -11,7 +11,7 @@
 </svelte:head>
 
 <div class="auth-page">
-	<PortalSubnav active="reflektioner" title="Mina reflektioner"
+	<AuthPageHeader title="Mina reflektioner"
 		description="Här hittar du dina egna tankar från Återblick, med de senaste först." />
 	<div class="auth-shell">
 		<div class="auth-panel">

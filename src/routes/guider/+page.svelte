@@ -43,6 +43,34 @@
 			</a>
 		{/each}
 	</section>
+
+	<!-- Mänskligt stöd (beslut 2026-12-26): kortet Hitta stöd på Min sida leder
+	     hit. Samma verifierade kontaktvägar som Akut hjälp och sidfoten. Akut
+	     hjälp ligger kvar separat och alltid synlig i sidhuvudet. -->
+	<section id="manskligt-stod" class="human-support" aria-labelledby="manskligt-stod-title">
+		<h2 id="manskligt-stod-title">Prata med en människa</h2>
+		<p>
+			Guiderna kan hjälpa dig att förstå, men ibland behöver man prata med någon. På Stödlinjer.se
+			finns stödlinjer och jourer som du kan ringa, chatta eller mejla med.
+		</p>
+		<ul class="human-support__list" role="list">
+			<li>
+				<a class="human-support__link" href="https://stodlinjer.se" target="_blank" rel="noopener noreferrer">
+					<strong>Stödlinjer.se</strong>
+					<span>Stödlinjer och jourer att prata med.</span>
+				</a>
+			</li>
+			<li>
+				<a class="human-support__link" href="https://www.1177.se" target="_blank" rel="noopener noreferrer">
+					<strong>1177</strong>
+					<span>Vårdråd och hjälp att hitta rätt vård, dygnet runt.</span>
+				</a>
+			</li>
+		</ul>
+		<p class="human-support__note">
+			Vid akut fara: ring 112. Mind Självmordslinjen når du på 90101, dygnet runt.
+		</p>
+	</section>
 </div>
 
 <style>
@@ -141,6 +169,65 @@
 		border-color: rgba(147, 197, 253, 0.22);
 		background: rgba(37, 99, 235, 0.18);
 		color: #bfdbfe;
+	}
+
+	.human-support {
+		margin-top: 2.5rem;
+		max-width: 46rem;
+		display: grid;
+		gap: 0.85rem;
+	}
+
+	.human-support h2 {
+		margin: 0;
+		font-size: 1.35rem;
+	}
+
+	.human-support p {
+		margin: 0;
+		line-height: 1.65;
+	}
+
+	.human-support__list {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.human-support__link {
+		display: grid;
+		gap: 0.2rem;
+		min-height: 44px;
+		height: 100%;
+		padding: 0.95rem 1rem;
+		border-radius: var(--radius-card);
+		border: 1px solid rgba(37, 99, 235, 0.14);
+		background: #f8fafb;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.human-support__link:focus-visible {
+		outline: 3px solid rgba(37, 99, 235, 0.28);
+		outline-offset: 3px;
+	}
+
+	.human-support__link span {
+		font-size: 0.95rem;
+		line-height: 1.5;
+		opacity: 0.88;
+	}
+
+	.human-support__note {
+		font-size: 0.95rem;
+	}
+
+	:global(.dark) .human-support__link {
+		background: #111827;
+		border-color: rgba(96, 165, 250, 0.18);
 	}
 
 	@media (max-width: 640px) {

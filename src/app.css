@@ -262,7 +262,7 @@ a {
 	padding: 0 1rem 2.75rem;
 }
 
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) {
+.auth-page:is(:has(.auth-page-header), .framsteg-page) {
 	position: relative;
 	overflow-x: clip;
 	overflow-y: visible;
@@ -273,12 +273,12 @@ a {
 }
 
 @supports not (overflow: clip) {
-	.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) {
+	.auth-page:is(:has(.auth-page-header), .framsteg-page) {
 		overflow-x: hidden;
 	}
 }
 
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page)::before {
+.auth-page:is(:has(.auth-page-header), .framsteg-page)::before {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -295,19 +295,18 @@ a {
 	transform: scale(1.02);
 }
 
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) > * {
+.auth-page:is(:has(.auth-page-header), .framsteg-page) > * {
 	position: relative;
 	z-index: 1;
 }
 
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) .auth-subnav,
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) .auth-panel,
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) .card {
+.auth-page:is(:has(.auth-page-header), .framsteg-page) .auth-panel,
+.auth-page:is(:has(.auth-page-header), .framsteg-page) .card {
 	border-color: var(--color-dashboard-border);
 }
 
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) .auth-panel:hover,
-.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page) .card:hover {
+.auth-page:is(:has(.auth-page-header), .framsteg-page) .auth-panel:hover,
+.auth-page:is(:has(.auth-page-header), .framsteg-page) .card:hover {
 	border-color: color-mix(in srgb, var(--color-dashboard-border) 76%, var(--primary) 24%);
 }
 
@@ -316,65 +315,6 @@ a {
 	margin: 0 auto;
 	display: grid;
 	gap: 1rem;
-}
-
-.auth-subnav {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.3rem;
-	position: relative;
-	z-index: 1;
-	padding: 0.28rem;
-	border-radius: var(--radius-card);
-	background: hsl(var(--surface-muted));
-	border: 1px solid hsl(var(--border));
-}
-
-.auth-subnav-link {
-	flex: 1 1 156px;
-	text-align: center;
-	padding: 0.55rem 0.8rem;
-	border-radius: var(--radius-input);
-	font-family: var(--font-heading);
-	font-size: 0.9rem;
-	font-weight: 550;
-	letter-spacing: -0.01em;
-	color: hsl(var(--muted-foreground));
-	transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-	border: 1px solid transparent;
-}
-
-.auth-subnav-link:hover {
-	color: hsl(var(--foreground));
-	background: hsl(var(--surface));
-}
-
-.auth-subnav-link.active {
-	color: hsl(var(--foreground));
-	background: color-mix(in srgb, var(--theme-bg, hsl(var(--surface-soft))) 72%, hsl(var(--surface)) 28%);
-	border-color: color-mix(in srgb, var(--primary) 18%, hsl(var(--border)) 82%);
-	box-shadow: 0 1px 2px var(--shadow-color);
-}
-
-.auth-page:has(.auth-subnav[aria-label='Portalnavigering']) .auth-subnav {
-	background: var(--color-dashboard-surface);
-	border-color: var(--color-dashboard-border);
-}
-
-.auth-page:has(.auth-subnav[aria-label='Portalnavigering']) .auth-subnav-link {
-	color: var(--color-dashboard-text-muted);
-}
-
-.auth-page:has(.auth-subnav[aria-label='Portalnavigering']) .auth-subnav-link:hover,
-.auth-page:has(.auth-subnav[aria-label='Portalnavigering']) .auth-subnav-link:focus-visible {
-	color: var(--color-dashboard-text);
-	background: color-mix(in srgb, var(--color-dashboard-surface-strong) 82%, transparent);
-}
-
-.auth-page:has(.auth-subnav[aria-label='Portalnavigering']) .auth-subnav-link.active {
-	color: var(--color-dashboard-text);
-	background: var(--color-dashboard-surface-strong);
-	border-color: color-mix(in srgb, var(--color-dashboard-border) 76%, var(--primary) 24%);
 }
 
 .auth-hero {
@@ -463,17 +403,13 @@ a {
 		padding-inline: 0.75rem;
 	}
 
-	.auth-page:is(:has(.auth-subnav[aria-label='Portalnavigering']), .framsteg-page)::before {
+	.auth-page:is(:has(.auth-page-header), .framsteg-page)::before {
 		background-position: 42% top;
 		opacity: 0.2;
 	}
 
 	.auth-panel {
 		padding: 0.9rem;
-	}
-
-	.auth-subnav-link {
-		flex-basis: 128px;
 	}
 }
 

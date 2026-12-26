@@ -2,7 +2,7 @@
 	import { clearAccountChatHistory, getLocalStorageSafely } from '$lib/state/chat-memory';
 	import SEO from '$lib/components/SEO.svelte';
 	import { goto } from '$app/navigation';
-	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
+	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import CompanionAvatar from '$lib/components/CompanionAvatar.svelte';
 	import { supabase } from '$lib/supabase';
 	import {
@@ -675,8 +675,7 @@
 </svelte:head>
 
 <div class="auth-page">
-	<PortalSubnav
-		active="installningar"
+	<AuthPageHeader
 		title="Kontoinställningar"
 		description="Hantera konto, tema och personliga val i lugn takt."
 	/>

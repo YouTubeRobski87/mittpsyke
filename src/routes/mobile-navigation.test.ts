@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const layout = read('./+layout.svelte');
-const portalSubnav = read('../lib/components/PortalSubnav.svelte');
+const authPageHeader = read('../lib/components/AuthPageHeader.svelte');
 
 type NavEntry = { href: string; label: string };
 
@@ -216,22 +216,32 @@ describe('desktopnavigeringen', () => {
 });
 
 describe('inloggade undersidor', () => {
-	it('använder samma kärnordning och namnet Min sida', () => {
-		const tabs = [...portalSubnav.matchAll(/\{ key: '[^']+', label: '([^']+)', href: '([^']+)' \}/g)].map(
-			([, label, href]) => ({ label, href })
-		);
-		expect(tabs).toEqual([
-			{ label: 'Dagbok', href: '/dagbok/checkin' },
-			{ label: 'Återblick', href: '/framsteg' },
-			{ label: 'Mina reflektioner', href: '/dashboard/reflektioner' },
-			{ label: 'Min sida', href: '/dashboard' },
-			{ label: 'Inställningar', href: '/dashboard/installningar' }
-		]);
+	// Beslut 2026-12-26: portalraden är borttagen. Headern och menyn är det enda
+	// navigationssystemet; undersidorna har bara sin rubrik.
+	it('har ingen egen navigationsrad', () => {
+		expect(authPageHeader).not.toMatch(/<nav|<a /);
+		expect(authPageHeader).toContain('<h1>{title}</h1>');
+		for (const page of [
+			'dagbok/checkin/+page.svelte',
+			'dashboard/reflektioner/+page.svelte',
+			'dashboard/installningar/+page.svelte',
+			'dashboard/gemenskap/+page.svelte',
+			'spegelvattnet/+page.svelte'
+		]) {
+			const source = read(`./${page}`);
+			expect(source, page).not.toContain('PortalSubnav');
+			expect(source, page).not.toContain('auth-subnav');
+		}
 	});
 
-	it('behåller portalraden under desktop men döljer den när huvudnavigationen visas', () => {
-		expect(portalSubnav).toMatch(/@media \(min-width: 1024px\)[\s\S]*?\.auth-subnav \{[\s\S]*?display: none;/);
-		expect(portalSubnav).toContain('<nav class="auth-subnav" aria-label="Portalnavigering">');
+	it('når dagbok, Återblick, Mina reflektioner, Min sida och inställningar från headern', () => {
+		// Menyn: dagbok och Återblick. Återblick: Mina reflektioner. Logotyp och
+		// länk: Min sida. Profilmenyn: inställningar.
+		const menu = navList('signedInMenuItems').map((item) => item.href);
+		expect(menu).toEqual(expect.arrayContaining(['/dagbok/checkin', '/framsteg']));
+		expect(read('./framsteg/+page.svelte')).toContain('href="/dashboard/reflektioner">Mina reflektioner</a>');
+		expect(constants.get('MIN_SIDA_NAV_ITEM')).toEqual({ href: '/dashboard', label: 'Min sida' });
+		expect(layout).toContain('href="/dashboard/installningar" class="profile-panel-link"');
 	});
 });
 

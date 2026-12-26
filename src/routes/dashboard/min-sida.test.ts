@@ -111,3 +111,22 @@ describe('Akut hjälp', () => {
 		expect(component).toMatch(/\.akut-panel__close \{[\s\S]*?width: 44px;\s*height: 44px;/);
 	});
 });
+
+describe('Hitta stöd', () => {
+	const guides = readFileSync(join(process.cwd(), 'src/routes/guider/+page.svelte'), 'utf8');
+
+	it('leder till /guider, som har en tydlig sektion för mänskligt stöd', () => {
+		expect(source).toContain("href: '/guider', title: 'Hitta stöd'");
+		expect(guides).toMatch(/<section id="manskligt-stod"[^>]*aria-labelledby="manskligt-stod-title">/);
+		expect(guides).toContain('<h2 id="manskligt-stod-title">Prata med en människa</h2>');
+	});
+
+	it('återanvänder de verifierade kontaktvägarna och skapar ingen ny tjänst', () => {
+		const section = guides.slice(guides.indexOf('id="manskligt-stod"'), guides.indexOf('</section>', guides.indexOf('id="manskligt-stod"')));
+		expect(section).toContain('href="https://stodlinjer.se"');
+		expect(section).toContain('href="https://www.1177.se"');
+		expect(section).toContain('ring 112');
+		expect(section).toContain('90101');
+		expect(section).not.toMatch(/fetch\(|href="\/chat|\bAI\b/);
+	});
+});

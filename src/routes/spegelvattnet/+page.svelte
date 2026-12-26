@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import SEO from '$lib/components/SEO.svelte';
-	import PortalSubnav from '$lib/components/PortalSubnav.svelte';
+	import AuthPageHeader from '$lib/components/AuthPageHeader.svelte';
 	import { writeDiaryPromptHandoff } from '$lib/diary-draft';
 
 	type Reflection = {
@@ -61,8 +61,7 @@
 
 <div class="auth-page spegel-page">
 	<div class="spegel-column">
-		<PortalSubnav
-			active="hem"
+		<AuthPageHeader
 			title="Spegelvattnet"
 			description="En stilla veckospegling av det du själv har skrivit."
 		/>
