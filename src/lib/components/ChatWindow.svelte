@@ -1245,6 +1245,7 @@
 				<div class="mt-2 flex flex-wrap gap-2">
 					<a href="tel:112" class="support-chip support-chip-urgent">Ring 112</a>
 					<a href="tel:90101" class="support-chip support-chip-mind">Mind 90101</a>
+					<a href="tel:116111" class="support-chip">Bris&nbsp;116&nbsp;111 (under&nbsp;18)</a>
 					<a href="tel:1177" class="support-chip">Ring 1177</a>
 					<a href="https://stodlinjer.se" target="_blank" rel="noopener noreferrer" class="support-chip">Se stödlinjer</a>
 				</div>

@@ -19,6 +19,7 @@ describe('generell trygghetscopy', () => {
 		const homePage = readFileSync(new URL('../routes/+page.svelte', import.meta.url), 'utf8');
 		const footer = layout.slice(layout.indexOf('<footer class="site-footer'), layout.indexOf('</footer>'));
 		expect(footer).toContain('href="tel:90101"');
+		expect(footer).toContain('href="tel:116111"');
 		expect(homePage).toContain('href="tel:90101"');
 		expect(homeSafetyStrip).toContain('href="tel:90101"');
 		expect(CRISIS_RESPONSE).toContain('90101');
