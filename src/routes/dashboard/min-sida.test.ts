@@ -22,7 +22,7 @@ describe('Min sida', () => {
 		expect(head).toContain('<title>Min sida | MittPsyke</title>');
 	});
 
-	it('har exakt fyra kort till befintliga funktioner, i beslutad ordning', () => {
+	it('har exakt fem kort till befintliga funktioner, i beslutad ordning', () => {
 		const cards = [...body.matchAll(/<a class="min-sida__card" href="([^"]+)">[\s\S]*?<span class="min-sida__card-title">([^<]+)<\/span>\s*<span class="min-sida__card-text">([^<]+)<\/span>/g)].map(
 			([, href, title, text]) => ({ href, title, text })
 		);
@@ -32,6 +32,10 @@ describe('Min sida', () => {
 			{ href: '/framsteg', title: 'Återblick', text: 'Reflektion och insikter.' },
 			{ href: '/guider', title: 'Hitta stöd', text: 'Guider och mänskligt stöd.' }
 		]);
+		// Artiklar (beslut 2026-12-26): femte kortet, radbrett, till artikelöversikten.
+		expect(body).toMatch(/<a class="min-sida__card min-sida__card--wide" href="\/blogg">[\s\S]*?<span class="min-sida__card-title">Artiklar<\/span>\s*<span class="min-sida__card-text">Läs och lär dig mer om psykisk hälsa\.<\/span>/);
+		expect(source).toMatch(/\.min-sida__wide \{\s*grid-column: 1 \/ -1;/);
+		expect(source).toContain('Newspaper');
 	});
 
 	it('använder bok med bokmärke för Återblick, inte ett stapeldiagram', () => {

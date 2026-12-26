@@ -98,14 +98,16 @@
 
 	// Inloggad navigation (produktspecifikation 2027, avsnitt 6): headern har
 	// logotyp, Min sida, Akut hjälp, menyn och profilmenyn. Menyn innehåller
-	// exakt de fyra huvudingångarna, samma som korten på Min sida.
+	// exakt de fem huvudingångarna, samma som korten på Min sida (Artiklar
+	// tillagd 2026-12-26).
 	const MIN_SIDA_NAV_ITEM: NavItem = { href: '/dashboard', label: 'Min sida' };
 
 	const signedInMenuItems: NavItem[] = [
 		{ href: '/dagbok/checkin', label: 'Min dagbok' },
 		{ href: '/chat', label: 'Samtalsstöd med AI' },
 		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/guider', label: 'Hitta stöd' }
+		{ href: '/guider', label: 'Hitta stöd' },
+		{ href: '/blogg', label: 'Artiklar' }
 	];
 
 	const mobileReadSubNavItems: NavItem[] = [
