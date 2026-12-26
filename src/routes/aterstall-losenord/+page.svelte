@@ -2,16 +2,33 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/supabase';
-	import { classifyRecoveryLink, hasRecoveryCode, initErrorCode, isRecoverySession, readLinkErrorCode } from '$lib/password-recovery';
+	import { enhance } from '$app/forms';
+	import {
+		NEW_PASSWORD_MESSAGES,
+		checkNewPassword,
+		classifyRecoveryLink,
+		hasRecoveryCode,
+		initErrorCode,
+		isRecoverySession,
+		readLinkErrorCode
+	} from '$lib/password-recovery';
+	import type { ActionData, PageData } from './$types';
+
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	type Phase = 'loading' | 'form' | 'success' | 'expired' | 'unusable';
-	let phase = $state<Phase>('loading');
+	// token_hash-länkar verifieras på servern när formuläret skickas (se +page.server.ts).
+	// Äldre ?code=-länkar (PKCE) hanteras som förut i webbläsaren.
+	const tokenHash = $derived(data.tokenHash);
+	let clientPhase = $state<Phase>('loading');
+	const phase = $derived<Phase>(form?.phase ?? (tokenHash ? 'form' : clientPhase));
 	let password = $state('');
 	let password2 = $state('');
 	let saving = $state(false);
 	let errorMsg = $state('');
 
 	onMount(() => {
+		if (tokenHash) return;
 		let active = true;
 		void (async () => {
 			// Felkoden läses innan något annat; klienten rör inte felparametrarna.
@@ -21,7 +38,7 @@
 			const { error: initError } = await supabase.auth.initialize();
 			const { data: { session } } = await supabase.auth.getSession();
 			if (!active) return;
-			phase = classifyRecoveryLink({
+			clientPhase = classifyRecoveryLink({
 				linkErrorCode,
 				initErrorCode: initErrorCode(initError),
 				codeStillInUrl: hasRecoveryCode(window.location.href),
@@ -33,14 +50,16 @@
 
 	async function updatePassword() {
 		errorMsg = '';
-		if (password.length < 8) { errorMsg = 'Lösenordet måste vara minst 8 tecken.'; return; }
-		if (password !== password2) { errorMsg = 'Lösenorden matchar inte.'; return; }
+		const problem = checkNewPassword(password, password2);
+		if (problem) { errorMsg = NEW_PASSWORD_MESSAGES[problem]; return; }
 		saving = true;
 		const { error } = await supabase.auth.updateUser({ password });
 		saving = false;
 		if (error) { errorMsg = 'Kunde inte uppdatera lösenordet. Länken kan ha gått ut — begär ett nytt mail.'; return; }
-		phase = 'success';
+		clientPhase = 'success';
 	}
+
+	const shownError = $derived(form?.message ?? errorMsg);
 </script>
 
 <SEO canonical="https://mittpsyke.se/aterstall-losenord" />
@@ -81,15 +100,41 @@
 
 	{:else}
 		<h1 class="text-2xl font-bold text-center mb-6">Välj nytt lösenord</h1>
-		<div class="space-y-4">
-			{#if errorMsg}
-				<p class="text-red-500 text-sm" role="alert">{errorMsg}</p>
+		<form
+			class="space-y-4"
+			method="POST"
+			action="?/reset"
+			use:enhance={({ cancel }) => {
+				errorMsg = '';
+				if (!tokenHash) {
+					cancel();
+					void updatePassword();
+					return;
+				}
+				const problem = checkNewPassword(password, password2);
+				if (problem) { errorMsg = NEW_PASSWORD_MESSAGES[problem]; cancel(); return; }
+				saving = true;
+				return async ({ update }) => {
+					await update({ reset: false });
+					saving = false;
+				};
+			}}
+		>
+			{#if tokenHash}
+				<input type="hidden" name="token_hash" value={tokenHash} />
+			{/if}
+			{#if shownError}
+				<p class="text-red-500 text-sm" role="alert">{shownError}</p>
 			{/if}
 			<div>
 				<label class="block text-sm mb-1" for="new-password">Nytt lösenord</label>
 				<input
 					id="new-password"
+					name="password"
 					type="password"
+					required
+					minlength="8"
+					maxlength="72"
 					bind:value={password}
 					placeholder="Minst 8 tecken"
 					autocomplete="new-password"
@@ -101,7 +146,9 @@
 				<label class="block text-sm mb-1" for="new-password2">Bekräfta lösenord</label>
 				<input
 					id="new-password2"
+					name="password2"
 					type="password"
+					required
 					bind:value={password2}
 					placeholder="Upprepa lösenordet"
 					autocomplete="new-password"
@@ -110,12 +157,11 @@
 				/>
 			</div>
 			<button
-				type="button"
+				type="submit"
 				disabled={saving}
-				onclick={updatePassword}
 				class="w-full px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium
 					disabled:opacity-60 transition-opacity"
 			>{saving ? 'Sparar...' : 'Spara nytt lösenord'}</button>
-		</div>
+		</form>
 	{/if}
 </section>

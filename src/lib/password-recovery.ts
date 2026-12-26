@@ -83,3 +83,52 @@ export function classifyRecoveryLink(input: {
 	if (input.codeStillInUrl) return 'unusable';
 	return input.hasRecoverySession ? 'form' : 'unusable';
 }
+
+// ---------------------------------------------------------------------------
+// token_hash-länkar (förberett, kräver ändrad e-postmall i Supabase)
+//
+// Med mallen {{ .SiteURL }}/aterstall-losenord?token_hash={{ .TokenHash }}&type=recovery
+// verifieras länken på servern först när användaren skickar formuläret. Det
+// undviker PKCE-flödets femminutersgräns och kravet på samma webbläsare, och
+// länkförhandsvisare i e-postprogram förbrukar inte token genom att bara öppna
+// länken. Länkens giltighet styrs då av inställningen för e-postkoder (OTP).
+// ---------------------------------------------------------------------------
+
+/** Supabase token_hash är hex (SHA-224 eller -256). Begränsa längd och tecken. */
+const TOKEN_HASH_PATTERN = /^(pkce_)?[a-f0-9]{40,128}$/i;
+
+export function isValidTokenHash(value: unknown): value is string {
+	return typeof value === 'string' && TOKEN_HASH_PATTERN.test(value);
+}
+
+/** token_hash ur en återställningslänk, eller null om länken inte är en sådan. */
+export function readRecoveryTokenHash(href: string): string | null {
+	const url = new URL(href);
+	if (url.searchParams.get('type') !== 'recovery') return null;
+	const tokenHash = url.searchParams.get('token_hash');
+	return isValidTokenHash(tokenHash) ? tokenHash : null;
+}
+
+// Gränser för nya lösenord. Övre gränsen är bcrypts 72 byte i Supabase Auth.
+export const NEW_PASSWORD_MIN_LENGTH = 8;
+export const NEW_PASSWORD_MAX_BYTES = 72;
+
+export type NewPasswordProblem = 'too_short' | 'too_long' | 'mismatch' | null;
+
+export function checkNewPassword(password: string, confirmation: string): NewPasswordProblem {
+	if (password.length < NEW_PASSWORD_MIN_LENGTH) return 'too_short';
+	if (new TextEncoder().encode(password).length > NEW_PASSWORD_MAX_BYTES) return 'too_long';
+	if (password !== confirmation) return 'mismatch';
+	return null;
+}
+
+export const NEW_PASSWORD_MESSAGES: Record<Exclude<NewPasswordProblem, null>, string> = {
+	too_short: `Lösenordet måste vara minst ${NEW_PASSWORD_MIN_LENGTH} tecken.`,
+	too_long: 'Lösenordet är för långt.',
+	mismatch: 'Lösenorden matchar inte.'
+};
+
+/** Läge efter ett misslyckat verifieringsförsök av token_hash. */
+export function verifyErrorState(code: string | null | undefined): RecoveryLinkState {
+	return code && EXPIRED_CODES.has(code) ? 'expired' : 'unusable';
+}
