@@ -293,6 +293,23 @@ describe('lösenordsåterställning (MP-01)', { timeout: 40_000 }, () => {
 		await context.close();
 	});
 
+	it('ett startfel utan felkod visar inte formuläret, även med en återställningssession', async () => {
+		// Hash-länken avvisas av PKCE-klienten med ett fel utan code. Sessionen
+		// från en tidigare lyckad återställning får inte släppa igenom formuläret.
+		auth.reset();
+		const context = await newContext();
+		const page = await requestReset(context);
+		const code = auth.issueCodeForLatestFlow();
+		await page.goto(`${base}/aterstall-losenord?code=${code}`);
+		expect(await heading(page)).toBe('Välj nytt lösenord');
+		const fake = sessionBody('recovery');
+		const hashLink = await context.newPage();
+		await hashLink.goto(`${base}/aterstall-losenord#access_token=${fake.access_token}&refresh_token=${fake.refresh_token}&expires_in=3600&token_type=bearer&type=recovery`);
+		expect(await heading(hashLink)).toBe('Länken kan inte användas');
+		await expect.poll(() => hashLink.locator('input[type="password"]').count()).toBe(0);
+		await context.close();
+	});
+
 	it('en utgången e-postlänk med en tidigare session visas som utgången', async () => {
 		auth.reset();
 		const context = await newContext();
