@@ -351,3 +351,62 @@ Fynd från inventeringen och beslut 2026-12-26:
 ## 14. Renodlingsfasen avslutad (beslut 2026-12-26)
 
 Med besluten ovan avslutas renodlingsfasen. **Inga ytterligare funktioner eller större designförändringar utan nytt uttryckligt beslut från Robban.** Kvar är endast Robbans visuella godkännande och merge av #284; därefter driftsätts den manuellt på Render och verifieras.
+
+## 15. Utvecklingslogg 2026-12-27
+
+Tider i svensk tid (CET). Kontrollerat mot GitHub och Render 2026-12-27 kl. 21.20.
+
+**Produktionsläge:** live på Render är `b78583df` (#304), driftsatt 21:08. Efter den har bara
+dokumentation mergats (#305, `5c7d508e`). Produktfrysningen gäller till cirka 2027-01-25.
+
+### Rättelse till avsnitt 3 och 14
+
+#284 (Min sida och förenklad navigation) mergades 2026-12-26 10:57 (`cd2c2438`) och är
+driftsatt. Raden i avsnitt 3 som säger "Öppen (utkast)" och kvarstoden i avsnitt 14 är
+därmed inaktuella.
+
+### Leveranser 2026-12-27
+
+| PR | Innehåll | Merge-commit | Merge (CET) | Driftsatt |
+|---|---|---|---|---|
+| #295 | Lösenordsåterställning med `token_hash`-länkar och kontobunden kaka | `836c6b35` | 04:31 | Ja, 04:34 |
+| #299 | Egna söktitlar och sökbeskrivningar för fem sidor | `766fd46c` | 14:22 | Ja, 14:24 |
+| #300 | Dokumentation: driftsättningen av #299 | `1f9f9bc9` | 14:33 | Ingen driftsättning behövs |
+| #301 | Planering: SEO-förslag för nattångestsidorna (ej genomfört) | `642dc282` | 15:48 | Ingen driftsättning behövs |
+| #302 | Menyn som flytande panel, Startsidan och Min sida i menyn, logotypen till `/` | `5d989816` | 17:23 | Ja, 17:25 |
+| #303 | Startsidan: samma innehållsbredd för heron och alla sektioner | `1fe27142` | 17:58 | Ja, 18:00 |
+| #304 | Sidhuvud: dynamisk sidindikator och central route-mappning | `b78583df` | 21:05 | Ja, 21:08 |
+| #305 | Planering: produktpresentation på startsidan (ej genomfört) | `5c7d508e` | 21:16 | Ingen driftsättning behövs |
+
+Inga nya serverfel efter någon av driftsättningarna. Ingen produktionsmigration.
+
+### Beslut 2026-12-27
+
+- **Startsidan för inloggade:** inloggade som går till `/` ser den publika startsidan och
+  förblir inloggade. Ersätter omdirigeringen till Min sida från 2026-12-25 (avsnitt 6).
+- **Logotypen** leder alltid till `/`. **Menyn** för inloggade: Startsidan, Min sida, Min dagbok,
+  Samtalsstöd med AI, Återblick, Hitta stöd, Artiklar, samma på desktop och mobil.
+- **Sidindikator** bredvid logotypen visar aktuell sida. Namnen kommer från
+  `src/lib/navigation/page-names.ts`, som också styr menyn och korten på Min sida. Under 480 px
+  döljs chevronen och långa namn kortas med ellips; under 390 px döljs indikatorn. Akut
+  hjälp-knappen är oförändrad.
+- **Produktpresentation på startsidan:** planen är godkänd (`docs/planning/startsida-produktpresentation.md`),
+  med växeln "Dagbok | Chatt" på mobil och Dagbok förvalt, ingen Balder-rad på startsidan och
+  gästläge och konto som likvärdiga val. Implementeras inte under frysningen och kräver ett
+  separat godkännande.
+- **Lösenordsåterställning:** koden för `token_hash` är live, men e-postmallen i Supabase
+  använder fortfarande `{{ .ConfirmationURL }}`. PR #298 (Codex) är kvar som utkast med
+  blockerare: Supabase Auths skydd mot samtidiga verifieringar och Resends länkhantering är
+  inte verifierade. Incidentunderlaget hålls privat och finns inte i repot.
+- **GA4 och Rampify** är fortsatt avstängda i produktion.
+
+### Kommande beslut
+
+| När | Vad |
+|---|---|
+| 2027-01-27 | Uppföljning av söktitlarna i #299 (28 dagar), enligt `docs/audits/seo-ctr-titlar-2026-12-27.md`. Ingen automatisk återställning |
+| 2027-01-27 | Beslut om nattångestsidorna (`docs/planning/seo-nattangest-2027-01.md`), efter uppföljningen av #299 |
+| Efter frysningen (cirka 2027-01-25) | Om och när produktpresentationen på startsidan ska implementeras |
+| Ingen tidpunkt | #298 och e-postmallen för återställning, när blockerarna är lösta |
+
+Fram till dess prioriteras bara konkreta, rapporterade användarproblem.
