@@ -22,6 +22,10 @@
 	// Äldre ?code=-länkar (PKCE) hanteras som förut i webbläsaren.
 	const tokenHash = $derived((form && 'tokenHash' in form ? form.tokenHash : null) ?? data.tokenHash);
 	let clientPhase = $state<Phase>('loading');
+	let clientSignedOut = $state(true);
+	// Sant när sidan öppnades med en token_hash-länk eller ett formulärsvar finns.
+	const tokenFlow = $derived(!!form || !!data.tokenHash);
+	const signedOutEverywhere = $derived(form && 'signedOutEverywhere' in form ? form.signedOutEverywhere !== false : clientSignedOut);
 	const phase = $derived<Phase>(form?.phase ?? (tokenHash ? 'form' : clientPhase));
 	let password = $state('');
 	let password2 = $state('');
@@ -71,7 +75,13 @@
 		if (error) { errorMsg = 'Kunde inte uppdatera lösenordet. Länken kan ha gått ut — begär ett nytt mail.'; return; }
 		// Alla sessioner för kontot avslutas, även den här och andra enheter.
 		// Användaren loggar in igen med det nya lösenordet.
-		await supabase.auth.signOut({ scope: 'global' });
+		try {
+			const { error: signOutError } = await supabase.auth.signOut({ scope: 'global' });
+			clientSignedOut = !signOutError;
+			if (signOutError) await supabase.auth.signOut({ scope: 'local' });
+		} catch {
+			clientSignedOut = false;
+		}
 		clientPhase = 'success';
 	}
 
@@ -99,7 +109,12 @@
 
 	{:else if phase === 'unusable'}
 		<h1 class="text-2xl font-bold text-center mb-4">Länken kan inte användas</h1>
-		<p class="text-center text-sm opacity-70 mb-6">Länken har redan använts, eller så öppnades den i en annan webbläsare än den där du begärde den. Öppna den senaste länken i samma webbläsare, eller begär ett nytt mail.</p>
+		{#if tokenFlow}
+			<!-- token_hash fungerar i alla webbläsare; då är länken ogiltig, ersatt eller använd. -->
+			<p class="text-center text-sm opacity-70 mb-6">Länken är ogiltig, har redan använts eller har ersatts av en nyare länk. Använd den senaste länken du fått, eller begär ett nytt mail.</p>
+		{:else}
+			<p class="text-center text-sm opacity-70 mb-6">Länken har redan använts, eller så öppnades den i en annan webbläsare än den där du begärde den. Öppna den senaste länken i samma webbläsare, eller begär ett nytt mail.</p>
+		{/if}
 		<p class="text-center text-sm opacity-70 mb-6">Är du redan inloggad kan du byta lösenord under <a href="/dashboard/installningar" class="underline">Inställningar</a>.</p>
 		<a
 			href="/login"
@@ -109,7 +124,9 @@
 	{:else if phase === 'success'}
 		<h1 class="text-2xl font-bold text-center mb-4">Lösenordet är uppdaterat</h1>
 		<p class="text-center text-sm opacity-70 mb-6">Du kan nu logga in med ditt nya lösenord.</p>
-		<p class="text-center text-sm opacity-70 mb-6">Av säkerhetsskäl har du loggats ut på alla enheter.</p>
+		{#if signedOutEverywhere}
+			<p class="text-center text-sm opacity-70 mb-6">Av säkerhetsskäl har du loggats ut på alla enheter.</p>
+		{/if}
 		<a
 			href="/login"
 			class="block w-full text-center px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium"

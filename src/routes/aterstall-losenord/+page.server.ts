@@ -1,4 +1,7 @@
 import { fail } from '@sveltejs/kit';
+import { isAuthSessionMissingError } from '@supabase/supabase-js';
+import { RateLimiter } from '$lib/server/rate-limit';
+import { resolveClientAddress } from '$lib/server/client-address';
 import type { Actions, PageServerLoad } from './$types';
 import {
 	NEW_PASSWORD_MESSAGES,
@@ -8,12 +11,26 @@ import {
 } from '$lib/password-recovery';
 
 // Kortlivad markör för att token redan har verifierats i den här webbläsaren.
-// Den ger ingen egen behörighet: den låter bara den session som verifieringen
-// just skapade spara lösenordet om första försöket stoppades av Supabase (till
-// exempel för ett för svagt lösenord). Samma session kan redan byta lösenord
-// under Inställningar.
+// Den innehåller kontots id och gäller bara om den session som finns nu tillhör
+// samma konto (granskning av #295: annars kunde fel kontos lösenord bytas om
+// någon annan loggade in i samma webbläsare). Den ger ingen egen behörighet.
 const VERIFIED_COOKIE = 'mittpsyke_recovery_verified';
 const VERIFIED_MAX_AGE_SECONDS = 10 * 60;
+const VERIFIED_COOKIE_OPTIONS = {
+	path: '/aterstall-losenord',
+	httpOnly: true,
+	secure: true,
+	sameSite: 'strict' as const,
+	maxAge: VERIFIED_MAX_AGE_SECONDS
+};
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Egen gräns per klientadress. Supabase begränsar /verify per IP, och alla
+// verifieringar kommer nu från serverns adress; utan egen gräns kunde ett skript
+// med påhittade token spärra återställningen för alla.
+const resetLimiter = new RateLimiter(5 * 60 * 1000, 10);
+
+const RETRY_LATER = 'För många försök just nu. Vänta några minuter och försök igen.';
 
 // token_hash-länken läses på servern så att formuläret renderas även utan
 // JavaScript. Token verifieras först när formuläret skickas.
@@ -23,7 +40,8 @@ export const load: PageServerLoad = ({ url }) => {
 };
 
 export const actions: Actions = {
-	reset: async ({ request, locals, cookies }) => {
+	reset: async (event) => {
+		const { request, locals, cookies } = event;
 		const form = await request.formData();
 		const tokenHash = form.get('token_hash');
 		const password = String(form.get('password') ?? '');
@@ -37,45 +55,70 @@ export const actions: Actions = {
 		const problem = checkNewPassword(password, confirmation);
 		if (problem) return fail(400, { phase: 'form' as const, message: NEW_PASSWORD_MESSAGES[problem], tokenHash: keepToken });
 
-		const alreadyVerified = cookies.get(VERIFIED_COOKIE) === '1';
-		if (!alreadyVerified) {
-			if (!isValidTokenHash(tokenHash)) return fail(400, { phase: 'unusable' as const, message: null });
-			const { error } = await locals.supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
-			if (error) return fail(400, { phase: verifyErrorState(error.code), message: null });
-			cookies.set(VERIFIED_COOKIE, '1', {
-				path: '/aterstall-losenord',
-				httpOnly: true,
-				secure: true,
-				sameSite: 'strict',
-				maxAge: VERIFIED_MAX_AGE_SECONDS
-			});
+		if (resetLimiter.consume(`ip:${resolveClientAddress(event)}`)) {
+			return fail(429, { phase: 'form' as const, message: RETRY_LATER, tokenHash: keepToken });
+		}
+
+		// Ett tidigare försök i den här webbläsaren verifierade redan token. Det
+		// gäller bara om den aktuella sessionen tillhör samma konto.
+		let verified = false;
+		const verifiedId = cookies.get(VERIFIED_COOKIE);
+		if (verifiedId && UUID_PATTERN.test(verifiedId)) {
+			const { data } = await locals.supabase.auth.getUser();
+			verified = data.user?.id === verifiedId;
+		}
+		if (verifiedId && !verified) cookies.delete(VERIFIED_COOKIE, { path: VERIFIED_COOKIE_OPTIONS.path });
+
+		if (!verified) {
+			if (!keepToken) return fail(400, { phase: 'unusable' as const, message: null });
+			const { data, error } = await locals.supabase.auth.verifyOtp({ token_hash: keepToken, type: 'recovery' });
+			if (error) {
+				if (error.status === 429 || error.code === 'over_request_rate_limit') {
+					return fail(429, { phase: 'form' as const, message: RETRY_LATER, tokenHash: keepToken });
+				}
+				return fail(400, { phase: verifyErrorState(error.code), message: null });
+			}
+			const userId = data.user?.id;
+			if (!userId) return fail(400, { phase: 'unusable' as const, message: null });
+			cookies.set(VERIFIED_COOKIE, userId, VERIFIED_COOKIE_OPTIONS);
 		}
 
 		const { error } = await locals.supabase.auth.updateUser({ password });
 		if (error) {
 			if (error.code === 'same_password') {
-				return fail(400, { phase: 'form' as const, message: 'Välj ett lösenord som du inte har använt nyss.' });
+				return fail(400, { phase: 'form' as const, message: 'Välj ett annat lösenord än ditt nuvarande.' });
 			}
 			if (error.code === 'weak_password') {
 				return fail(400, { phase: 'form' as const, message: 'Lösenordet är för svagt. Välj ett längre lösenord.' });
 			}
-			if (error.code === 'session_not_found' || error.code === 'no_authorization') {
-				cookies.delete(VERIFIED_COOKIE, { path: '/aterstall-losenord' });
+			if (error.code === 'session_not_found' || error.code === 'no_authorization' || isAuthSessionMissingError(error)) {
+				cookies.delete(VERIFIED_COOKIE, { path: VERIFIED_COOKIE_OPTIONS.path });
 				return fail(400, { phase: 'unusable' as const, message: null });
 			}
-			// Till exempel current_password_required om Supabase kräver nuvarande
-			// lösenord även utanför återställningssessioner (se dokumentationen).
 			return fail(400, {
 				phase: 'form' as const,
 				message: 'Kunde inte spara lösenordet. Försök igen eller begär ett nytt mail.'
 			});
 		}
 
-		cookies.delete(VERIFIED_COOKIE, { path: '/aterstall-losenord' });
-		// Supabase Auth avslutar inte andra sessioner när lösenordet byts. Alla
-		// sessioner för kontot avslutas därför här, även den som verifieringen just
-		// skapade, så att användaren loggar in på nytt med det nya lösenordet.
-		await locals.supabase.auth.signOut({ scope: 'global' });
-		return { phase: 'success' as const, message: null };
+		cookies.delete(VERIFIED_COOKIE, { path: VERIFIED_COOKIE_OPTIONS.path });
+		// Supabase Auth avslutar redan kontots andra sessioner när lösenordet byts
+		// (UpdatePassword → LogoutAllExceptMe). Här avslutas också den session som
+		// verifieringen skapade, så att användaren loggar in på nytt.
+		let signedOut = false;
+		try {
+			const { error: signOutError } = await locals.supabase.auth.signOut({ scope: 'global' });
+			signedOut = !signOutError;
+		} catch {
+			signedOut = false;
+		}
+		if (!signedOut) {
+			// Lösenordet är sparat. Ta ändå bort sessionskakorna i den här webbläsaren.
+			for (const { name } of cookies.getAll()) {
+				if (/^sb-.+-auth-token/.test(name)) cookies.delete(name, { path: '/' });
+			}
+			console.error('[aterstall-losenord] utloggning efter lösenordsbyte misslyckades');
+		}
+		return { phase: 'success' as const, message: null, signedOutEverywhere: signedOut };
 	}
 };

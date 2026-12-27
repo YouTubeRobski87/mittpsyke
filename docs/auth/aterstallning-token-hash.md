@@ -32,9 +32,14 @@ E-postmallen pekar på sidan med en `token_hash`:
   förbrukas.
 - Avvisar Supabase lösenordet efter verifieringen (till exempel för svagt) sätts
   en kortlivad HttpOnly-kaka (`mittpsyke_recovery_verified`, 10 minuter, bara
-  för `/aterstall-losenord`) så att nästa försök sparar med samma session utan ny
-  token. Kakan ger ingen egen behörighet; samma session kan redan byta lösenord
-  under Inställningar. Den räknas som nödvändig kaka (inloggning och säkerhet).
+  för `/aterstall-losenord`) med kontots id. Nästa försök sparar utan ny token
+  **bara om den aktuella sessionen tillhör samma konto**; annars tas kakan bort och
+  token i formuläret verifieras på nytt. Kakan ger ingen egen behörighet. Den
+  räknas som nödvändig kaka (inloggning och säkerhet).
+- En egen gräns (10 försök per 5 minuter och klientadress) skyddar Supabases
+  gemensamma gräns för `/verify`, eftersom alla verifieringar nu kommer från
+  serverns adress. Supabases egen spärr (`over_request_rate_limit`) visas som
+  "För många försök", och token behålls.
 - Äldre `?code=`-länkar som redan har skickats fungerar som förut.
 
 Länkens giltighet styrs då av **Email OTP Expiration** i Supabase (Auth →
@@ -82,10 +87,17 @@ Konsekvenser om inställningen ändras:
 - **Av (som nu):** den som är inloggad kan byta lösenord under Inställningar utan
   att ange det nuvarande. Det gäller i dag och ändras inte av #295.
 - **På:** återställning med token_hash eller PKCE fungerar fortfarande (undantag
-  ovan). Men lösenordsbyte under Inställningar för den som loggat in med lösenord
-  eller Google skulle kräva nuvarande lösenord, och MittPsykes formulär skickar inte
-  det i dag. Det skulle sluta fungera. Inställningen ska därför inte slås på utan
-  en ändring i Inställningar först.
+  ovan). `IsRecovery()` läser alla metoder i sessionen, så en session som startades
+  med en återställning, engångskod eller magisk länk är undantagen hela sin
+  livstid, även efter förnyelse. Kravet gäller bara konton som har ett lösenord;
+  konton med enbart Google påverkas inte. För den som loggat in med lösenord
+  skulle lösenordsbyte under Inställningar kräva nuvarande lösenord, och
+  MittPsykes formulär skickar inte det i dag. Det skulle sluta fungera.
+  Inställningen ska därför inte slås på utan en ändring i Inställningar först.
+- **Secure password change** (av i produktion): om den slås på kräver
+  lösenordsbyte i sessioner äldre än 24 timmar en kod från `reauthenticate()`.
+  Återställningen påverkas inte, eftersom sessionen är ny, men Inställningar
+  skulle behöva stöd för koden.
 - Inget behöver ändras i produktion för #295.
 
 ## Integritet: var token kan synas
@@ -93,11 +105,11 @@ Konsekvenser om inställningen ändras:
 | Ställe | Resultat | Hur det är kontrollerat |
 | --- | --- | --- |
 | GA4 och Rampify | Laddas aldrig på `/aterstall-losenord`, inte heller med samtycke | `analytics-boundary.ts` räknar sidan som privat; CSP utan analysvärdar (test i `hooks-cache-unit.test.ts`); inga externa anrop i sidtesterna |
-| Render | Begärandeloggen sparar bara sökvägen, inte frågesträngen | Avläst i Render: tidigare besök med `?error_code=` loggades som `/aterstall-losenord` |
+| Render | Begärandeloggen sparar bara sökvägen, inte frågesträngen. Token finns alltid i den första GET-begäran till Render | Avläst i Render: tidigare besök med `?error_code=` loggades som `/aterstall-losenord` |
 | Serverloggar | Appen loggar ingen adress med frågesträng; ingen extern felrapportering | Kodgenomgång (`hooks.server.ts`, ingen `handleError`, inget Sentry) |
 | Referrer | `Referrer-Policy: no-referrer` på sidan | Hooken och sidtest 1 |
 | Cache | `Cache-Control: private, no-store` | Hooken och sidtest 1 |
-| Adressfält och historik | Token tas bort ur adressen så snart sidan har laddats (med JavaScript). Utan JavaScript ligger den kvar tills formuläret skickas; efter det är adressen `?/reset` | Sidtest 1 och 2 |
+| Adressfält och historik | Token tas bort ur adressen så snart sidan har laddats (med JavaScript). Utan JavaScript ligger den kvar tills formuläret skickas; efter det är adressen `?/reset`. Den ursprungliga adressen kan ändå finnas i webbläsarens globala historik (inte verifierat); token är engångs och slutar gälla när bytet är klart eller efter en timme | Sidtest 1 och 2 |
 | Formuläret | Token skickas i formulärets kropp, inte i adressen | Sidtest 1 och 2 |
 | Egen server | En intern datahämtning efter att formuläret skickats går till MittPsykes egen server med token i adressen; Render loggar inte frågesträngen och token är då redan förbrukad | Nätverkslogg i felsökningen |
 
@@ -106,11 +118,14 @@ på alla sidor men körs aldrig och skickar ingenting.
 
 ## Sessioner
 
-Supabase Auth avslutar inte andra sessioner när lösenordet byts. Sidan avslutar
-därför **alla** sessioner för kontot (`signOut({ scope: 'global' })`) efter ett lyckat
-byte, även den som verifieringen skapade, och användaren loggar in på nytt.
-Gäller både token_hash och det äldre PKCE-flödet. Åtkomsttoken som redan har
-lämnats ut kan fungera till dess att den går ut (högst en timme); se testet nedan.
+Supabase Auth v2.200.0 avslutar själv kontots **andra** sessioner när lösenordet
+byts (`UserUpdate` → `UpdatePassword` → `LogoutAllExceptMe`, och engångstoken
+rensas). Det förklarar fall 10 nedan. Sidan anropar därefter
+`signOut({ scope: 'global' })`, som avslutar också den session som verifieringen
+skapade, så att användaren loggar in på nytt med det nya lösenordet. Gäller både
+token_hash och det äldre PKCE-flödet. Misslyckas utloggningen är lösenordet ändå
+sparat; sidan tar då bort sessionskakorna i webbläsaren, loggar ett fel utan
+token och visar inte texten om att alla enheter loggats ut.
 
 En användare som redan är inloggad med ett annat konto och öppnar länken blir
 utloggad från det kontot i den webbläsaren, eftersom verifieringen ersätter
@@ -134,19 +149,18 @@ Underlag:
   gränsen.
 
 Nuläge i koden: registreringen och Inställningar kräver 6 tecken i webbläsaren,
-återställningssidan 8. Supabase-inställningen är inte avläst.
+återställningssidan 8. Supabase kräver 6 (avläst 2026-12-27).
 
 Förslag, i den här ordningen, var för sig med godkännande:
 
-1. Läs av minsta längd i Supabase.
-2. Höj kravet i appen till 15 tecken för **nya** lösenord: registrering,
+1. Höj kravet i appen till 15 tecken för **nya** lösenord: registrering,
    Inställningar och återställning, med samma konstant
    (`NEW_PASSWORD_MIN_LENGTH`) och en tydlig text om lösenfraser.
-3. Höj Supabase-inställningen till 15 samtidigt eller strax efter, så att kravet
+2. Höj Supabase-inställningen till 15 samtidigt eller strax efter, så att kravet
    också gäller på servern.
-4. Visa en vänlig uppmaning efter inloggning när svaret innehåller
+3. Visa en vänlig uppmaning efter inloggning när svaret innehåller
    `weak_password`, utan att tvinga fram ett byte.
-5. Överväg skydd mot läckta lösenord om planen tillåter det.
+4. Skydd mot läckta lösenord är redan påslaget i produktion.
 
 Den här PR:en höjer inte kravet. Den samlar bara gränserna i
 `src/lib/password-recovery.ts` så att höjningen blir en ändring på ett ställe.
