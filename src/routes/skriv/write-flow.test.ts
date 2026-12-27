@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PAGE_NAMES, pageHref } from '$lib/navigation/page-names';
 import { isRedirect } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { load } from './+page.server';
@@ -62,8 +63,9 @@ describe('/skriv-flödet', () => {
 		const minSida = read('../dashboard/+page.svelte');
 		const layout = read('../+layout.svelte');
 
-		expect(minSida).toContain("href: '/dagbok/checkin', title: 'Min dagbok'");
-		expect(layout).toContain("{ href: '/dagbok/checkin', label: 'Min dagbok' }");
+		expect(minSida).toContain('href: pageHref(PAGE_NAMES.dagbok), title: PAGE_NAMES.dagbok');
+		expect(layout).toContain('navItem(PAGE_NAMES.dagbok)');
+		expect(pageHref(PAGE_NAMES.dagbok)).toBe('/dagbok/checkin');
 		expect(minSida).not.toContain("'/skriv'");
 	});
 });

@@ -28,7 +28,8 @@
 	import CookieBanner from '$lib/components/CookieBanner.svelte';
 	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import AkutHjalpPanel from '$lib/components/AkutHjalpPanel.svelte';
-	import { Menu, PenLine, Search, X } from 'lucide-svelte';
+	import { ChevronRight, Menu, PenLine, Search, X } from 'lucide-svelte';
+	import { PAGE_NAMES, currentPageName, pageHref } from '$lib/navigation/page-names';
 	import { DIARY_ENTRIES_CHANGED_EVENT } from '$lib/diary-events';
 	import {
 		ANALYTICS_CONSENT_EVENT,
@@ -100,18 +101,21 @@
 	// logotyp, Min sida, Akut hjälp, menyn och profilmenyn. Menyn börjar med
 	// Startsidan och Min sida (beslut 2026-12-27) och har sedan de fem
 	// huvudingångarna, samma som korten på Min sida. Samma meny på desktop och mobil.
-	const START_NAV_ITEM: NavItem = { href: '/', label: 'Startsidan' };
-	const MIN_SIDA_NAV_ITEM: NavItem = { href: '/dashboard', label: 'Min sida' };
+	// Namn och länkar kommer från den centrala route-mappningen.
+	const navItem = (label: (typeof PAGE_NAMES)[keyof typeof PAGE_NAMES]): NavItem => ({ href: pageHref(label), label });
 
 	const signedInMenuItems: NavItem[] = [
-		START_NAV_ITEM,
-		MIN_SIDA_NAV_ITEM,
-		{ href: '/dagbok/checkin', label: 'Min dagbok' },
-		{ href: '/chat', label: 'Samtalsstöd med AI' },
-		{ href: '/framsteg', label: 'Återblick' },
-		{ href: '/guider', label: 'Hitta stöd' },
-		{ href: '/blogg', label: 'Artiklar' }
+		navItem(PAGE_NAMES.start),
+		navItem(PAGE_NAMES.minSida),
+		navItem(PAGE_NAMES.dagbok),
+		navItem(PAGE_NAMES.chat),
+		navItem(PAGE_NAMES.aterblick),
+		navItem(PAGE_NAMES.hittaStod),
+		navItem(PAGE_NAMES.artiklar)
 	];
+
+	// Sidindikatorn bredvid logotypen visar var den inloggade befinner sig.
+	const currentPageLabel = $derived(currentPageName(page.url.pathname));
 
 	const mobileReadSubNavItems: NavItem[] = [
 		{ href: '/blogg', label: 'Artiklar' },
@@ -832,15 +836,15 @@
 					<span class="brand-wordmark">MittPsyke</span>
 				</a>
 				{#if currentUser}
-					<nav class="signed-in-nav" aria-label="Din navigation">
-						<a
-							href={MIN_SIDA_NAV_ITEM.href}
-							class="min-sida-link text-sm transition-opacity {isActive(MIN_SIDA_NAV_ITEM.href) ? 'opacity-100 underline' : 'opacity-85 hover:opacity-100 hover:underline'}"
-							aria-current={isActive(MIN_SIDA_NAV_ITEM.href) ? 'page' : undefined}
-						>
-							{MIN_SIDA_NAV_ITEM.label}
-						</a>
-					</nav>
+					<!-- Sidindikator, ingen länk: Min sida och övriga sidor nås via menyn.
+					     Visas bara när sidan har ett namn i den centrala mappningen. -->
+					{#if currentPageLabel}
+						<p class="page-indicator text-sm" data-testid="page-indicator">
+							<ChevronRight class="page-indicator-chevron" size={16} aria-hidden="true" />
+							<span class="sr-only">Du är på: </span>
+							<span class="page-indicator-label" title={currentPageLabel}>{currentPageLabel}</span>
+						</p>
+					{/if}
 				{:else}
 				<nav class="product-nav hidden lg:flex items-center gap-3" aria-label="Navigering">
 					{#each primaryNavItems as item}
@@ -1572,19 +1576,27 @@
 		min-height: 44px;
 	}
 
-	/* Inloggad header: bara Min sida bredvid logotypen. */
-	.signed-in-nav {
-		display: flex;
-		flex-shrink: 0;
-		align-items: center;
-		margin-left: clamp(0.75rem, 2vw, 2rem);
-	}
-
-	.min-sida-link {
+	/* Sidindikatorn: diskret chevron och sidnamn. Långa namn kortas med
+	   ellips i stället för att tränga undan Akut hjälp eller menyn. */
+	.page-indicator {
 		display: inline-flex;
 		align-items: center;
+		gap: 0.3rem;
+		min-width: 0;
 		min-height: 44px;
-		padding: 0 0.35rem;
+		margin: 0 0 0 clamp(0.4rem, 1.2vw, 0.9rem);
+		opacity: 0.9;
+	}
+
+	:global(.page-indicator-chevron) {
+		flex-shrink: 0;
+		opacity: 0.6;
+	}
+
+	.page-indicator-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
@@ -1594,7 +1606,7 @@
 	}
 
 	/* Smala skärmar: Akut hjälp behåller sin text men tappar ikonen, så att
-	   logotypen, Min sida, profilen och menyn får plats utan overflow. */
+	   logotypen, sidindikatorn, profilen och menyn får plats utan overflow. */
 	@media (max-width: 479px) {
 		.site-header :global(.akut-button) {
 			padding: 0 0.5rem;
@@ -1605,18 +1617,22 @@
 			display: none;
 		}
 
-		.signed-in-nav {
-			margin-left: 0.4rem;
+		.page-indicator {
+			margin-left: 0;
+			gap: 0.1rem;
+			font-size: 0.8rem;
 		}
 
-		.min-sida-link {
-			padding: 0;
+		/* Under 480 px räcker inte bredden till både chevron och sidnamn. */
+		:global(.page-indicator-chevron) {
+			display: none;
 		}
 	}
 
-	/* 320–375 px: texten Min sida döljs, logotypen leder dit (spec avsnitt 6). */
+	/* 320–375 px: sidindikatorn döljs för att ge plats åt Akut hjälp och menyn.
+	   Aktuell sida syns fortfarande markerad i menyn. */
 	@media (max-width: 389px) {
-		.signed-in-nav {
+		.page-indicator {
 			display: none;
 		}
 	}
