@@ -113,6 +113,37 @@ describe('token_hash-länk: serveråtgärden', () => {
 		expect(JSON.stringify(value)).not.toContain(TOKEN);
 	});
 
+	it('avvisar ett parallellt försök tills den första verifieringen är klar', async () => {
+		const first = makeEvent({});
+		let release!: () => void;
+		const pending = new Promise<void>(resolve => { release = resolve; });
+		first.verifyOtp.mockImplementationOnce(async () => {
+			await pending;
+			return { data: { user: { id: USER_A } }, error: null };
+		});
+		const active = actions.reset(first.event as never);
+		await vi.waitFor(() => expect(first.verifyOtp).toHaveBeenCalledOnce());
+		try {
+			const second = await run({});
+			expect(second.value.phase).toBe('unusable');
+			expect(second.verifyOtp).not.toHaveBeenCalled();
+			expect(second.updateUser).not.toHaveBeenCalled();
+		} finally {
+			release();
+			await active;
+		}
+		expect(first.updateUser).toHaveBeenCalledOnce();
+	});
+
+	it('återger inte leverantörsfel med känslig information och frigör spärren', async () => {
+		const ctx = makeEvent({});
+		ctx.verifyOtp.mockRejectedValueOnce(new Error(TOKEN));
+		const result = await actions.reset(ctx.event as never);
+		expect(JSON.stringify(result)).not.toContain(TOKEN);
+		expect(ctx.updateUser).not.toHaveBeenCalled();
+		expect((await run({})).value.phase).toBe('success');
+	});
+
 	it('en ny länk får aldrig använda en tidigare verifierad session', async () => {
 		const { verifyOtp, updateUser } = await run({
 			verifiedCookie: USER_B, sessionUserId: USER_B, verifyError: { code: 'otp_expired' }

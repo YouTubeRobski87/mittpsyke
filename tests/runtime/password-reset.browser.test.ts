@@ -201,6 +201,8 @@ it('fragmentet når endast POST-kroppen efter ett aktivt val, även i en ny kont
 	expect(previewResponse?.url()).toBe(base + '/aterstall-losenord');
 	expect(await previewResponse?.text()).not.toContain(FRAGMENT_TOKEN);
 	expect(await previewPage.locator('form').count()).toBe(0);
+	expect(await previewPage.locator('body').innerText()).toContain('Aktivera JavaScript');
+	expect(await previewPage.locator('body').innerText()).not.toContain('Verifierar länk');
 	await preview.close();
 
 	for (const expected of ['Lösenordet är uppdaterat', 'Länken har gått ut']) {
@@ -234,6 +236,28 @@ it('fragmentet når endast POST-kroppen efter ett aktivt val, även i en ny kont
 		}
 	}
 }, 60_000);
+
+it('avbruten POST visar ett begripligt fel utan automatisk omsändning', async () => {
+	const context = await newContext();
+	try {
+		const page = await context.newPage();
+		let attempts = 0;
+		await page.route(/aterstall-losenord\?\/reset$/, async route => {
+			attempts++;
+			await route.abort();
+		});
+		await page.goto(base + '/aterstall-losenord#token_hash=' + FRAGMENT_TOKEN + '&type=recovery');
+		await page.locator('[name=password]').fill('Syntetiskt-lösenord-42');
+		await page.locator('[name=password2]').fill('Syntetiskt-lösenord-42');
+		await page.getByRole('button', { name: 'Spara nytt lösenord' }).click();
+		await page.getByText('Kontrollera anslutningen och begär en ny länk.').waitFor({ timeout: 10000 });
+		expect(attempts).toBe(1);
+		expect(await page.locator('form').count()).toBe(0);
+		expect(await page.content()).not.toContain(FRAGMENT_TOKEN);
+	} finally {
+		await context.close();
+	}
+}, 40_000);
 
 it('en gammal query-länk avvisas utan att rendera ett formulär', async () => {
 	const context = await newContext();

@@ -32,6 +32,7 @@
 	let password = $state('');
 	let password2 = $state('');
 	let saving = $state(false);
+	let mounted = $state(false);
 	let errorMsg = $state('');
 
 	// Läs fragmentet endast i webbläsaren. Ett GET öppnar aldrig en session.
@@ -49,6 +50,7 @@
 	});
 
 	onMount(() => {
+		mounted = true;
 		if (fragmentFlow || data.legacyQuery || new URLSearchParams(location.hash.slice(1)).has('token_hash')) return;
 		let active = true;
 		void (async () => {
@@ -99,9 +101,10 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<noscript>Aktivera JavaScript för att använda återställningslänken.</noscript>
 <section class="container max-w-sm py-16">
-	{#if phase === 'loading'}
+	{#if !mounted}
+		<noscript>Aktivera JavaScript för att använda återställningslänken.</noscript>
+	{:else if phase === 'loading'}
 		<p class="text-center opacity-60 text-sm">Verifierar länk…</p>
 
 	{:else if phase === 'expired'}
@@ -114,6 +117,7 @@
 
 	{:else if phase === 'unusable'}
 		<h1 class="text-2xl font-bold text-center mb-4">Länken kan inte användas</h1>
+		{#if errorMsg}<p role="alert">{errorMsg}</p>{/if}
 		{#if tokenFlow}
 			<!-- token_hash fungerar i alla webbläsare; då är länken ogiltig, ersatt eller använd. -->
 			<p class="text-center text-sm opacity-70 mb-6">Länken är ogiltig, har redan använts eller har ersatts av en nyare länk. Använd den senaste länken du fått, eller begär ett nytt mail.</p>
@@ -155,6 +159,13 @@
 				if (tokenHash) formData.set('token_hash', tokenHash);
 				saving = true;
 				return async ({ update, result }) => {
+					if (result.type === 'error') {
+						tokenHash = null;
+						clientPhase = 'unusable';
+						errorMsg = 'Kontrollera anslutningen och begär en ny länk.';
+						saving = false;
+						return;
+					}
 					if (result.type !== 'failure' || result.data?.verified === true || result.data?.phase !== 'form') tokenHash = null;
 					await update({ reset: false });
 					saving = false;
