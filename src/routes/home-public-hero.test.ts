@@ -22,9 +22,10 @@ describe('Den publika startsidans hero', () => {
 		expect(hero).not.toContain('class="eyebrow"');
 	});
 
-	it('låter den primära CTA:n börja skriva utan konto', () => {
+	it('låter den första CTA:n börja skriva utan konto', () => {
+		// Beslut 2026-12-27: Börja skriva och Chatta med AI har samma knappstil.
 		expect(hero).toMatch(
-			/class="cta-primary hero-card-button"\s+href=\{ANONYMOUS_WRITE_DESTINATION\}\s+onclick=\{\(\) => trackHomeCta\('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION\)\}/
+			/class="cta-secondary hero-card-button"\s+href=\{ANONYMOUS_WRITE_DESTINATION\}\s+onclick=\{\(\) => trackHomeCta\('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION\)\}/
 		);
 		expect(hero).toContain('Börja skriva');
 		expect(page).toContain("const ANONYMOUS_WRITE_DESTINATION = '/dagbok?action=new';");

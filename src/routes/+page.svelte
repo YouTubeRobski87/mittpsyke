@@ -53,8 +53,10 @@
 						<BookOpen class="hero-card-icon" size={26} aria-hidden="true" />
 						<h2 id="hero-write-title" class="hero-card-title">Din dagbok</h2>
 						<p class="hero-card-text">Sätt ord på det som känns viktigt just nu.</p>
+						<!-- Samma knappstil som Chatta med AI (beslut 2026-12-27): båda valen
+						     är visuellt likvärdiga. -->
 						<a
-							class="cta-primary hero-card-button"
+							class="cta-secondary hero-card-button"
 							href={ANONYMOUS_WRITE_DESTINATION}
 							onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}
 						>

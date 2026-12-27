@@ -168,7 +168,9 @@ describe('Startsidans P2-struktur', () => {
 	it('behåller P1 i heron', () => {
 		const hero = sectionOf('hero-title');
 		expect(hero).not.toContain('class="eyebrow"');
-		expect(hero.match(/class="cta-primary[\s"]/g)).toHaveLength(1);
+		// Beslut 2026-12-27: båda valen i heron har samma knappstil, ingen primärknapp.
+		expect(hero).not.toMatch(/class="cta-primary[\s"]/);
+		expect(hero.match(/class="cta-secondary hero-card-button"/g)).toHaveLength(2);
 		expect(hero).toContain('<a class="cta-secondary hero-card-button" href="/chat" aria-describedby="hero-chat-info">Chatta med AI</a>');
 		// Informationen om databehandling står synlig i kortet, inte i en hopfälld del.
 		expect(hero).toContain('Så behandlas dina meddelanden');
