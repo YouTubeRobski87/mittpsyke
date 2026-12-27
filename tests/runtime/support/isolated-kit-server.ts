@@ -14,6 +14,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { createServer, type PluginOption, type ViteDevServer } from 'vite';
+import svelteConfig from '../../../svelte.config.js';
 
 export type IsolatedKitServer = { server: ViteDevServer; base: string };
 
@@ -44,7 +45,8 @@ export async function createIsolatedKitServer(options: {
 		optimizeDeps: { entries: options.optimizeEntries },
 		plugins: [
 			tailwindcss(),
-			await sveltekit({ outDir: join(options.tempDir, 'kit'), preprocess: vitePreprocess() }),
+			// Samma CSP-inställning som produktionen (nonce på SvelteKits egna skript).
+			await sveltekit({ outDir: join(options.tempDir, 'kit'), preprocess: vitePreprocess(), csp: svelteConfig.kit?.csp }),
 			...options.plugins
 		]
 	});

@@ -22,7 +22,7 @@ describe('Min sida', () => {
 		expect(head).toContain('<title>Min sida | MittPsyke</title>');
 	});
 
-	it('har exakt fyra kort till befintliga funktioner, i beslutad ordning', () => {
+	it('har exakt fem kort till befintliga funktioner, i beslutad ordning', () => {
 		const cards = [...body.matchAll(/<a class="min-sida__card" href="([^"]+)">[\s\S]*?<span class="min-sida__card-title">([^<]+)<\/span>\s*<span class="min-sida__card-text">([^<]+)<\/span>/g)].map(
 			([, href, title, text]) => ({ href, title, text })
 		);
@@ -32,6 +32,10 @@ describe('Min sida', () => {
 			{ href: '/framsteg', title: 'Återblick', text: 'Reflektion och insikter.' },
 			{ href: '/guider', title: 'Hitta stöd', text: 'Guider och mänskligt stöd.' }
 		]);
+		// Artiklar (beslut 2026-12-26): femte kortet, radbrett, till artikelöversikten.
+		expect(body).toMatch(/<a class="min-sida__card min-sida__card--wide" href="\/blogg">[\s\S]*?<span class="min-sida__card-title">Artiklar<\/span>\s*<span class="min-sida__card-text">Läs och lär dig mer om psykisk hälsa\.<\/span>/);
+		expect(source).toMatch(/\.min-sida__wide \{\s*grid-column: 1 \/ -1;/);
+		expect(source).toContain('Newspaper');
 	});
 
 	it('använder bok med bokmärke för Återblick, inte ett stapeldiagram', () => {
@@ -72,8 +76,9 @@ describe('Min sida', () => {
 describe('Akut hjälp', () => {
 	const panel = strip(render(AkutHjalpPanel).body);
 
-	it('visar en knapp med synlig text som öppnar en dialog', () => {
-		expect(panel).toMatch(/<button[^>]*class="akut-button"[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<span>Akut hjälp<\/span>/);
+	// Utan JavaScript leder länken till den statiska reservsidan /akut.
+	it('visar en länk med synlig text som öppnar en dialog och fungerar utan JavaScript', () => {
+		expect(panel).toMatch(/<a[^>]*href="\/akut"[^>]*class="akut-button"[^>]*aria-haspopup="dialog"[^>]*>[\s\S]*?<span>Akut hjälp<\/span>/);
 		expect(panel).toMatch(/<dialog[^>]*id="akut-hjalp-panel"[^>]*aria-labelledby="akut-hjalp-title"/);
 		expect(panel).toContain('<h2 id="akut-hjalp-title">Akut hjälp</h2>');
 	});
@@ -95,7 +100,8 @@ describe('Akut hjälp', () => {
 	it('kan stängas med en synlig knapp och använder den inbyggda dialogen för Escape och fokus', () => {
 		const component = readFileSync(join(process.cwd(), 'src/lib/components/AkutHjalpPanel.svelte'), 'utf8');
 		expect(panel).toContain('aria-label="Stäng akut hjälp"');
-		expect(component).toContain('dialogRef?.showModal()');
+		expect(component).toContain('dialogRef.showModal()');
+		expect(component).toContain('event.preventDefault()');
 	});
 
 	it('hämtar inget, kräver ingen inloggning och spårar inga öppningar', () => {

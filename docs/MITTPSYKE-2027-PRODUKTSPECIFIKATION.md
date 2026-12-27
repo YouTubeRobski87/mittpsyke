@@ -37,7 +37,7 @@ MittPsyke hjälper användaren att förstå sina tankar och sitt mående genom d
 
 - Färre funktioner, högre kvalitet.
 - Lugn, professionell och lättbegriplig.
-- Fyra huvudingångar: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd.
+- Fem huvudingångar: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd och Artiklar (Artiklar tillagd genom beslut 2026-12-26, se avsnitt 4).
 - Gäster kan skriva och chatta utan konto. Ingen tvingad registrering.
 - MittPsyke är inte vård, diagnos, behandling eller akuthjälp.
 - Inga nya funktioner under renodlingen och navigationsarbetet.
@@ -102,7 +102,7 @@ Status kontrollerad via GitHub REST API 2026-12-25 kl. 21. #278–281 är skapad
 
 Andra öppna PR:er som berör renodlingen: **#224** (bildoptimering för björnen i Mitt Hem, Återblick och Kvällstugan) avser avvecklade ytor och bör stängas eller göras om.
 
-## 4. Min sida och de fyra huvudingångarna
+## 4. Min sida och huvudingångarna
 
 **Beslutad.** Inte implementerad.
 
@@ -117,6 +117,13 @@ Andra öppna PR:er som berör renodlingen: **#224** (bildoptimering för björne
 | Samtalsstöd med AI | Samtala med AI. | Pratbubbla | `/chat` |
 | Återblick | Reflektion och insikter. | **Bok med bokmärke** (inte stapeldiagram) | `/framsteg` |
 | Hitta stöd | Guider och mänskligt stöd. | Hjärta/hand | `/guider` (sektionen *Prata med en människa*, se nedan) |
+
+- **Beslut 2026-12-26 – Artiklar:** ett femte navigationskort under de fyra.
+  - Rubrik **Artiklar**, undertext **Läs och lär dig mer om psykisk hälsa.**, diskret tidningsikon (lucide `Newspaper`) och en pil till höger.
+  - Mål: den befintliga artikelöversikten `/blogg`. `/artiklar` omdirigeras dit med 301, så kortet länkar direkt till `/blogg`.
+  - Kortet tar hela radens bredd från 640 px; under det ligger alla kort i en kolumn.
+  - Samma marinblå kortyta och designtokens som övriga kort. Artiklar finns också sist i hamburgermenyn.
+  - Ingen ny funktion, inget API och ingen databasändring.
 
 - Längst ner: **Integritet och trygghet** (länk till befintlig integritetsinformation). **Inget kugghjul.**
 - **Ingen Balder** på Min sida.
@@ -148,7 +155,7 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 - MittPsyke-logotyp – länkar till Min sida (`/dashboard`) för inloggade.
 - Min sida.
 - **Akut hjälp** – alltid synlig textetikett.
-- Hamburgermeny – innehåller exakt: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd.
+- Hamburgermeny – innehåller exakt: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd, Artiklar.
 - Profilmeny – inställningar och kontohantering.
 
 ### Inga dubblerade navigationssystem
@@ -273,7 +280,7 @@ Integritetstexterna beskriver avvecklade funktioner (kvällsincheckningar, följ
 
 ### Acceptanskriterier – navigation och Min sida
 
-1. `/dashboard` visar rubrik, underrubrik och exakt fyra kort enligt avsnitt 4; korten leder till befintliga funktioner.
+1. `/dashboard` visar rubrik, underrubrik, de fyra korten och det radbreda kortet Artiklar enligt avsnitt 4; korten leder till befintliga funktioner.
 2. Inloggad header innehåller logotyp, Min sida, Akut hjälp, hamburgermeny och profilmeny – inget annat.
 3. Akut hjälp är synlig utan menyinteraktion vid 320, 375, 768 och 1440 px.
 4. Ingen horisontell overflow vid 320 px.

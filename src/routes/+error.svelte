@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { CRISIS_CONTACTS } from '$lib/crisis-contacts';
 </script>
 
 <svelte:head>
@@ -43,7 +44,19 @@
 		</nav>
 
 		<div class="error-safety">
-			<p>Vid akut fara: <a href="tel:112">ring 112</a>. Vårdråd: <a href="https://www.1177.se" target="_blank" rel="noopener noreferrer">1177</a>. Mer stöd: <a href="https://stodlinjer.se" target="_blank" rel="noopener noreferrer">Stödlinjer.se</a>.</p>
+			<!-- Samma kontaktvägar som Akut hjälp (crisis-contacts.ts). -->
+			<p>Behöver du hjälp nu?</p>
+			<ul class="error-safety-list">
+				{#each CRISIS_CONTACTS as contact (contact.href)}
+					<li>
+						<a
+							href={contact.href}
+							target={contact.external ? '_blank' : undefined}
+							rel={contact.external ? 'noopener noreferrer' : undefined}>{contact.label}</a
+						>
+					</li>
+				{/each}
+			</ul>
 		</div>
 	</div>
 </div>
@@ -174,10 +187,11 @@
 		border-color: hsl(var(--primary) / 0.4);
 	}
 
+	/* Akutinfon ska vara läsbar: 0.5 gav för svag kontrast. */
 	.error-safety {
 		margin-top: 2rem;
 		font-size: 0.82rem;
-		opacity: 0.5;
+		opacity: 0.85;
 		line-height: 1.6;
 	}
 
@@ -185,6 +199,12 @@
 		color: inherit;
 		text-decoration: underline;
 		text-underline-offset: 2px;
+	}
+
+	.error-safety-list {
+		list-style: none;
+		margin: 0.25rem 0 0;
+		padding: 0;
 	}
 
 	.error-safety a:hover {

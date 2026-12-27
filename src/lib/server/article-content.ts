@@ -251,12 +251,16 @@ const SITE_HOSTNAMES = new Set(['www.mittpsyke.se', 'mittpsyke.se']);
 // listan alltid speglar de rutter som faktiskt finns.
 const routePageModules = import.meta.glob('/src/routes/**/+page.svelte');
 const routeServerModules = import.meta.glob('/src/routes/**/+server.ts');
-export const knownStaticRoutePaths = new Set(
-	[...Object.keys(routePageModules), ...Object.keys(routeServerModules)].map((path) => {
+// Statiska HTML-filer i /static serveras av adapter-node även utan filändelse
+// (static/akut.html nås som /akut), före SvelteKit.
+const staticHtmlFiles = import.meta.glob('/static/**/*.html');
+export const knownStaticRoutePaths = new Set([
+	...[...Object.keys(routePageModules), ...Object.keys(routeServerModules)].map((path) => {
 		const withoutPrefix = path.replace(/^\/src\/routes/, '').replace(/\/\+(page\.svelte|server\.ts)$/, '');
 		return withoutPrefix || '/';
-	})
-);
+	}),
+	...Object.keys(staticHtmlFiles).map((path) => path.replace(/^\/static/, '').replace(/\.html$/, ''))
+]);
 
 export type InternalLinkCheck =
 	| { kind: 'blog-article'; collection: string; slug: string }
