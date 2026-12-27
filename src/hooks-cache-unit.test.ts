@@ -53,7 +53,18 @@ describe('Analysgräns för dokument', () => {
 		const csp = response.headers.get('content-security-policy');
 		expect(csp).toContain("script-src 'self'");
 		expect(csp).not.toMatch(/google|rampify|doubleclick/);
-		expect(response.headers.get('referrer-policy')).toBe('strict-origin');
+		expect(response.headers.get('referrer-policy')).toBe(pathname === '/aterstall-losenord' ? 'no-referrer' : 'strict-origin');
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+	});
+
+	// Återställningslänk med engångstoken (#295): ingen analys, ingen referrer, ingen cache.
+	it('skyddar återställningssidan med token_hash i adressen', async () => {
+		const response = await securityHeaders({
+			event: buildEvent({ pathname: `/aterstall-losenord?token_hash=${'a'.repeat(56)}&type=recovery`, routeId: '/aterstall-losenord' }),
+			resolve: async () => publicCacheResponse()
+		});
+		expect(response.headers.get('content-security-policy')).not.toMatch(/google|rampify|doubleclick/);
+		expect(response.headers.get('referrer-policy')).toBe('no-referrer');
 		expect(response.headers.get('cache-control')).toBe('private, no-store');
 	});
 });

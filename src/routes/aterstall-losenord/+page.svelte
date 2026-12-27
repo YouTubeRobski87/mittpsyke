@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { supabase } from '$lib/supabase';
 	import { enhance } from '$app/forms';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import {
 		NEW_PASSWORD_MESSAGES,
 		checkNewPassword,
@@ -19,13 +20,25 @@
 	type Phase = 'loading' | 'form' | 'success' | 'expired' | 'unusable';
 	// token_hash-länkar verifieras på servern när formuläret skickas (se +page.server.ts).
 	// Äldre ?code=-länkar (PKCE) hanteras som förut i webbläsaren.
-	const tokenHash = $derived(data.tokenHash);
+	const tokenHash = $derived((form && 'tokenHash' in form ? form.tokenHash : null) ?? data.tokenHash);
 	let clientPhase = $state<Phase>('loading');
 	const phase = $derived<Phase>(form?.phase ?? (tokenHash ? 'form' : clientPhase));
 	let password = $state('');
 	let password2 = $state('');
 	let saving = $state(false);
 	let errorMsg = $state('');
+
+	// Token tas bort ur adressfältet och webbläsarhistoriken så snart routern är
+	// redo (afterNavigate körs efter hydreringen; replaceState i onMount körs för
+	// tidigt). Formuläret har token kvar i ett dolt fält från servern.
+	afterNavigate(() => {
+		if (!tokenHash) return;
+		const clean = new URL(window.location.href);
+		if (!clean.searchParams.has('token_hash')) return;
+		clean.searchParams.delete('token_hash');
+		clean.searchParams.delete('type');
+		replaceState(clean.pathname + clean.search + clean.hash, {});
+	});
 
 	onMount(() => {
 		if (tokenHash) return;
@@ -56,6 +69,9 @@
 		const { error } = await supabase.auth.updateUser({ password });
 		saving = false;
 		if (error) { errorMsg = 'Kunde inte uppdatera lösenordet. Länken kan ha gått ut — begär ett nytt mail.'; return; }
+		// Alla sessioner för kontot avslutas, även den här och andra enheter.
+		// Användaren loggar in igen med det nya lösenordet.
+		await supabase.auth.signOut({ scope: 'global' });
 		clientPhase = 'success';
 	}
 
@@ -93,10 +109,11 @@
 	{:else if phase === 'success'}
 		<h1 class="text-2xl font-bold text-center mb-4">Lösenordet är uppdaterat</h1>
 		<p class="text-center text-sm opacity-70 mb-6">Du kan nu logga in med ditt nya lösenord.</p>
+		<p class="text-center text-sm opacity-70 mb-6">Av säkerhetsskäl har du loggats ut på alla enheter.</p>
 		<a
-			href="/dashboard"
+			href="/login"
 			class="block w-full text-center px-5 py-3 rounded-[var(--radius-input)] bg-[var(--primary)] text-white font-medium"
-		>Gå till Min sida</a>
+		>Logga in</a>
 
 	{:else}
 		<h1 class="text-2xl font-bold text-center mb-6">Välj nytt lösenord</h1>

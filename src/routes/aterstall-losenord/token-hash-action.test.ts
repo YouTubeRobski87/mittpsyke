@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
 import { checkNewPassword, readRecoveryTokenHash, verifyErrorState } from '$lib/password-recovery';
+import { isPrivateLocation, shouldLoadPageTracker } from '$lib/analytics-boundary';
+import { readFileSync } from 'node:fs';
 
 // Syntetiska värden. Ingen riktig token, inget riktigt konto.
 const TOKEN = 'a'.repeat(56);
@@ -21,17 +23,18 @@ function makeEvent(opts: {
 	form.set('password2', opts.password2 ?? opts.password ?? 'ett-langt-losenord');
 	const jar = new Map<string, string>(opts.verifiedCookie ? [['mittpsyke_recovery_verified', '1']] : []);
 	const verifyOtp = vi.fn(async () => ({ data: {}, error: opts.verifyError ?? null }));
+	const signOut = vi.fn(async () => ({ error: null }));
 	const updateUser = vi.fn(async () => ({ data: {}, error: opts.updateError ?? null }));
 	const event = {
 		request: new Request('https://mittpsyke.se/aterstall-losenord?/reset', { method: 'POST', body: form }),
-		locals: { supabase: { auth: { verifyOtp, updateUser } } },
+		locals: { supabase: { auth: { verifyOtp, updateUser, signOut } } },
 		cookies: {
 			get: (name: string) => jar.get(name),
 			set: (name: string, value: string) => void jar.set(name, value),
 			delete: (name: string) => void jar.delete(name)
 		}
 	};
-	return { event, verifyOtp, updateUser, jar };
+	return { event, verifyOtp, updateUser, signOut, jar };
 }
 
 async function run(opts: Parameters<typeof makeEvent>[0]) {
@@ -73,17 +76,21 @@ describe('token_hash-länk: hjälpfunktioner', () => {
 
 describe('token_hash-länk: serveråtgärden', () => {
 	it('giltig länk: verifierar, sparar lösenordet och visar klart', async () => {
-		const { value, verifyOtp, updateUser, jar } = await run({});
+		const { value, verifyOtp, updateUser, signOut, jar } = await run({});
 		expect(verifyOtp).toHaveBeenCalledWith({ token_hash: TOKEN, type: 'recovery' });
 		expect(updateUser).toHaveBeenCalledWith({ password: 'ett-langt-losenord' });
 		expect(value.phase).toBe('success');
 		expect(jar.has('mittpsyke_recovery_verified')).toBe(false);
+		// Supabase Auth avslutar inte andra sessioner vid lösenordsbyte; det gör sidan.
+		expect(signOut).toHaveBeenCalledWith({ scope: 'global' });
 	});
 
-	it('för kort lösenord förbrukar inte token', async () => {
+	it('för kort lösenord förbrukar inte token och lämnar tillbaka den till formuläret', async () => {
 		const { value, verifyOtp } = await run({ password: 'kort' });
 		expect(verifyOtp).not.toHaveBeenCalled();
 		expect(value.phase).toBe('form');
+		// Utan JavaScript saknar adressen token efter ett misslyckat försök.
+		expect((value as { tokenHash?: string }).tokenHash).toBe(TOKEN);
 	});
 
 	it('utgången länk ger läget utgången', async () => {
@@ -109,9 +116,38 @@ describe('token_hash-länk: serveråtgärden', () => {
 		expect(second.value.phase).toBe('success');
 	});
 
+	it('avslutar inga sessioner när lösenordet inte sparades', async () => {
+		const { signOut } = await run({ updateError: { code: 'weak_password' } });
+		expect(signOut).not.toHaveBeenCalled();
+	});
+
 	it('krav på nuvarande lösenord ger ett begripligt fel, inte klart', async () => {
 		const { value } = await run({ updateError: { code: 'current_password_required' } });
 		expect(value.phase).toBe('form');
 		expect(value.message).toMatch(/Kunde inte spara/);
+	});
+});
+
+describe('token_hash-länk: integritet', () => {
+	const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+
+	it('återställningssidan räknas alltid som privat för statistik', () => {
+		expect(shouldLoadPageTracker('/aterstall-losenord')).toBe(false);
+		expect(isPrivateLocation(new URL(`https://mittpsyke.se/aterstall-losenord?token_hash=${TOKEN}&type=recovery`))).toBe(true);
+		expect(isPrivateLocation(new URL('https://mittpsyke.se/aterstall-losenord?code=abc'))).toBe(true);
+	});
+
+	it('tar bort token ur adressen när sidan laddas', () => {
+		expect(page).toContain("clean.searchParams.delete('token_hash')");
+		expect(page).toMatch(/replaceState\(clean\.pathname/);
+	});
+
+	it('skickar token i formulärets kropp och inte i formulärets adress', () => {
+		expect(page).toContain('action="?/reset"');
+		expect(page).toContain('<input type="hidden" name="token_hash" value={tokenHash} />');
+	});
+
+	it('avslutar alla sessioner även i det äldre PKCE-flödet', () => {
+		expect(page).toContain("supabase.auth.signOut({ scope: 'global' })");
 	});
 });

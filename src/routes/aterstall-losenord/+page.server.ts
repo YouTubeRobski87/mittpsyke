@@ -29,9 +29,13 @@ export const actions: Actions = {
 		const password = String(form.get('password') ?? '');
 		const confirmation = String(form.get('password2') ?? '');
 
+		// Token följer med svaret när den inte har förbrukats, så att formuläret
+		// fungerar igen även utan JavaScript (adressen saknar då token).
+		const keepToken = isValidTokenHash(tokenHash) ? tokenHash : null;
+
 		// Lösenordet kontrolleras innan token förbrukas.
 		const problem = checkNewPassword(password, confirmation);
-		if (problem) return fail(400, { phase: 'form' as const, message: NEW_PASSWORD_MESSAGES[problem] });
+		if (problem) return fail(400, { phase: 'form' as const, message: NEW_PASSWORD_MESSAGES[problem], tokenHash: keepToken });
 
 		const alreadyVerified = cookies.get(VERIFIED_COOKIE) === '1';
 		if (!alreadyVerified) {
@@ -68,6 +72,10 @@ export const actions: Actions = {
 		}
 
 		cookies.delete(VERIFIED_COOKIE, { path: '/aterstall-losenord' });
+		// Supabase Auth avslutar inte andra sessioner när lösenordet byts. Alla
+		// sessioner för kontot avslutas därför här, även den som verifieringen just
+		// skapade, så att användaren loggar in på nytt med det nya lösenordet.
+		await locals.supabase.auth.signOut({ scope: 'global' });
 		return { phase: 'success' as const, message: null };
 	}
 };
