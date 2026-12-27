@@ -2,6 +2,7 @@
 	import { BookMarked, BookOpen, ChevronRight, HeartHandshake, MessageCircle, Newspaper } from 'lucide-svelte';
 	import DraftContinuityCard from '$lib/components/DraftContinuityCard.svelte';
 	import SEO from '$lib/components/SEO.svelte';
+	import { PAGE_NAMES, pageHref } from '$lib/navigation/page-names';
 
 	// Min sida (produktspecifikation 2027, avsnitt 4–5). Fyra jämnstora ingångar
 	// till befintliga funktioner och Artiklar som femte, radbred ingång (beslut
@@ -9,16 +10,17 @@
 	// inga dubblerade val. Akut hjälp ligger i headern och inställningarna i
 	// profilmenyn.
 	const entries = [
-		{ href: '/dagbok/checkin', title: 'Min dagbok', text: 'Sätt ord på dina tankar.', icon: BookOpen },
-		{ href: '/chat', title: 'Samtalsstöd med AI', text: 'Samtala med AI.', icon: MessageCircle },
-		{ href: '/framsteg', title: 'Återblick', text: 'Reflektion och insikter.', icon: BookMarked },
-		{ href: '/guider', title: 'Hitta stöd', text: 'Guider och mänskligt stöd.', icon: HeartHandshake }
+		// Namn och länkar från den centrala route-mappningen.
+		{ href: pageHref(PAGE_NAMES.dagbok), title: PAGE_NAMES.dagbok, text: 'Sätt ord på dina tankar.', icon: BookOpen },
+		{ href: pageHref(PAGE_NAMES.chat), title: PAGE_NAMES.chat, text: 'Samtala med AI.', icon: MessageCircle },
+		{ href: pageHref(PAGE_NAMES.aterblick), title: PAGE_NAMES.aterblick, text: 'Reflektion och insikter.', icon: BookMarked },
+		{ href: pageHref(PAGE_NAMES.hittaStod), title: PAGE_NAMES.hittaStod, text: 'Guider och mänskligt stöd.', icon: HeartHandshake }
 	] as const;
 
 	// Artikelöversikten ligger på /blogg (/artiklar omdirigeras dit med 301).
 	const articles = {
-		href: '/blogg',
-		title: 'Artiklar',
+		href: pageHref(PAGE_NAMES.artiklar),
+		title: PAGE_NAMES.artiklar,
 		text: 'Läs och lär dig mer om psykisk hälsa.'
 	} as const;
 </script>

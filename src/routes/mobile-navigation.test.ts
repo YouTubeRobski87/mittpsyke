@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PAGE_NAMES, pageHref } from '$lib/navigation/page-names';
 
 // Navigationen ska spegla kärnprodukten: Skriv/Dagbok och Återblick kommer
 // först, chatten finns kvar men dominerar inte. Testerna läser layoutens
@@ -21,7 +22,13 @@ function navList(name: string): NavEntry[] {
 	const start = layout.indexOf(header);
 	expect(start, name).toBeGreaterThan(-1);
 	const body = layout.slice(start + header.length, layout.indexOf('];', start));
-	return [...body.matchAll(/\{ href: '([^']+)', label: '([^']+)' \}|\b([A-Z_]+_NAV_ITEM)\b/g)].map((match) => {
+	return [...body.matchAll(/\{ href: '([^']+)', label: '([^']+)' \}|\b([A-Z_]+_NAV_ITEM)\b|navItem\(PAGE_NAMES\.(\w+)\)/g)].map((match) => {
+		if (match[4]) {
+			// Menyposter från den centrala route-mappningen.
+			const label = PAGE_NAMES[match[4] as keyof typeof PAGE_NAMES];
+			expect(label, match[4]).toBeDefined();
+			return { href: pageHref(label), label };
+		}
 		if (!match[3]) return { href: match[1], label: match[2] };
 		const constant = constants.get(match[3]);
 		expect(constant, match[3]).toBeDefined();
@@ -133,11 +140,15 @@ describe('menyn för inloggade', () => {
 });
 
 describe('inloggad header', () => {
-	it('har logotyp till startsidan, länken Min sida, Akut hjälp, menyn och profilmenyn', () => {
-		expect(constants.get('MIN_SIDA_NAV_ITEM')).toEqual({ href: '/dashboard', label: 'Min sida' });
-		// Beslut 2026-12-27: logotypen leder alltid till den publika startsidan.
+	it('har logotyp till startsidan, sidindikator, Akut hjälp, menyn och profilmenyn', () => {
+		// Beslut 2026-12-27: logotypen leder alltid till den publika startsidan, och
+		// texten bredvid är en sidindikator (ingen länk) från den centrala mappningen.
 		expect(layout).toMatch(/<a\s+href="\/"\s+class="brand-link/);
-		expect(layout).toMatch(/<nav class="signed-in-nav" aria-label="Din navigation">[\s\S]*?href=\{MIN_SIDA_NAV_ITEM\.href\}/);
+		expect(layout).toContain('const currentPageLabel = $derived(currentPageName(page.url.pathname));');
+		const indicator = layout.slice(layout.indexOf('<p class="page-indicator'), layout.indexOf('</p>', layout.indexOf('<p class="page-indicator')));
+		expect(indicator).toContain('<ChevronRight class="page-indicator-chevron"');
+		expect(indicator).toContain('{currentPageLabel}');
+		expect(indicator).not.toContain('<a ');
 		expect(layout).toContain('<AkutHjalpPanel />');
 		expect(layout).toContain('aria-label="Öppna profilmeny"');
 	});
@@ -150,8 +161,8 @@ describe('inloggad header', () => {
 		expect(before.lastIndexOf('{#if !currentUser}')).toBeLessThan(before.lastIndexOf('{/if}'));
 	});
 
-	it('döljer texten Min sida vid 320–375 px men behåller logotypen', () => {
-		expect(layout).toMatch(/@media \(max-width: 389px\) \{\s*\.signed-in-nav \{\s*display: none;/);
+	it('döljer sidindikatorn vid 320–375 px men behåller logotypen', () => {
+		expect(layout).toMatch(/@media \(max-width: 389px\) \{\s*\.page-indicator \{\s*display: none;/);
 	});
 
 	it('har bara inställningar och konto i profilmenyn', () => {
@@ -253,13 +264,12 @@ describe('inloggade undersidor', () => {
 		}
 	});
 
-	it('når dagbok, Återblick, Mina reflektioner, Min sida och inställningar från headern', () => {
-		// Menyn: dagbok och Återblick. Återblick: Mina reflektioner. Logotyp och
-		// länk: Min sida. Profilmenyn: inställningar.
+	it('når Min sida, dagbok, Återblick, Mina reflektioner och inställningar från headern', () => {
+		// Menyn: Min sida, dagbok och Återblick. Återblick: Mina reflektioner.
+		// Profilmenyn: inställningar.
 		const menu = navList('signedInMenuItems').map((item) => item.href);
-		expect(menu).toEqual(expect.arrayContaining(['/dagbok/checkin', '/framsteg']));
+		expect(menu).toEqual(expect.arrayContaining(['/dashboard', '/dagbok/checkin', '/framsteg']));
 		expect(read('./framsteg/+page.svelte')).toContain('href="/dashboard/reflektioner">Mina reflektioner</a>');
-		expect(constants.get('MIN_SIDA_NAV_ITEM')).toEqual({ href: '/dashboard', label: 'Min sida' });
 		expect(layout).toContain('href="/dashboard/installningar" class="profile-panel-link"');
 	});
 });

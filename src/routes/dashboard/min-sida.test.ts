@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import { PAGE_NAMES, pageHref } from '$lib/navigation/page-names';
 import MinSida from './+page.svelte';
 import AkutHjalpPanel from '$lib/components/AkutHjalpPanel.svelte';
 import { CRISIS_CONTACTS } from '$lib/crisis-contacts';
@@ -39,7 +40,7 @@ describe('Min sida', () => {
 	});
 
 	it('använder bok med bokmärke för Återblick, inte ett stapeldiagram', () => {
-		expect(source).toContain("title: 'Återblick', text: 'Reflektion och insikter.', icon: BookMarked");
+		expect(source).toContain("title: PAGE_NAMES.aterblick, text: 'Reflektion och insikter.', icon: BookMarked");
 		expect(source).not.toMatch(/BarChart|ChartColumn|TrendingUp/);
 	});
 
@@ -123,7 +124,9 @@ describe('Hitta stöd', () => {
 	const guides = readFileSync(join(process.cwd(), 'src/routes/guider/+page.svelte'), 'utf8');
 
 	it('leder till /guider, som har en tydlig sektion för mänskligt stöd', () => {
-		expect(source).toContain("href: '/guider', title: 'Hitta stöd'");
+		expect(source).toContain('href: pageHref(PAGE_NAMES.hittaStod), title: PAGE_NAMES.hittaStod');
+		expect(pageHref(PAGE_NAMES.hittaStod)).toBe('/guider');
+		expect(PAGE_NAMES.hittaStod).toBe('Hitta stöd');
 		expect(guides).toMatch(/<section id="manskligt-stod"[^>]*aria-labelledby="manskligt-stod-title">/);
 		expect(guides).toContain('<h2 id="manskligt-stod-title">Prata med en människa</h2>');
 	});
