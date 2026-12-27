@@ -41,20 +41,81 @@ Länkens giltighet styrs då av **Email OTP Expiration** i Supabase (Auth →
 Providers → Email), inte av PKCE-flödets fem minuter. Supabase avråder från mer
 än 86 400 sekunder. Förslag: 3 600 sekunder (en timme).
 
-## Att kontrollera i Supabase innan mallen byts
+## Produktionens inställningar (avlästa skrivskyddat 2026-12-27)
 
-1. **Secure password change / Require current password.** Supabase Auth
-   (källkod `internal/api/user.go`) kräver nuvarande lösenord vid lösenordsbyte
-   om inställningen är på och sessionen inte är en återställningssession.
-   Verifiering med `token_hash` ger en session med metoden `otp`, inte
-   `recovery`. Om inställningen är på kommer alltså token_hash-flödet att
-   misslyckas med `current_password_required`. Sidan visar då ett begripligt fel,
-   men återställningen fungerar inte. Inställningen måste läsas av före bytet och
-   testas i den isolerade miljön.
-2. **Reauthentication** för lösenordsbyte gäller bara sessioner äldre än 24
-   timmar och påverkar inte en nyss verifierad länk.
-3. **Email OTP Expiration** (se ovan).
-4. **Minsta lösenordslängd** (se nedan).
+| Inställning | Värde i produktion |
+| --- | --- |
+| Supabase Auth | v2.200.0 (samma som testprojektet) |
+| Require current password when updating | Av |
+| Secure password change | Av |
+| Prevent use of leaked passwords | På |
+| Minimum password length | 6 tecken, inga teckenkrav |
+| Email OTP expiration (länkarnas giltighet) | 3 600 sekunder |
+| Email OTP length | 8 siffror |
+| Site URL | `https://mittpsyke.se` |
+| Redirect URLs | 19 st, bland annat gamla Vercel-adresser med jokertecken |
+| SMTP | Egen SMTP (Resend) |
+| Mallen Reset password | Supabases engelska standardmall: ämne "Reset Your Password", länk `{{ .ConfirmationURL }}` |
+
+Mallen återställs vid fel genom att länken sätts tillbaka till `{{ .ConfirmationURL }}`.
+Hela den nuvarande mallen:
+
+```html
+<h2>Reset Password</h2>
+
+<p>Follow this link to reset the password for your user:</p>
+<p><a href="{{ .ConfirmationURL }}">Reset Password</a></p>
+```
+
+## Require current password: källkod och testresultat
+
+I Supabase Auth v2.200.0 (`internal/api/user.go`) krävs nuvarande lösenord bara om
+inställningen är på **och** sessionen inte räknas som återställning. Funktionen
+`AuthenticationMethod.IsRecovery()` (`internal/models/factor.go`) räknar metoderna
+`otp`, `magiclink` och `recovery` som återställning. En session från
+token_hash-länken har metoden `otp` och undantas därför. Det är förklaringen till
+att testet sparade lösenordet med inställningen påslagen. Testet och källkoden
+stämmer; en tidigare version av det här dokumentet tolkade koden fel.
+
+Konsekvenser om inställningen ändras:
+
+- **Av (som nu):** den som är inloggad kan byta lösenord under Inställningar utan
+  att ange det nuvarande. Det gäller i dag och ändras inte av #295.
+- **På:** återställning med token_hash eller PKCE fungerar fortfarande (undantag
+  ovan). Men lösenordsbyte under Inställningar för den som loggat in med lösenord
+  eller Google skulle kräva nuvarande lösenord, och MittPsykes formulär skickar inte
+  det i dag. Det skulle sluta fungera. Inställningen ska därför inte slås på utan
+  en ändring i Inställningar först.
+- Inget behöver ändras i produktion för #295.
+
+## Integritet: var token kan synas
+
+| Ställe | Resultat | Hur det är kontrollerat |
+| --- | --- | --- |
+| GA4 och Rampify | Laddas aldrig på `/aterstall-losenord`, inte heller med samtycke | `analytics-boundary.ts` räknar sidan som privat; CSP utan analysvärdar (test i `hooks-cache-unit.test.ts`); inga externa anrop i sidtesterna |
+| Render | Begärandeloggen sparar bara sökvägen, inte frågesträngen | Avläst i Render: tidigare besök med `?error_code=` loggades som `/aterstall-losenord` |
+| Serverloggar | Appen loggar ingen adress med frågesträng; ingen extern felrapportering | Kodgenomgång (`hooks.server.ts`, ingen `handleError`, inget Sentry) |
+| Referrer | `Referrer-Policy: no-referrer` på sidan | Hooken och sidtest 1 |
+| Cache | `Cache-Control: private, no-store` | Hooken och sidtest 1 |
+| Adressfält och historik | Token tas bort ur adressen så snart sidan har laddats (med JavaScript). Utan JavaScript ligger den kvar tills formuläret skickas; efter det är adressen `?/reset` | Sidtest 1 och 2 |
+| Formuläret | Token skickas i formulärets kropp, inte i adressen | Sidtest 1 och 2 |
+| Egen server | En intern datahämtning efter att formuläret skickats går till MittPsykes egen server med token i adressen; Render loggar inte frågesträngen och token är då redan förbrukad | Nätverkslogg i felsökningen |
+
+Ett inaktivt verifieringsfält för Google (`type="text/plain"`, i `app.html`) finns
+på alla sidor men körs aldrig och skickar ingenting.
+
+## Sessioner
+
+Supabase Auth avslutar inte andra sessioner när lösenordet byts. Sidan avslutar
+därför **alla** sessioner för kontot (`signOut({ scope: 'global' })`) efter ett lyckat
+byte, även den som verifieringen skapade, och användaren loggar in på nytt.
+Gäller både token_hash och det äldre PKCE-flödet. Åtkomsttoken som redan har
+lämnats ut kan fungera till dess att den går ut (högst en timme); se testet nedan.
+
+En användare som redan är inloggad med ett annat konto och öppnar länken blir
+utloggad från det kontot i den webbläsaren, eftersom verifieringen ersätter
+sessionskakorna och allt avslutas efter bytet. Det andra kontots sessioner på andra
+enheter påverkas inte.
 
 ## Minst 15 tecken för nya lösenord
 
@@ -118,7 +179,7 @@ Länkarna öppnades sedan mot Supabase Auths riktiga `/verify`- och `/token`-gr�
 | Länk öppnad efter 10 minuter | token_hash | Verifierad och lösenordet sparat |
 | Länk öppnad efter 61 minuter | token_hash | `otp_expired` (403), giltigheten är 3 600 s |
 | Annan webbläsare | token_hash | Fungerar; ingen lagrad verifierare behövs |
-| "Require current password" påslaget | token_hash | Lösenordet sparades ändå, även med felaktigt angivet nuvarande lösenord. v2.200.0 tillämpade inte inställningen i testet. |
+| "Require current password" påslaget | token_hash | Lösenordet sparades. Väntat: sessioner med metoden `otp` räknas som återställning och undantas (se avsnittet om Require current password). |
 
 Slutsatser:
 
@@ -132,13 +193,82 @@ Slutsatser:
   #288 kräver; token_hash-sessionen har `otp`, som #295 inte förutsätter.
 - En använd token_hash-länk ger `otp_expired` och visas därför som "Länken har gått
   ut", inte som "används redan". Supabase skiljer inte de två fallen åt.
-- "Require current password" påverkade inte flödet i v2.200.0. I nyare versioner av
-  källkoden gäller inställningen för sessioner som inte är återställningssessioner.
-  Sidan hanterar `current_password_required` med ett begripligt fel, men
-  inställningen bör vara avstängd i produktion så länge token_hash används.
+- "Require current password" påverkar inte återställningen, varken med token_hash
+  eller PKCE. Den är dessutom avstängd i produktion.
 - Testet visade också att Supabase Auth skapar ett `flow_state` även när mejlet
   inte kan skickas. Det förklarar en del av de kvarlämnade flödena i produktion.
 
-Inte verifierat: MittPsykes egen sida mot riktig Supabase. Arbetsmiljön når inte
-supabase.co. Sidans logik är testad med enhetstester och webbläsartester som
-använder samma felkoder och svar som ovan.
+## MittPsykes riktiga sida mot det isolerade testprojektet (2026-12-27)
+
+Produktionsbygget av `sakerhet/aterstallning-token-hash` kördes lokalt mot
+testprojektet (Supabase Auth v2.200.0). Webbläsare: Chrome, styrd av Playwright.
+16 syntetiska konton på example.com. Alla lösenord slumpades i testkoden och visades
+aldrig. Länkarna togs fram med testverktyget i testprojektets databas (se ovan).
+För fall 7 höjdes testprojektets minsta lösenordslängd tillfälligt till 24 tecken,
+så att Supabase skulle avvisa lösenordet; den återställdes till 6 efteråt.
+
+| Fall | Resultat |
+| --- | --- |
+| 1 Samma webbläsare, desktop | Klart. Token borta ur adressen direkt efter laddning och efter klart. `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`, inga analysvärdar i CSP, inga externa anrop, inga sessionskakor kvar |
+| 2 Utan JavaScript | Formuläret visas, lösenordet sparas, adressen efteråt är `?/reset` |
+| 3 Mobil (Pixel 7), annan webbläsare än den som begärde | Klart, ingen horisontell skrollning |
+| 4 Utgången länk (61 minuter) | "Länken har gått ut" |
+| 5 Redan använd länk | Första gången klart, andra gången "Länken har gått ut" |
+| 6 Felaktig token | Okänd token: "Länken har gått ut". Ogiltigt format: "Länken kan inte användas", inget injicerat innehåll |
+| 7 Supabase avvisar lösenordet, nytt försök (med och utan JavaScript) | "Lösenordet är för svagt. Välj ett längre lösenord.", sedan klart med samma länk |
+| 8 Länkförhandsvisning | Förhandsvisare gör bara GET; token förbrukas först vid POST (sidtest mot attrappen och kod) |
+| 9 Två samtidiga försök | Den äldre länken slutar gälla när en ny begärs ("Länken kan inte användas"); den nyare fungerar |
+| 10 Befintliga sessioner | Efter bytet: gammal session går inte att förnya (`refresh_token_not_found`) och gammal åtkomsttoken avvisas (`session_not_found`) |
+| 11 Redan inloggad med ett annat konto | Det kontot loggas ut i webbläsaren (Min sida leder till inloggningen). Dess session på andra enheter finns kvar |
+| 12a Äldre länk med `?code=`, samma webbläsare | Klart, koden borta ur adressen, inga sessionskakor kvar |
+| 12b Äldre länk med `?code=`, efter 6 minuter | "Länken har gått ut" (som tidigare) |
+
+Fall 8 och 11 följer av hur sidan är byggd och är kontrollerade mot både attrappen
+och den riktiga tjänsten. Inga anrop gick från sidan till andra värdar än MittPsyke
+själv.
+
+## Releaseplan (kräver Robbans uttryckliga godkännande)
+
+Förutsättningar: #295 granskad, grön CI mot aktuell `main`, inga öppna PR:er som rör
+samma filer.
+
+1. **Merge och driftsättning av #295.** Ingenting ändras för användarna: mallen
+   skickar fortfarande `?code=`-länkar, och den sidan fungerar som förut (fall
+   12a och 12b), nu också med utloggning av alla sessioner efter bytet.
+2. **Stickprov 1 (före mallbytet):** öppna
+   `https://mittpsyke.se/aterstall-losenord?token_hash=<56 nollor>&type=recovery`
+   utan konto. Väntat: formuläret visas, token försvinner ur adressen, ett försök
+   ger "Länken har gått ut". Kontrollera rubrikerna `Referrer-Policy: no-referrer`
+   och `Cache-Control: private, no-store`.
+3. **Byt länken i mallen Reset password** (Authentication → Emails → Reset password)
+   från `{{ .ConfirmationURL }}` till
+   `{{ .SiteURL }}/aterstall-losenord?token_hash={{ .TokenHash }}&type=recovery`.
+   Inget annat i mallen ändras. Inga andra inställningar ändras.
+4. **Stickprov 2 (syntetiskt konto i produktion, kräver separat godkännande):** ett
+   konto skapat enbart för stickprovet, på en adress som Robban själv kan läsa
+   (Supabase avvisar påhittade domäner). Begär återställning på `/login`, öppna
+   mejlet efter minst sex minuter, byt lösenord, kontrollera att kontot loggas ut
+   och att inloggning med det nya lösenordet fungerar. Öppna samma länk igen och
+   kontrollera "Länken har gått ut". Radera kontot efteråt via Inställningar.
+5. **Följ upp** i Render (`/aterstall-losenord`, statuskoder) och i Supabase Auth
+   loggar under det första dygnet.
+
+Återställning vid fel:
+
+- **Mallen:** sätt tillbaka länken till `{{ .ConfirmationURL }}` (hela mallen finns
+  ovan). Gäller för mejl som skickas efter ändringen; redan skickade token_hash-länkar
+  fungerar ändå så länge #295 är driftsatt.
+- **Koden:** gör om den senaste driftsättningen före #295 i Render (Manual Deploy av
+  föregående commit). Gör det bara om mallen redan är återställd; annars slutar
+  token_hash-länkar fungera.
+- Inga databasändringar och inga Supabase-inställningar ändras, så inget annat behöver
+  återställas.
+
+## Kvar att besluta
+
+- Minsta lösenordslängd (6 i Supabase, 8 i återställningen, 6 vid registrering).
+  Se avsnittet om 15 tecken.
+- Mallens språk: Supabases standardmall är på engelska. Den kan bytas till svenska i
+  samma steg som länken, om Robban vill; det är inte en del av #295.
+- De 19 omdirigeringsadresserna i Supabase innehåller gamla Vercel-adresser med
+  jokertecken. De påverkar inte token_hash-flödet men bör ses över.
