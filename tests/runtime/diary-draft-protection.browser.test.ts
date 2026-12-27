@@ -517,7 +517,7 @@ it.each([
 		}
 
 		await page.goto('/');
-		await page.locator('.hero-actions .cta-primary').click();
+		await page.locator('.hero-write-choice .hero-card-button').click();
 		await page.waitForFunction(() => {
 			const field = document.querySelector('#guest-entry textarea');
 			const header = document.querySelector('.site-header');
