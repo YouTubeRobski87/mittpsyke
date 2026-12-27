@@ -66,9 +66,9 @@ async function run(opts: Parameters<typeof makeEvent>[0]) {
 
 describe('token_hash-länk: hjälpfunktioner', () => {
 	it('läser token_hash bara för type=recovery och giltigt format', () => {
-		expect(readRecoveryTokenHash(`https://mittpsyke.se/aterstall-losenord?token_hash=${TOKEN}&type=recovery`)).toBe(TOKEN);
-		expect(readRecoveryTokenHash(`https://mittpsyke.se/aterstall-losenord?token_hash=${TOKEN}&type=signup`)).toBeNull();
-		expect(readRecoveryTokenHash('https://mittpsyke.se/aterstall-losenord?token_hash=<script>&type=recovery')).toBeNull();
+		expect(readRecoveryTokenHash(`https://mittpsyke.se/aterstall-losenord#token_hash=${TOKEN}&type=recovery`)).toBe(TOKEN);
+		expect(readRecoveryTokenHash(`https://mittpsyke.se/aterstall-losenord#token_hash=${TOKEN}&type=signup`)).toBeNull();
+		expect(readRecoveryTokenHash('https://mittpsyke.se/aterstall-losenord#token_hash=<script>&type=recovery')).toBeNull();
 	});
 
 	it('kontrollerar längd och bekräftelse', () => {
@@ -84,10 +84,14 @@ describe('token_hash-länk: hjälpfunktioner', () => {
 		expect(verifyErrorState(undefined)).toBe('unusable');
 	});
 
-	it('load lämnar token_hash till sidan så att formuläret renderas utan JavaScript', () => {
-		const url = new URL(`https://mittpsyke.se/aterstall-losenord?token_hash=${TOKEN}&type=recovery`);
-		expect(load({ url } as never)).toEqual({ tokenHash: TOKEN });
-		expect(load({ url: new URL('https://mittpsyke.se/aterstall-losenord?code=abc') } as never)).toEqual({ tokenHash: null });
+	it('servern återger aldrig token i siddata och avvisar gamla query-länkar', () => {
+		const url = new URL(`https://mittpsyke.se/aterstall-losenord#token_hash=${TOKEN}&type=recovery`);
+		expect(load({ url } as never)).toEqual({ legacyQuery: false });
+		const query = new URL(url.href.replace('#', '?'));
+		expect(load({ url: query } as never)).toEqual({ legacyQuery: true });
+		expect(readRecoveryTokenHash(query.href)).toBeNull();
+		expect(readRecoveryTokenHash(url.href + '&type=recovery')).toBeNull();
+		expect(load({ url: new URL('https://mittpsyke.se/aterstall-losenord?code=abc') } as never)).toEqual({ legacyQuery: false });
 	});
 });
 
@@ -102,12 +106,27 @@ describe('token_hash-länk: serveråtgärden', () => {
 		expect(signOut).toHaveBeenCalledWith({ scope: 'global' });
 	});
 
-	it('för kort lösenord förbrukar inte token och lämnar tillbaka den till formuläret', async () => {
+	it('för kort lösenord förbrukar inte token och återger den inte i svaret', async () => {
 		const { value, verifyOtp } = await run({ password: 'kort' });
 		expect(verifyOtp).not.toHaveBeenCalled();
 		expect(value.phase).toBe('form');
-		// Utan JavaScript saknar adressen token efter ett misslyckat försök.
-		expect((value as { tokenHash?: string }).tokenHash).toBe(TOKEN);
+		expect(JSON.stringify(value)).not.toContain(TOKEN);
+	});
+
+	it('en ny länk får aldrig använda en tidigare verifierad session', async () => {
+		const { verifyOtp, updateUser } = await run({
+			verifiedCookie: USER_B, sessionUserId: USER_B, verifyError: { code: 'otp_expired' }
+		});
+		expect(verifyOtp).toHaveBeenCalledWith({ token_hash: TOKEN, type: 'recovery' });
+		expect(updateUser).not.toHaveBeenCalled();
+	});
+
+	it('ogiltigt värde får inte falla tillbaka på en tidigare verifierad session', async () => {
+		const { value, updateUser } = await run({
+			verifiedCookie: USER_B, sessionUserId: USER_B, tokenHash: 'ogiltigt'
+		});
+		expect(value.phase).toBe('unusable');
+		expect(updateUser).not.toHaveBeenCalled();
 	});
 
 	it('utgången länk ger läget utgången', async () => {
@@ -150,18 +169,19 @@ describe('token_hash-länk: integritet', () => {
 
 	it('återställningssidan räknas alltid som privat för statistik', () => {
 		expect(shouldLoadPageTracker('/aterstall-losenord')).toBe(false);
-		expect(isPrivateLocation(new URL(`https://mittpsyke.se/aterstall-losenord?token_hash=${TOKEN}&type=recovery`))).toBe(true);
+		expect(isPrivateLocation(new URL(`https://mittpsyke.se/aterstall-losenord#token_hash=${TOKEN}&type=recovery`))).toBe(true);
 		expect(isPrivateLocation(new URL('https://mittpsyke.se/aterstall-losenord?code=abc'))).toBe(true);
 	});
 
 	it('tar bort token ur adressen när sidan laddas', () => {
-		expect(page).toContain("clean.searchParams.delete('token_hash')");
-		expect(page).toMatch(/replaceState\(clean\.pathname/);
+		expect(page).toContain('readRecoveryTokenHash(url.href)');
+		expect(page).toMatch(/replaceState\(url\.pathname/);
 	});
 
 	it('skickar token i formulärets kropp och inte i formulärets adress', () => {
 		expect(page).toContain('action="?/reset"');
-		expect(page).toContain('<input type="hidden" name="token_hash" value={tokenHash} />');
+		expect(page).toContain("formData.set('token_hash', tokenHash)");
+		expect(page).not.toContain('name="token_hash"');
 	});
 
 	it('avslutar alla sessioner även i det äldre PKCE-flödet', () => {
@@ -210,7 +230,7 @@ describe('token_hash-länk: granskningsfynd i #295', () => {
 		const { value } = await run({ verifyError: { code: 'over_request_rate_limit' }, verifyStatus: 429 });
 		expect(value.phase).toBe('form');
 		expect(value.message).toMatch(/För många försök/);
-		expect((value as { tokenHash?: string }).tokenHash).toBe(TOKEN);
+		expect(JSON.stringify(value)).not.toContain(TOKEN);
 	});
 
 	it('S4: egen gräns per klientadress stoppar skript med påhittade token', async () => {

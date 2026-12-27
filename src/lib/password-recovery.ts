@@ -87,7 +87,7 @@ export function classifyRecoveryLink(input: {
 // ---------------------------------------------------------------------------
 // token_hash-länkar (förberett, kräver ändrad e-postmall i Supabase)
 //
-// Med mallen {{ .SiteURL }}/aterstall-losenord?token_hash={{ .TokenHash }}&type=recovery
+// Med mallen {{ .SiteURL }}/aterstall-losenord#token_hash={{ .TokenHash }}&type=recovery
 // verifieras länken på servern först när användaren skickar formuläret. Det
 // undviker PKCE-flödets femminutersgräns och kravet på samma webbläsare, och
 // länkförhandsvisare i e-postprogram förbrukar inte token genom att bara öppna
@@ -104,8 +104,10 @@ export function isValidTokenHash(value: unknown): value is string {
 /** token_hash ur en återställningslänk, eller null om länken inte är en sådan. */
 export function readRecoveryTokenHash(href: string): string | null {
 	const url = new URL(href);
-	if (url.searchParams.get('type') !== 'recovery') return null;
-	const tokenHash = url.searchParams.get('token_hash');
+	if (url.search) return null;
+	const fragment = new URLSearchParams(url.hash.slice(1));
+	if (fragment.size !== 2 || fragment.get('type') !== 'recovery') return null;
+	const tokenHash = fragment.get('token_hash');
 	return isValidTokenHash(tokenHash) ? tokenHash : null;
 }
 

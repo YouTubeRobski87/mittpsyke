@@ -18,6 +18,7 @@ import { chromium, type Browser, type BrowserContext, type Page, type Route } fr
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createIsolatedKitServer, warmRoutes } from './support/isolated-kit-server';
 
+const FRAGMENT_TOKEN = 'a'.repeat(56);
 const AUTH_ORIGIN = 'https://reset-fixture.supabase.co';
 const FLOW_STATE_EXPIRY_MS = 300_000;
 const USER = { id: '00000000-0000-4000-8000-000000000001', email: 'test@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
@@ -115,8 +116,18 @@ beforeAll(async () => {
 			transform(_, id) {
 				// Servern behöver ingen session för de här sidorna.
 				if (id.replaceAll('\\', '/').endsWith('/src/hooks.server.ts')) return `
+					let consumed = false;
 					export const handle = ({ event, resolve }) => {
 						event.locals.supabase = { auth: {
+							verifyOtp: async ({ token_hash, type }) => {
+								if (consumed || type !== 'recovery' || token_hash !== '${FRAGMENT_TOKEN}') {
+									return { error: { code: 'otp_expired', status: 403 } };
+								}
+								consumed = true;
+								return { data: { user: { id: '${USER.id}' } }, error: null };
+							},
+							updateUser: async () => ({ error: null }),
+							signOut: async () => ({ error: null }),
 							getUser: async () => ({ data: { user: null }, error: null }),
 							getSession: async () => ({ data: { session: null }, error: null })
 						} };
@@ -181,6 +192,61 @@ async function heading(page: Page) {
 	await expect.poll(() => page.getByText('Verifierar länk…').count(), { timeout: 10_000 }).toBe(0);
 	return (await page.locator('h1').first().textContent())?.trim();
 }
+
+it('fragmentet når endast POST-kroppen efter ett aktivt val, även i en ny kontext', async () => {
+	const url = base + '/aterstall-losenord#token_hash=' + FRAGMENT_TOKEN + '&type=recovery';
+	const preview = await browser.newContext({ javaScriptEnabled: false });
+	const previewPage = await preview.newPage();
+	const previewResponse = await previewPage.goto(url);
+	expect(previewResponse?.url()).toBe(base + '/aterstall-losenord');
+	expect(await previewResponse?.text()).not.toContain(FRAGMENT_TOKEN);
+	expect(await previewPage.locator('form').count()).toBe(0);
+	await preview.close();
+
+	for (const expected of ['Lösenordet är uppdaterat', 'Länken har gått ut']) {
+		const context = await newContext();
+		try {
+			const page = await context.newPage();
+			const sensitiveRequests: string[] = [];
+			const posts: string[] = [];
+			page.on('request', (request) => {
+				const headers = request.headers();
+				if (request.url().includes(FRAGMENT_TOKEN) || JSON.stringify(headers).includes(FRAGMENT_TOKEN)) {
+					sensitiveRequests.push('url or header');
+				}
+				if (request.postData()?.includes(FRAGMENT_TOKEN)) posts.push(request.method() + ' ' + request.url());
+			});
+			await page.goto(url);
+			await expect.poll(() => page.url(), { timeout: 10000 }).toBe(base + '/aterstall-losenord');
+			expect(await heading(page)).toBe('Välj nytt lösenord');
+			expect(await page.content()).not.toContain(FRAGMENT_TOKEN);
+			expect(posts).toEqual([]);
+			await page.locator('[name=password]').fill('Syntetiskt-lösenord-42');
+			await page.locator('[name=password2]').fill('Syntetiskt-lösenord-42');
+			const result = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('?/reset'));
+			await page.getByRole('button', { name: 'Spara nytt lösenord' }).click();
+			expect(await (await result).text()).not.toContain(FRAGMENT_TOKEN);
+			await expect.poll(() => heading(page)).toBe(expected);
+			expect(sensitiveRequests).toEqual([]);
+			expect(posts).toEqual(['POST ' + base + '/aterstall-losenord?/reset']);
+		} finally {
+			await context.close();
+		}
+	}
+}, 60_000);
+
+it('en gammal query-länk avvisas utan att rendera ett formulär', async () => {
+	const context = await newContext();
+	try {
+		const page = await context.newPage();
+		await page.goto(base + '/aterstall-losenord?token_hash=' + FRAGMENT_TOKEN + '&type=recovery');
+		await expect.poll(() => page.url(), { timeout: 10000 }).toBe(base + '/aterstall-losenord');
+		expect(await heading(page)).toBe('Länken kan inte användas');
+		expect(await page.locator('form').count()).toBe(0);
+	} finally {
+		await context.close();
+	}
+}, 40_000);
 
 describe('lösenordsåterställning (MP-01)', { timeout: 40_000 }, () => {
 	it('en giltig länk i samma webbläsare visar formuläret, växlar koden en gång och sparar lösenordet', async () => {

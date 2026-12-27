@@ -33,12 +33,10 @@ const resetLimiter = new RateLimiter(5 * 60 * 1000, 10);
 
 const RETRY_LATER = 'För många försök just nu. Vänta några minuter och försök igen.';
 
-// token_hash-länken läses på servern så att formuläret renderas även utan
-// JavaScript. Token verifieras först när formuläret skickas.
-export const load: PageServerLoad = ({ url }) => {
-	const tokenHash = url.searchParams.get('type') === 'recovery' ? url.searchParams.get('token_hash') : null;
-	return { tokenHash: isValidTokenHash(tokenHash) ? tokenHash : null };
-};
+// Gamla query-länkar får aldrig återges i siddata eller användas för återställning.
+export const load: PageServerLoad = ({ url }) => ({
+	legacyQuery: url.searchParams.has('token_hash')
+});
 
 export const actions: Actions = {
 	reset: async (event) => {
@@ -48,23 +46,22 @@ export const actions: Actions = {
 		const password = String(form.get('password') ?? '');
 		const confirmation = String(form.get('password2') ?? '');
 
-		// Token följer med svaret när den inte har förbrukats, så att formuläret
-		// fungerar igen även utan JavaScript (adressen saknar då token).
+		// Hemligheten stannar i formulärets POST-kropp och returneras aldrig i svaret.
 		const keepToken = isValidTokenHash(tokenHash) ? tokenHash : null;
 
 		// Lösenordet kontrolleras innan token förbrukas.
 		const problem = checkNewPassword(password, confirmation);
-		if (problem) return fail(400, { phase: 'form' as const, message: NEW_PASSWORD_MESSAGES[problem], tokenHash: keepToken });
+		if (problem) return fail(400, { phase: 'form' as const, message: NEW_PASSWORD_MESSAGES[problem] });
 
 		if (resetLimiter.consume(`ip:${resolveClientAddress(event)}`)) {
-			return fail(429, { phase: 'form' as const, message: RETRY_LATER, tokenHash: keepToken });
+			return fail(429, { phase: 'form' as const, message: RETRY_LATER });
 		}
 
 		// Ett tidigare försök i den här webbläsaren verifierade redan token. Det
 		// gäller bara om den aktuella sessionen tillhör samma konto.
 		let verified = false;
 		const verifiedId = cookies.get(VERIFIED_COOKIE);
-		if (verifiedId && UUID_PATTERN.test(verifiedId)) {
+		if (tokenHash === null && verifiedId && UUID_PATTERN.test(verifiedId)) {
 			// getUser() kontrollerar sessionen mot Supabase. Dessutom måste sessionen
 			// ha skapats av en återställning eller engångskod nyligen, så att en vanlig
 			// inloggning aldrig räknas som behörighet att återställa.
@@ -81,7 +78,7 @@ export const actions: Actions = {
 			const { data, error } = await locals.supabase.auth.verifyOtp({ token_hash: keepToken, type: 'recovery' });
 			if (error) {
 				if (error.status === 429 || error.code === 'over_request_rate_limit') {
-					return fail(429, { phase: 'form' as const, message: RETRY_LATER, tokenHash: keepToken });
+					return fail(429, { phase: 'form' as const, message: RETRY_LATER });
 				}
 				return fail(400, { phase: verifyErrorState(error.code), message: null });
 			}
@@ -93,10 +90,10 @@ export const actions: Actions = {
 		const { error } = await locals.supabase.auth.updateUser({ password });
 		if (error) {
 			if (error.code === 'same_password') {
-				return fail(400, { phase: 'form' as const, message: 'Välj ett annat lösenord än ditt nuvarande.' });
+				return fail(400, { phase: 'form' as const, verified: true, message: 'Välj ett annat lösenord än ditt nuvarande.' });
 			}
 			if (error.code === 'weak_password') {
-				return fail(400, { phase: 'form' as const, message: 'Lösenordet är för svagt. Välj ett längre lösenord.' });
+				return fail(400, { phase: 'form' as const, verified: true, message: 'Lösenordet är för svagt. Välj ett längre lösenord.' });
 			}
 			if (error.code === 'session_not_found' || error.code === 'no_authorization' || isAuthSessionMissingError(error)) {
 				cookies.delete(VERIFIED_COOKIE, { path: VERIFIED_COOKIE_OPTIONS.path });
@@ -104,6 +101,7 @@ export const actions: Actions = {
 			}
 			return fail(400, {
 				phase: 'form' as const,
+				verified: true,
 				message: 'Kunde inte spara lösenordet. Försök igen eller begär ett nytt mail.'
 			});
 		}
