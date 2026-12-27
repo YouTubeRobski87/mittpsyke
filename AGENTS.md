@@ -53,6 +53,7 @@ MittPsyke är en svensk mental-wellbeing-plattform där användare kan få AI-ba
 - När juridisk precision krävs: länka till integritetspolicy/ansvarssidor i stället för att överförenkla.
 - Anta inte hur data lagras eller delas utan att kontrollera koden först.
 - Ändra inte integritetsrelaterad copy utan att verifiera faktisk implementation.
+- Lösenordsåterställningen (`/aterstall-losenord`) är en privat sida: ingen analys, `no-referrer`, `no-store`. Ett återförsök utan token kräver samma konto och en färsk återställningssession. Se `docs/auth/aterstallning-token-hash.md` innan flödet ändras.
 
 ## AI-regler
 - Ny eller ändrad AI-produktlogik ska använda det gemensamma serverlagret i `src/lib/server/ai/`; inga direkta provider-SDK-anrop från routes eller komponenter.

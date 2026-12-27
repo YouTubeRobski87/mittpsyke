@@ -33,9 +33,13 @@ E-postmallen pekar på sidan med en `token_hash`:
 - Avvisar Supabase lösenordet efter verifieringen (till exempel för svagt) sätts
   en kortlivad HttpOnly-kaka (`mittpsyke_recovery_verified`, 10 minuter, bara
   för `/aterstall-losenord`) med kontots id. Nästa försök sparar utan ny token
-  **bara om den aktuella sessionen tillhör samma konto**; annars tas kakan bort och
-  token i formuläret verifieras på nytt. Kakan ger ingen egen behörighet. Den
-  räknas som nödvändig kaka (inloggning och säkerhet).
+  bara om **båda** villkoren gäller: den aktuella sessionen tillhör samma konto
+  (`getUser()`, kontrollerat mot Supabase), och sessionen skapades av en
+  återställning eller engångskod (`amr` = `otp` eller `recovery`) för högst tio
+  minuter sedan. En vanlig inloggning med lösenord eller OAuth räknas alltså aldrig
+  som behörighet att återställa. Annars tas kakan bort och token i formuläret
+  verifieras på nytt. Kakan ger ingen egen behörighet. Den räknas som nödvändig
+  kaka (inloggning och säkerhet).
 - En egen gräns (10 försök per 5 minuter och klientadress) skyddar Supabases
   gemensamma gräns för `/verify`, eftersom alla verifieringar nu kommer från
   serverns adress. Supabases egen spärr (`over_request_rate_limit`) visas som
@@ -104,7 +108,7 @@ Konsekvenser om inställningen ändras:
 
 | Ställe | Resultat | Hur det är kontrollerat |
 | --- | --- | --- |
-| GA4 och Rampify | Laddas aldrig på `/aterstall-losenord`, inte heller med samtycke | `analytics-boundary.ts` räknar sidan som privat; CSP utan analysvärdar (test i `hooks-cache-unit.test.ts`); inga externa anrop i sidtesterna |
+| GA4 och Rampify | Laddas aldrig på `/aterstall-losenord`, inte heller med samtycke. I produktion är GA4 dessutom avstängt helt | `analytics-boundary.ts` räknar sidan som privat; CSP utan analysvärdar (test i `hooks-cache-unit.test.ts`); inga externa anrop i sidtesterna; produktionen avläst, se avsnittet GA4 och Rampify i produktion |
 | Render | Begärandeloggen sparar bara sökvägen, inte frågesträngen. Token finns alltid i den första GET-begäran till Render | Avläst i Render: tidigare besök med `?error_code=` loggades som `/aterstall-losenord` |
 | Serverloggar | Appen loggar ingen adress med frågesträng; ingen extern felrapportering | Kodgenomgång (`hooks.server.ts`, ingen `handleError`, inget Sentry) |
 | Referrer | `Referrer-Policy: no-referrer` på sidan | Hooken och sidtest 1 |
@@ -240,6 +244,52 @@ så att Supabase skulle avvisa lösenordet; den återställdes till 6 efteråt.
 Fall 8 och 11 följer av hur sidan är byggd och är kontrollerade mot både attrappen
 och den riktiga tjänsten. Inga anrop gick från sidan till andra värdar än MittPsyke
 själv.
+
+## Den kontobundna kakan mot riktig Supabase (2026-12-27)
+
+Mot det isolerade testprojektet, med MittPsykes byggda sida (commit `85c97aa8`) och
+syntetiska konton. Minsta lösenordslängd sattes tillfälligt till 24 för att få
+Supabase att avvisa lösenord efter verifieringen, och återställdes sedan till 6.
+Skript: `b1real.mjs` (utanför repot).
+
+| Fall | Resultat |
+| --- | --- |
+| R3 Legitimt återförsök: lösenordet avvisas av Supabase, kakan sätts för kontot, nytt lösenord utan ny token | Godkänt. "Lösenordet är uppdaterat", kakan borttagen, inloggning med det nya lösenordet fungerar |
+| R1 Kontots kaka finns kvar, men webbläsarens session byts till ett annat konto (B) | Godkänt. Kakan godtogs inte och togs bort; den förbrukade token i formuläret gav "Länken har gått ut". B:s lösenord ändrades inte |
+| R2 Vanlig lösenordsinloggning (`amr` = `password`) och en kaka med samma kontos id, formuläret skickat utan token | Godkänt. Svaret blev "Länken kan inte användas", kakan togs bort, det gamla lösenordet fungerar fortfarande och det försökta fungerar inte |
+
+Fall R2 täcker också en kaka som någon har satt själv: kakan räcker inte utan en
+färsk återställningssession. Enhetstester för samma regler finns i
+`token-hash-action.test.ts` ("vanlig inloggning ger ingen återställningsbehörighet").
+
+## GA4 och Rampify i produktion (avläst 2026-12-27)
+
+Skrivskyddad kontroll av `https://mittpsyke.se` (live `ee45b678`, före #295) i en ny
+webbläsarprofil utan inloggning. Inga statistikinställningar ändrades. Webbläsaren
+registrerade alla försök att nå Google- eller Rampify-värdar, även blockerade.
+
+| Steg | gtag laddad | Rampify | Anrop till analysvärdar |
+| --- | --- | --- | --- |
+| Publik sida (`/guider`) före samtycke | Nej | Nej | Inga |
+| Efter "Acceptera analys" | Nej | Nej | Inga |
+| Klientnavigering publik → publik | Nej | Nej | Inga |
+| Privat sida (`/login`) | Nej | Nej | Inga |
+| `/aterstall-losenord?token_hash=…` | Nej | Nej | Inga |
+| Privat → publik | Nej | Nej | Inga |
+| Efter återkallat samtycke ("Bara nödvändiga") | Nej | Nej | Inga |
+
+Inga analyskakor (`_ga*`) sattes. Ingen samtyckesruta visas automatiskt; valet görs
+via "Cookieinställningar". Slutsats: GA4 är **inte** aktivt i produktion, inte heller
+efter samtycke, eftersom `PUBLIC_GA_MEASUREMENT_ID` inte är satt i Render
+(`ANALYTICS_ENABLED` är falskt). Ett tidigare påstående i arbetet om att GA4 var aktivt
+efter samtycke var fel och byggde på koden, inte på produktionen. Rampify-skript
+finns inte i produktionens sidor. Det inaktiva verifieringsfältet för Google körs
+aldrig. Inga autentiseringsuppgifter eller känsliga parametrar kan alltså ha
+skickats till någon av tjänsterna.
+
+Om GA4 återaktiveras (kräver separat godkännande) gäller kodens skydd: privata sidor,
+där `/aterstall-losenord` ingår, laddar aldrig analys och har CSP utan analysvärdar.
+Det bör då kontrolleras på nytt i produktion.
 
 ## Releaseplan (kräver Robbans uttryckliga godkännande)
 
