@@ -132,3 +132,30 @@ export const NEW_PASSWORD_MESSAGES: Record<Exclude<NewPasswordProblem, null>, st
 export function verifyErrorState(code: string | null | undefined): RecoveryLinkState {
 	return code && EXPIRED_CODES.has(code) ? 'expired' : 'unusable';
 }
+
+/**
+ * Sant om sessionen skapades med en återställning eller engångskod (metoden
+ * `recovery` eller `otp` i token) inom `maxAgeSeconds`. Används för att en vanlig
+ * inloggningssession aldrig ska räknas som behörighet att återställa lösenordet.
+ */
+export function isRecentRecoveryLikeSession(
+	accessToken: string | null | undefined,
+	maxAgeSeconds: number,
+	nowSeconds = Math.floor(Date.now() / 1000)
+): boolean {
+	const payload = accessToken?.split('.')[1];
+	if (!payload) return false;
+	try {
+		const claims: unknown = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+		const amr = claims && typeof claims === 'object' && 'amr' in claims ? (claims as { amr: unknown }).amr : null;
+		if (!Array.isArray(amr)) return false;
+		return amr.some((entry: unknown) => {
+			if (!entry || typeof entry !== 'object') return false;
+			const { method, timestamp } = entry as { method?: unknown; timestamp?: unknown };
+			return (method === 'otp' || method === 'recovery') &&
+				typeof timestamp === 'number' && nowSeconds - timestamp <= maxAgeSeconds && timestamp <= nowSeconds + 60;
+		});
+	} catch {
+		return false;
+	}
+}

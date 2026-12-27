@@ -6,6 +6,7 @@ import type { Actions, PageServerLoad } from './$types';
 import {
 	NEW_PASSWORD_MESSAGES,
 	checkNewPassword,
+	isRecentRecoveryLikeSession,
 	isValidTokenHash,
 	verifyErrorState
 } from '$lib/password-recovery';
@@ -64,8 +65,14 @@ export const actions: Actions = {
 		let verified = false;
 		const verifiedId = cookies.get(VERIFIED_COOKIE);
 		if (verifiedId && UUID_PATTERN.test(verifiedId)) {
+			// getUser() kontrollerar sessionen mot Supabase. Dessutom måste sessionen
+			// ha skapats av en återställning eller engångskod nyligen, så att en vanlig
+			// inloggning aldrig räknas som behörighet att återställa.
 			const { data } = await locals.supabase.auth.getUser();
-			verified = data.user?.id === verifiedId;
+			if (data.user?.id === verifiedId) {
+				const { data: sessionData } = await locals.supabase.auth.getSession();
+				verified = isRecentRecoveryLikeSession(sessionData.session?.access_token, VERIFIED_MAX_AGE_SECONDS);
+			}
 		}
 		if (verifiedId && !verified) cookies.delete(VERIFIED_COOKIE, { path: VERIFIED_COOKIE_OPTIONS.path });
 

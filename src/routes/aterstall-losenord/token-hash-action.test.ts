@@ -22,6 +22,8 @@ function makeEvent(opts: {
 	signOutError?: { code: string } | null;
 	verifyStatus?: number;
 	ip?: string;
+	sessionMethod?: string;
+	sessionAgeSeconds?: number;
 }) {
 	const form = new FormData();
 	if (opts.tokenHash !== null) form.set('token_hash', opts.tokenHash ?? TOKEN);
@@ -33,11 +35,14 @@ function makeEvent(opts: {
 		error: opts.verifyError ? { ...opts.verifyError, status: opts.verifyStatus ?? 403 } : null
 	}));
 	const getUser = vi.fn(async () => ({ data: { user: opts.sessionUserId ? { id: opts.sessionUserId } : null }, error: null }));
+	const iat = Math.floor(Date.now() / 1000) - (opts.sessionAgeSeconds ?? 30);
+	const claims = Buffer.from(JSON.stringify({ sub: opts.sessionUserId, amr: [{ method: opts.sessionMethod ?? 'otp', timestamp: iat }] })).toString('base64url');
+	const getSession = vi.fn(async () => ({ data: { session: opts.sessionUserId ? { access_token: `e30.${claims}.sig` } : null }, error: null }));
 	const signOut = vi.fn(async () => ({ error: opts.signOutError ?? null }));
 	const updateUser = vi.fn(async () => ({ data: {}, error: opts.updateError ?? null }));
 	const event = {
 		request: new Request('https://mittpsyke.se/aterstall-losenord?/reset', { method: 'POST', body: form }),
-		locals: { supabase: { auth: { verifyOtp, updateUser, signOut, getUser } } },
+		locals: { supabase: { auth: { verifyOtp, updateUser, signOut, getUser, getSession } } },
 		getClientAddress: () => opts.ip ?? `10.0.0.${Math.floor(Math.random() * 250)}`,
 		cookies: {
 			getAll: () => [...jar.keys()].map((name) => ({ name, value: jar.get(name) ?? '' })),
@@ -218,5 +223,23 @@ describe('token_hash-länk: granskningsfynd i #295', () => {
 	it('same_password förklaras som nuvarande lösenord', async () => {
 		const { value } = await run({ updateError: { code: 'same_password' } });
 		expect(value.message).toBe('Välj ett annat lösenord än ditt nuvarande.');
+	});
+});
+
+describe('token_hash-länk: vanlig inloggning ger ingen återställningsbehörighet', () => {
+	it('en lösenordssession med egen kaka kan inte spara utan token', async () => {
+		const { value, updateUser } = await run({ verifiedCookie: USER_B, sessionUserId: USER_B, sessionMethod: 'password', tokenHash: null });
+		expect(updateUser).not.toHaveBeenCalled();
+		expect(value.phase).toBe('unusable');
+	});
+
+	it('en gammal återställningssession räknas inte', async () => {
+		const { updateUser } = await run({ verifiedCookie: USER_A, sessionUserId: USER_A, sessionAgeSeconds: 3600, tokenHash: null });
+		expect(updateUser).not.toHaveBeenCalled();
+	});
+
+	it('en Google-session räknas inte', async () => {
+		const { updateUser } = await run({ verifiedCookie: USER_A, sessionUserId: USER_A, sessionMethod: 'oauth', tokenHash: null });
+		expect(updateUser).not.toHaveBeenCalled();
 	});
 });
