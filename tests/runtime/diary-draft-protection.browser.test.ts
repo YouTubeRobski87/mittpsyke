@@ -572,17 +572,20 @@ it.each([
 	}
 }, 90000);
 
-it('skickar inloggade från startsidan till Min sida och vidare till dagboken utan att visa text', async () => {
+it('låter inloggade stanna på startsidan och gå vidare via Min sida till dagboken utan att visa text', async () => {
 	await evaluate("document.cookie = 'test-signed-out=no; path=/'; document.cookie = 'test-entry=yes; path=/'");
 	for (const width of [320, 390, 1440]) {
 		await cdp('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: width < 600 });
-		// Beslut 2026-12-25: inloggade på / omdirigeras till Min sida, så go()
-		// (som väntar på exakt samma adress) används inte här.
+		// Beslut 2026-12-27: inloggade stannar på startsidan (ingen omdirigering)
+		// och går vidare till Min sida själva. Startsidan visar ingen dagbokstext.
+		await go('/');
+		await until(() => evaluate("window.testHydrated && location.pathname === '/'"), 'startsidan för inloggad');
+		expect(await bodyIncludes('Syntetisk anteckning')).toBe(false);
 		const previousDocument = await evaluate<number>('performance.timeOrigin');
 		allowTestSetupNavigation = true;
 		try {
-			await cdp('Page.navigate', { url: base + '/' });
-			await until(() => evaluate(`location.pathname === '/dashboard' && performance.timeOrigin !== ${previousDocument}`), 'redirect to Min sida');
+			await cdp('Page.navigate', { url: base + '/dashboard' });
+			await until(() => evaluate(`location.pathname === '/dashboard' && performance.timeOrigin !== ${previousDocument}`), 'Min sida');
 		} finally {
 			allowTestSetupNavigation = false;
 		}
