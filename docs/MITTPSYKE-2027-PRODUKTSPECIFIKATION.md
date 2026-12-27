@@ -152,10 +152,11 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 
 ### Inloggad header
 
-- MittPsyke-logotyp – länkar till Min sida (`/dashboard`) för inloggade.
+- MittPsyke-logotyp – länkar till den publika startsidan (`/`), även för inloggade (beslut 2026-12-27).
 - Min sida.
 - **Akut hjälp** – alltid synlig textetikett.
-- Hamburgermeny – innehåller exakt: Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd, Artiklar.
+- Hamburgermeny – innehåller exakt, i ordning: Startsidan, Min sida, Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd, Artiklar (beslut 2026-12-27). Samma meny på desktop och mobil. Aktuell sida markeras.
+- Menyn öppnas som en flytande panel högerställd under menyknappen, ovanpå innehållet, utan att flytta sidan. Knappen visar ett kryss när menyn är öppen. Menyn stängs med Escape (fokus tillbaka till knappen), vid klick utanför och när en länk väljs.
 - Profilmeny – inställningar och kontohantering.
 
 ### Inga dubblerade navigationssystem
@@ -164,18 +165,17 @@ Följ bilden för: marinblå bakgrund, mjuka blå kort, diskreta linjeikoner, ty
 
 ### Responsivt
 
-- 320–375 px: texten "Min sida" döljs; logotypen länkar dit.
+- 320–375 px: texten "Min sida" döljs; Min sida nås via menyn.
 - Akut hjälp behåller alltid synlig text.
 - Klickytor minst 44 × 44 px.
 - Ingen horisontell overflow vid 320 px.
 
 ### Startsidan för inloggade
 
-**Beslut 2026-12-25:** inloggade som besöker `/` omdirigeras till `/dashboard` (Min sida).
+**Beslut 2026-12-27:** inloggade som besöker `/` ser den publika startsidan och förblir inloggade. Det ersätter beslutet 2026-12-25 om att omdirigera inloggade till `/dashboard`.
 
-- Tillfällig, sessionsberoende omdirigering (HTTP 302), aldrig 301/308.
-- Utloggade, gäster (anonyma sessioner) och utgångna sessioner får den publika startsidan.
-- `/dashboard` skickar utloggade till `/login?redirect=/dashboard`, aldrig tillbaka till `/`, så ingen loop uppstår.
+- Alla, inloggade som utloggade, gäster och utgångna sessioner, får den publika startsidan.
+- `/dashboard` skickar utloggade till `/login?redirect=/dashboard`, aldrig tillbaka till `/`.
 - `/` svarar redan med `cache-control: private, no-store` och `Vary: Cookie, Authorization` (`src/hooks.server.ts`).
 - Publik SEO, gästfunktioner och direkta länkar påverkas inte; `?post=`-omdirigeringen till bloggen gäller fortfarande.
 
