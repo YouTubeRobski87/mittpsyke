@@ -278,7 +278,13 @@ export const securityHeaders: Handle = async ({ event, resolve }) => {
 	response.headers.set('X-Content-Type-Options', 'nosniff')
 
 	// Referrer-Policy
-	response.headers.set('Referrer-Policy', blockAnalytics ? 'strict-origin' : 'strict-origin-when-cross-origin')
+	// Återställningssidan kan ha en engångstoken i adressen: ingen referrer alls.
+	response.headers.set(
+		'Referrer-Policy',
+		/^\/aterstall-losenord(?:\/|$)/.test(event.url.pathname)
+			? 'no-referrer'
+			: blockAnalytics ? 'strict-origin' : 'strict-origin-when-cross-origin'
+	)
 
 	// Permissions-Policy
 	// camera + microphone tillåts för egen origin (self) — krävs för videodagboken.

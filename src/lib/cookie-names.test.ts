@@ -19,7 +19,12 @@ const names = serverFiles().flatMap((file) =>
 
 describe('kaknamn', () => {
 	it('hittar de kakor som servern sätter', () => {
-		expect(names.sort()).toEqual(['mittpsyke-angst-variant', 'mittpsyke_chat_consent', 'mittpsyke_sign_up_completed']);
+		expect(names.sort()).toEqual([
+			'mittpsyke-angst-variant',
+			'mittpsyke_chat_consent',
+			'mittpsyke_recovery_verified',
+			'mittpsyke_sign_up_completed'
+		]);
 	});
 
 	it.each(names)('%s godtas av kakbiblioteket', (name) => {
