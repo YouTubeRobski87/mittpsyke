@@ -32,6 +32,9 @@ const sectionOf = (id: string) => {
 describe('Startsidans P2-struktur', () => {
 	it('har sektionerna i den nya ordningen', () => {
 		expect(h2s).toEqual([
+			// Valkorten i heron (beslut 2026-12-27).
+			'Din dagbok',
+			'Samtalsstöd med AI',
 			'Så här kan din återblick se ut efter en månad',
 			'Så fungerar dagboken',
 			'En lugn plats att komma tillbaka till',
@@ -165,8 +168,12 @@ describe('Startsidans P2-struktur', () => {
 	it('behåller P1 i heron', () => {
 		const hero = sectionOf('hero-title');
 		expect(hero).not.toContain('class="eyebrow"');
-		expect(hero.match(/class="cta-primary"/g)).toHaveLength(1);
-		expect(hero).toContain('<a class="cta-secondary" href="/chat" aria-describedby="hero-chat-info">Chatta med AI</a>');
+		expect(hero.match(/class="cta-primary[\s"]/g)).toHaveLength(1);
+		expect(hero).toContain('<a class="cta-secondary hero-card-button" href="/chat" aria-describedby="hero-chat-info">Chatta med AI</a>');
+		// Informationen om databehandling står synlig i kortet, inte i en hopfälld del.
+		expect(hero).toContain('Så behandlas dina meddelanden');
+		expect(hero).not.toMatch(/<details[^>]*>[\s\S]*?hero-chat-info/);
+		expect(hero).toContain('Du chattar med en AI, inte en människa.');
 		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
 		// Gästchatten lämnar webbläsaren. Överföring och sparad historik beskrivs separat.
 		expect(hero).toContain(dataflowCopy.guestChat.aiTransfer);
