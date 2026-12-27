@@ -160,8 +160,8 @@
 <SEO canonical={`https://mittpsyke.se${$page.url.pathname}`} />
 
 <SeoHead
-	title={`${data.tool.title} | Övningar | MittPsyke`}
-	description={data.tool.description}
+	title={data.tool.seoTitle ?? `${data.tool.title} | Övningar | MittPsyke`}
+	description={data.tool.seoDescription ?? data.tool.description}
 	canonical={`https://mittpsyke.se${$page.url.pathname}`}
 />
 <div class="container tool-page">

@@ -3,6 +3,8 @@ type: article
 title: Överstimulerad – vad betyder det och varför händer det?
 description: Känn igen tecknen på att du är överstimulerad, vad som brukar ligga
   bakom och vad du kan göra i stunden för att hjälpa hjärnan att varva ner.
+seoTitle: "Överstimulerad: vad det betyder och hur du varvar ner"
+seoDescription: "Att vara överstimulerad betyder att hjärnan har fått fler intryck än den hinner bearbeta. Om vanliga tecken, orsaker och hur du kan varva ner."
 image: /uploads/varfor-blir-man-overstimulerad.png
 imageAlt: En person tar en lugn paus från en miljö med många ljud och intryck.
 date: 2026-07-26

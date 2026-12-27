@@ -58,6 +58,9 @@ function getReferenceFromText(value: string) {
 const articleSchema = z.object({
 	title: z.preprocess((value) => getOptionalString(value, DEFAULT_ARTICLE_TITLE), z.string()),
 	description: z.preprocess((value) => getOptionalString(value), z.string()),
+	// Valfri titel och beskrivning för sökresultatet. Rubriken och ingressen på sidan ändras inte.
+	seoTitle: z.preprocess((value) => getOptionalString(value) || undefined, z.string().optional()),
+	seoDescription: z.preprocess((value) => getOptionalString(value) || undefined, z.string().optional()),
 	image: z.preprocess((value) => getOptionalString(value) || undefined, z.string().optional()),
 	imageAlt: z.preprocess((value) => getOptionalString(value) || undefined, z.string().optional()),
 	date: z.preprocess(getOptionalDate, z.date().nullable()),

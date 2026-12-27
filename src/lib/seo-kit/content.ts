@@ -2224,6 +2224,9 @@ Du behöver inte ha nått botten för att det ska vara okej att be om hjälp.`,
 		nextStepTool: 'grounding',
 		title: 'Tomhetskänsla – när inget riktigt känns',
 		description: 'Om känslan av inre tomhet, vad som kan ligga bakom och hur du kan börja hitta tillbaka till dig själv.',
+		seoTitle: 'Tomhetskänsla – vad beror den på och går den över? | MittPsyke',
+		seoDescription:
+			'Känner du dig tom inombords? Om vad tomhetskänsla är, vad den kan bero på, om den går över och små steg att ta när inget riktigt känns.',
 		updatedAt: '2026-03-14',
 		sources: [
 			{ label: 'Ensamhet – 1177 Vårdguiden', url: 'https://www.1177.se/liv--halsa/psykisk-halsa/ensamhet/' },

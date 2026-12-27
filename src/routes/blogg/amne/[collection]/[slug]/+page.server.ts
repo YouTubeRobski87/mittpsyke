@@ -16,8 +16,8 @@ export const load: PageServerLoad = ({ params }) => {
 	if (!article || article.preserveBlogUrl) throw error(404, 'Artikeln kunde inte hittas.');
 
 	return {
-		title: article.title,
-		description: article.description,
+		title: article.seoTitle ?? article.title,
+		description: article.seoDescription ?? article.description,
 		ogType: 'article',
 		ogImage: article.image
 			? new URL(article.image, 'https://mittpsyke.se').toString()
