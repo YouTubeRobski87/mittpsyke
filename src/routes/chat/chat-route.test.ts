@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PAGE_NAMES, pageHref } from '$lib/navigation/page-names';
 import { resolveChatCategory, resolveChatSlug } from '$lib/data/chat-slugs';
 import { getChatTopic, sanitizeChatMessages } from '$lib/state/chat-memory';
 
@@ -40,10 +41,13 @@ describe('direkt ingång till den befintliga chatten', () => {
 		// Gästens desktop- och mobilmeny har Chatta med AI. Inloggade når chatten
 		// som Samtalsstöd med AI i menyn och på Min sida.
 		expect(layout.match(/\{ href: '\/chat', label: 'Chatta med AI' \}/g)).toHaveLength(2);
-		expect(layout.match(/\{ href: '\/chat', label: 'Samtalsstöd med AI' \}/g)).toHaveLength(1);
+		// Inloggad meny: namn och länk från den centrala route-mappningen.
+		expect(layout.match(/navItem\(PAGE_NAMES\.chat\)/g)).toHaveLength(1);
+		expect(pageHref(PAGE_NAMES.chat)).toBe('/chat');
+		expect(PAGE_NAMES.chat).toBe('Samtalsstöd med AI');
 		expect(layout).toContain("page.url.pathname === '/chat' || page.url.pathname.startsWith('/chat/')");
 		expect(read('../ai-samtalsstod-online/+page.svelte')).toContain('href="/chat"');
-		expect(read('../dashboard/+page.svelte')).toContain("href: '/chat', title: 'Samtalsstöd med AI'");
+		expect(read('../dashboard/+page.svelte')).toContain('href: pageHref(PAGE_NAMES.chat), title: PAGE_NAMES.chat');
 	});
 
 	it('bevarar historikval och kontrollerar ägare innan explicit historik läses', () => {
@@ -247,10 +251,10 @@ describe('direkt ingång till den befintliga chatten', () => {
 		);
 		expect(quickNav).not.toContain('/chat');
 
-		for (const [list, label] of [['mobileGuestPrimaryNavItems', 'Chatta med AI'], ['signedInMenuItems', 'Samtalsstöd med AI']]) {
-			const start = layout.indexOf(`const ${list}: NavItem[] = [`);
-			expect(layout.slice(start, layout.indexOf('];', start))).toContain(`{ href: '/chat', label: '${label}' }`);
-		}
+		const guestStart = layout.indexOf('const mobileGuestPrimaryNavItems: NavItem[] = [');
+		expect(layout.slice(guestStart, layout.indexOf('];', guestStart))).toContain("{ href: '/chat', label: 'Chatta med AI' }");
+		const signedInStart = layout.indexOf('const signedInMenuItems: NavItem[] = [');
+		expect(layout.slice(signedInStart, layout.indexOf('];', signedInStart))).toContain('navItem(PAGE_NAMES.chat)');
 	});
 
 	it('låter ämnessidornas chatt-CTA öppna ämnets eget spår', () => {
