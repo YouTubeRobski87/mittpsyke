@@ -90,9 +90,55 @@ Förslag, i den här ordningen, var för sig med godkännande:
 Den här PR:en höjer inte kravet. Den samlar bara gränserna i
 `src/lib/password-recovery.ts` så att höjningen blir en ändring på ett ställe.
 
-## Test i isolerad miljö (inte gjort)
+## Verifiering mot riktig Supabase Auth (2026-12-27)
 
-Kräver en godkänd testmiljö (se slutrapporten). Plan: syntetiskt konto, mallen
-ovan, Email OTP Expiration 3 600 s, och testfallen giltig länk, länk öppnad efter
-mer än fem minuter, länk i annan webbläsare, använd länk, utgången länk, för
-kort lösenord och lösenordet avvisat av Supabase.
+Miljö: ett tomt testprojekt i gratisorganisationen "MittPsyke Test", på ett separat
+Supabase-konto utan koppling till produktionen. Supabase Auth v2.200.0, samma
+supabase-js som MittPsyke (2.98.0). Tre syntetiska konton på den reserverade
+domänen example.com med slumpade lösenord som ingen känner till. Inga mejl skickades
+och inga produktionsdata eller produktionsnycklar användes. Testerna kördes från en
+neutral webbsida med projektets publika nyckel. Projektet pausades efteråt.
+
+Supabase Auth avvisar adresser utan riktig e-postdomän ("email_address_invalid"),
+så mejlsteget simulerades. Ett testverktyg i testprojektets databas gör exakt de
+ändringar som Supabase Auth gör när återställningsmejlet skickas (källkod
+`sendPasswordRecovery` och `recover`): `recovery_token`, `recovery_sent_at`, en
+rad i `one_time_tokens` och, för PKCE, ett `flow_state` med kodutmaningen.
+Länkarna öppnades sedan mot Supabase Auths riktiga `/verify`- och `/token`-gränssnitt.
+
+| Fall | Flöde | Resultat |
+| --- | --- | --- |
+| Giltig länk, direkt | PKCE (dagens mall) | Kod utbytt, session med metoden `recovery`, lösenordet sparat |
+| Samma länk igen | PKCE | Omdirigering med `error_code=otp_expired` (query och fragment) |
+| Länk öppnad efter 6 minuter | PKCE | `flow_state_expired` (422) vid kodutbytet |
+| Annan webbläsare utan egen begäran | PKCE | `pkce_code_verifier_not_found` i klienten, når aldrig servern |
+| Annan webbläsare med egen begäran | PKCE | `bad_code_verifier` (400) |
+| Giltig länk, direkt | token_hash (#295) | Verifierad, session med metoden `otp`, lösenordet sparat |
+| Samma länk igen | token_hash | `otp_expired` (403) |
+| Länk öppnad efter 10 minuter | token_hash | Verifierad och lösenordet sparat |
+| Länk öppnad efter 61 minuter | token_hash | `otp_expired` (403), giltigheten är 3 600 s |
+| Annan webbläsare | token_hash | Fungerar; ingen lagrad verifierare behövs |
+| "Require current password" påslaget | token_hash | Lösenordet sparades ändå, även med felaktigt angivet nuvarande lösenord. v2.200.0 tillämpade inte inställningen i testet. |
+
+Slutsatser:
+
+- **Femminutersgränsen och kravet på samma webbläsare är bekräftade** mot riktig
+  Supabase Auth. Det förklarar att återställningar inte har slutförts i produktion.
+- **token_hash-flödet fungerar** för giltiga, sena (10 minuter) och andra
+  webbläsare, och avvisar använda och utgångna länkar.
+- Felkoderna som sidan hanterar (`otp_expired`, `flow_state_expired`,
+  `pkce_code_verifier_not_found`, `bad_code_verifier`) stämmer med dem som
+  Supabase Auth faktiskt skickar. PKCE-sessionen har metoden `recovery`, som
+  #288 kräver; token_hash-sessionen har `otp`, som #295 inte förutsätter.
+- En använd token_hash-länk ger `otp_expired` och visas därför som "Länken har gått
+  ut", inte som "används redan". Supabase skiljer inte de två fallen åt.
+- "Require current password" påverkade inte flödet i v2.200.0. I nyare versioner av
+  källkoden gäller inställningen för sessioner som inte är återställningssessioner.
+  Sidan hanterar `current_password_required` med ett begripligt fel, men
+  inställningen bör vara avstängd i produktion så länge token_hash används.
+- Testet visade också att Supabase Auth skapar ett `flow_state` även när mejlet
+  inte kan skickas. Det förklarar en del av de kvarlämnade flödena i produktion.
+
+Inte verifierat: MittPsykes egen sida mot riktig Supabase. Arbetsmiljön når inte
+supabase.co. Sidans logik är testad med enhetstester och webbläsartester som
+använder samma felkoder och svar som ovan.
