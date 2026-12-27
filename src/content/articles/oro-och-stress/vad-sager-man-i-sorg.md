@@ -2,6 +2,8 @@
 type: article
 title: "Vad säger man till någon i sorg? Exempel på ord och sms"
 description: "Hitta exempel på vad du kan säga eller skriva när någon sörjer, och förslag på hur du kan höra av dig igen."
+seoTitle: "Vad säger man till någon som förlorat en närstående?"
+seoDescription: "Exempel på vad du kan säga eller skriva till någon som har förlorat en närstående – när ni ses, i sms och i kondoleanskort, och vad du kan undvika."
 image: "/uploads/soro-import/vad-sager-man-i-sorg.webp"
 date: "2026-05-31T20:46:05.379+00:00"
 author: MittPsyke-redaktionen

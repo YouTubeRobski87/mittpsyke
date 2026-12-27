@@ -50,6 +50,10 @@ export type Tool = {
 	slug: string;
 	title: string;
 	description: string;
+	/** Hel titel för sökresultatet. Sidans rubrik ändras inte. */
+	seoTitle?: string;
+	/** Beskrivning för sökresultatet. Ingressen på sidan ändras inte. */
+	seoDescription?: string;
 	purpose?: string;
 	steps?: string[];
 	reflections?: string[];
@@ -369,6 +373,9 @@ export const tools: Tool[] = [
 		slug: 'grounding-5-4-3-2-1',
 		title: 'Grounding 5-4-3-2-1',
 		description: 'Snabb övning för att landa i kroppen när stressen stiger.',
+		seoTitle: 'Grounding 5-4-3-2-1 – övningen steg för steg | MittPsyke',
+		seoDescription:
+			'En enkel groundingövning på under två minuter: 5 saker du ser, 4 du känner, 3 du hör, 2 du luktar och 1 du smakar. Så gör du steg för steg.',
 		purpose: 'Den här tekniken hjälper dig att flytta fokus från oroliga tankar till vad som faktiskt finns runt dig just nu. Den tar under 2 minuter och fungerar var du än befinner dig.',
 		steps: [
 			'Ta ett djupt andetag och tillåt dig att sakta ned. Du behöver inte förändra hur du mår – bara observera.',

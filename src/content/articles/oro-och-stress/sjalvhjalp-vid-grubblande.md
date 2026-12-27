@@ -2,6 +2,8 @@
 type: article
 title: "Självhjälp vid grubblande som faktiskt hjälper"
 description: "Självhjälp vid grubblande kan minska stress och ge mer lugn. Här får du enkla sätt att sortera tankar, skriva av dig och bryta ältande."
+seoTitle: "Grubblande – vad det är och vad du kan göra själv"
+seoDescription: "Grubblande är tankar som går runt utan att leda framåt. Om skillnaden mot problemlösning och enkla sätt att skriva av dig och ge grubblandet en ram."
 image: "/uploads/soro-import/sjalvhjalp-vid-grubblande.webp"
 date: "2026-05-15T01:18:30.526+00:00"
 author: MittPsyke-redaktionen

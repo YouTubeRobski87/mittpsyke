@@ -22,8 +22,9 @@ export const load = (({ params }) => {
 			? 'Vad innebär det att chatta anonymt utan konto? Här får du veta vad du bör tänka på, när det kan passa och hur du kommer igång i din egen takt.'
 			: localArticle.description;
 		return {
-			title,
-			description,
+			// Sökresultatets titel och beskrivning kan skilja sig från sidans rubrik och ingress.
+			title: localArticle.seoTitle ?? title,
+			description: localArticle.seoDescription ?? description,
 			canonical: canonicalUrl(url),
 			ogType: 'article',
 			ogImage: image ? canonicalUrl(image) : 'https://mittpsyke.se/og-image.png',
