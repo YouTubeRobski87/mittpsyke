@@ -4,6 +4,8 @@
 	import ProgressExamplePreview from '$lib/components/progress/ProgressExamplePreview.svelte';
 	import HomeRecommendations from '$lib/components/home/HomeRecommendations.svelte';
 	import { trackHomeCtaClick } from '$lib/analytics';
+	import { BookOpen, MessageCircle } from 'lucide-svelte';
+	import { PAGE_NAMES } from '$lib/navigation/page-names';
 	import type { PageData } from './$types';
 
 	let { data } = $props<{ data: PageData }>();
@@ -42,10 +44,17 @@
 					Skriv i dagboken eller chatta med AI utan konto.
 					Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
 				</p>
+				<!-- Två valkort (beslut 2026-12-27, Robbans konceptskiss): dagbok och chatt
+				     under varandra på mobil, bredvid varandra från 640 px. Samma kortdesign,
+				     ikon, rubrik och fullbreddsknapp med samma höjd. Informationen om
+				     databehandling står synlig i chattkortet och är inte hopfälld. -->
 				<div class="hero-actions">
-					<div class="hero-write-choice">
+					<article class="hero-card hero-write-choice" aria-labelledby="hero-write-title">
+						<BookOpen class="hero-card-icon" size={26} aria-hidden="true" />
+						<h2 id="hero-write-title" class="hero-card-title">Din dagbok</h2>
+						<p class="hero-card-text">Sätt ord på det som känns viktigt just nu.</p>
 						<a
-							class="cta-primary"
+							class="cta-primary hero-card-button"
 							href={ANONYMOUS_WRITE_DESTINATION}
 							onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}
 						>
@@ -54,21 +63,28 @@
 						<p class="cta-micro">
 							Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.
 						</p>
-					</div>
-					<div class="hero-chat-choice">
+					</article>
+					<article class="hero-card hero-chat-choice" aria-labelledby="hero-chat-title">
+						<MessageCircle class="hero-card-icon" size={26} aria-hidden="true" />
+						<h2 id="hero-chat-title" class="hero-card-title">{PAGE_NAMES.chat}</h2>
+						<p class="hero-card-text">Ett utrymme för att sätta ord på dina tankar.</p>
 						<a
-							class="cta-secondary"
+							class="cta-secondary hero-card-button"
 							href={ANONYMOUS_CHAT_DESTINATION}
 							aria-describedby="hero-chat-info"
 							onclick={() => trackHomeCta('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION)}
 						>
 							Chatta med AI
 						</a>
-						<p id="hero-chat-info" class="cta-micro">
-							{dataflowCopy.guestChat.aiTransfer} MittPsyke sparar ingen gästchatthistorik.
-							<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
-						</p>
-					</div>
+						<p class="cta-micro">Du chattar med en AI, inte en människa.</p>
+						<div class="hero-card-info">
+							<p class="hero-card-info-title">Så behandlas dina meddelanden</p>
+							<p id="hero-chat-info" class="cta-micro">
+								{dataflowCopy.guestChat.aiTransfer} MittPsyke sparar ingen gästchatthistorik.
+								<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
+							</p>
+						</div>
+					</article>
 				</div>
 			</div>
 
@@ -355,13 +371,6 @@
 		margin-top: 0;
 	}
 
-	.hero-actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: 0.5rem 1.1rem;
-		margin-top: 1.5rem;
-	}
 
 	.cta-primary,
 	.cta-secondary {
@@ -398,14 +407,112 @@
 		text-underline-offset: 3px;
 	}
 
-	.hero-write-choice,
-	.hero-chat-choice {
-		flex: 1 1 9rem;
-		min-width: 0;
+	/* ── Valkort i heron ── */
+	.hero-actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+		margin-top: 1.5rem;
 	}
 
-	.hero-chat-choice .cta-micro {
+	/* Mobil: flödesraden, löftet och stödraden avskiljs med en linje och
+	   centreras under korten, som i konceptskissen. */
+	@media (max-width: 639px) {
+		.hero-after {
+			padding-top: 1.4rem;
+			border-top: 1px solid var(--home-card-border-soft);
+			text-align: center;
+		}
+
+		.hero-after .partner-line {
+			margin-inline: auto;
+		}
+	}
+
+	.hero-card {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		min-width: 0;
+		padding: 1.25rem 1.15rem 1.2rem;
+		border: 1px solid var(--home-card-border-soft);
+		border-radius: 1.1rem;
+		background: var(--home-section-bg);
+	}
+
+	:global(.hero-card-icon) {
+		color: var(--home-primary-text);
+	}
+
+	.hero-card-title {
+		margin: 0.7rem 0 0;
+		font-family: var(--font-heading);
+		font-size: 1.3rem;
+		line-height: 1.25;
+		color: var(--home-text-strong);
+	}
+
+	.hero-card-text {
+		margin: 0.35rem 0 0;
+		color: var(--home-text-soft);
+		line-height: 1.5;
+	}
+
+	/* Fullbreddsknappar med samma höjd i båda korten. */
+	.hero-card-button {
+		width: 100%;
+		min-height: 48px;
+		margin-top: 1rem;
+		border-radius: 0.8rem;
+	}
+
+	.hero-card .cta-secondary {
+		padding: 0.7rem 1rem;
+		border: 1px solid var(--home-primary-text);
+		text-decoration: none;
+	}
+
+	.hero-card .cta-micro {
+		max-width: none;
+		margin: 0.7rem 0 0;
+	}
+
+	.hero-card-info {
+		margin-top: 0.8rem;
+		padding: 0.75rem 0.85rem;
+		border-radius: 0.7rem;
+		background: var(--home-dark-bg);
+	}
+
+	.hero-card-info-title {
 		margin: 0;
+		font-size: 0.86rem;
+		font-weight: 700;
+		color: var(--home-text-soft);
+	}
+
+	.hero-card-info .cta-micro {
+		margin-top: 0.3rem;
+	}
+
+	/* Från 640 px står korten bredvid varandra och får samma höjd, så att
+	   knapparna hamnar på samma linje. På desktop får korten mer bredd än
+	   ingressen (som behåller sin läsbredd). */
+	@media (min-width: 640px) {
+		.hero-actions {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: stretch;
+		}
+	}
+
+	@media (min-width: 900px) {
+		.hero-copy {
+			max-width: 58rem;
+		}
+
+		.hero-copy .lead {
+			max-width: 40rem;
+		}
 	}
 
 	/* Ligger under CTA-raden och ska läsas efter knappen, inte konkurrera med

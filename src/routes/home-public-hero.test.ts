@@ -24,7 +24,7 @@ describe('Den publika startsidans hero', () => {
 
 	it('låter den primära CTA:n börja skriva utan konto', () => {
 		expect(hero).toMatch(
-			/class="cta-primary"\s+href=\{ANONYMOUS_WRITE_DESTINATION\}\s+onclick=\{\(\) => trackHomeCta\('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION\)\}/
+			/class="cta-primary hero-card-button"\s+href=\{ANONYMOUS_WRITE_DESTINATION\}\s+onclick=\{\(\) => trackHomeCta\('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION\)\}/
 		);
 		expect(hero).toContain('Börja skriva');
 		expect(page).toContain("const ANONYMOUS_WRITE_DESTINATION = '/dagbok?action=new';");
@@ -33,7 +33,7 @@ describe('Den publika startsidans hero', () => {
 	it('låter den andra direkta vägen öppna den riktiga chatten utan mellanvy', () => {
 		expect(page).toContain("const ANONYMOUS_CHAT_DESTINATION = '/chat';");
 		expect(hero).toMatch(
-			/class="cta-secondary"\s+href=\{ANONYMOUS_CHAT_DESTINATION\}\s+aria-describedby="hero-chat-info"\s+onclick=\{\(\) => trackHomeCta\('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION\)\}/
+			/class="cta-secondary hero-card-button"\s+href=\{ANONYMOUS_CHAT_DESTINATION\}\s+aria-describedby="hero-chat-info"\s+onclick=\{\(\) => trackHomeCta\('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION\)\}/
 		);
 		expect(hero).toContain('Chatta med AI');
 		expect(hero).not.toContain('Se hur platsen lever');
