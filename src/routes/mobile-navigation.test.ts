@@ -85,12 +85,12 @@ describe('mobilmenyn för utloggade', () => {
 });
 
 describe('menyn för inloggade', () => {
-	// Produktspecifikation 2027, avsnitt 6: menyn innehåller exakt de fem
-	// huvudingångarna, samma som korten på Min sida.
-	it('innehåller exakt Min dagbok, Samtalsstöd med AI, Återblick, Hitta stöd och Artiklar', () => {
+	// Produktspecifikation 2027, avsnitt 6, med beslutet 2026-12-27: menyn börjar
+	// med Startsidan och Min sida och har sedan de fem huvudingångarna.
+	it('innehåller Startsidan, Min sida och de fem huvudingångarna i den ordningen', () => {
 		const items = navList('signedInMenuItems');
-		expect(labels(items)).toEqual(['Min dagbok', 'Samtalsstöd med AI', 'Återblick', 'Hitta stöd', 'Artiklar']);
-		expect(items.map((item) => item.href)).toEqual(['/dagbok/checkin', '/chat', '/framsteg', '/guider', '/blogg']);
+		expect(labels(items)).toEqual(['Startsidan', 'Min sida', 'Min dagbok', 'Samtalsstöd med AI', 'Återblick', 'Hitta stöd', 'Artiklar']);
+		expect(items.map((item) => item.href)).toEqual(['/', '/dashboard', '/dagbok/checkin', '/chat', '/framsteg', '/guider', '/blogg']);
 	});
 
 	it('renderar bara de fem ingångarna för inloggade', () => {
@@ -101,8 +101,26 @@ describe('menyn för inloggade', () => {
 	});
 
 	it('visar menyknappen för inloggade även på desktop', () => {
-		expect(layout).toContain("class=\"mobile-menu-button {currentUser ? '' : 'lg:hidden'}");
-		expect(layout).toContain("class=\"mobile-menu-panel {currentUser ? '' : 'lg:hidden'}");
+		expect(layout).toContain("class=\"mobile-menu-anchor {currentUser ? '' : 'lg:hidden'}\"");
+	});
+
+	it('öppnas som en flytande panel under knappen utan att flytta innehållet', () => {
+		const anchor = layout.slice(layout.indexOf('<div class="mobile-menu-anchor'));
+		// Panelen ligger direkt efter knappen, i samma förankring.
+		expect(anchor.indexOf('class="mobile-menu-button')).toBeLessThan(anchor.indexOf('<div id="mobile-menu"'));
+		const css = layout.slice(layout.indexOf('.mobile-menu-panel {'));
+		expect(css.slice(0, css.indexOf('}'))).toMatch(/position: absolute;[\s\S]*right: 0;/);
+		expect(layout).toMatch(/\.mobile-menu-anchor \{\s*position: relative;/);
+	});
+
+	it('visar ett kryss och etiketten Stäng meny när menyn är öppen', () => {
+		expect(layout).toContain("aria-label={mobileMenuOpen ? 'Stäng meny' : 'Öppna meny'}");
+		expect(layout).toMatch(/\{#if mobileMenuOpen\}\s*<X class="mobile-menu-icon"/);
+	});
+
+	it('stängs vid klick utanför menyn och knappen', () => {
+		expect(layout).toMatch(/mobileMenuRef\?\.contains\(target\) \|\| mobileMenuButtonRef\?\.contains\(target\)/);
+		expect(layout).toContain("document.addEventListener('pointerdown', onPointerDown);");
 	});
 
 	it('har inga dubbla mål', () => {
@@ -115,9 +133,10 @@ describe('menyn för inloggade', () => {
 });
 
 describe('inloggad header', () => {
-	it('har logotyp till Min sida, länken Min sida, Akut hjälp, menyn och profilmenyn', () => {
+	it('har logotyp till startsidan, länken Min sida, Akut hjälp, menyn och profilmenyn', () => {
 		expect(constants.get('MIN_SIDA_NAV_ITEM')).toEqual({ href: '/dashboard', label: 'Min sida' });
-		expect(layout).toContain("href={currentUser ? MIN_SIDA_NAV_ITEM.href : '/'}");
+		// Beslut 2026-12-27: logotypen leder alltid till den publika startsidan.
+		expect(layout).toMatch(/<a\s+href="\/"\s+class="brand-link/);
 		expect(layout).toMatch(/<nav class="signed-in-nav" aria-label="Din navigation">[\s\S]*?href=\{MIN_SIDA_NAV_ITEM\.href\}/);
 		expect(layout).toContain('<AkutHjalpPanel />');
 		expect(layout).toContain('aria-label="Öppna profilmeny"');
@@ -153,7 +172,7 @@ describe('inga dubbla vägar och få toppnivålänkar', () => {
 
 	it('har högst fem huvudvägar och lägger det övriga läsbara indraget under Läs', () => {
 		expect(navList('mobileGuestPrimaryNavItems')).toHaveLength(5);
-		expect(navList('signedInMenuItems')).toHaveLength(5);
+		expect(navList('signedInMenuItems')).toHaveLength(7);
 		expect(labels(navList('mobileReadSubNavItems'))).toEqual(['Artiklar', 'Berättelser', 'Övningar']);
 		expect(mobileMenu).toMatch(/\{#if item === MOBILE_READ_NAV_ITEM\}\s*\{#each mobileReadSubNavItems as subItem\}\s*\{@render mobileMenuLink\(subItem, 'mobile-menu-sub-link'\)\}/);
 		expect(layout).not.toContain('signedInPortalNavItems');

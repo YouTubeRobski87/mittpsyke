@@ -42,9 +42,12 @@ describe('Startsidan för inloggade', () => {
 		expect(data.title).toBe('Dagbok och reflektionsverktyg för ditt mående');
 	});
 
-	it('skickar inloggade till Min sida med en tillfällig omdirigering', async () => {
-		// Beslut 2026-12-25: sessionsberoende och tillfällig, aldrig 301/308.
-		expect(await redirectFor(signedIn)).toEqual({ status: 302, location: '/dashboard' });
+	it('visar den publika startsidan även för inloggade', async () => {
+		// Beslut 2026-12-27: logotypen och menyvalet Startsidan leder hit även för
+		// inloggade. Ersätter omdirigeringen till Min sida från 2026-12-25.
+		expect(await redirectFor(signedIn)).toBeNull();
+		const data = await runLoad(signedIn);
+		expect(data.title).toBe('Dagbok och reflektionsverktyg för ditt mående');
 	});
 
 	it('låter gäster utan konto vara kvar på startsidan', async () => {

@@ -28,7 +28,7 @@
 	import CookieBanner from '$lib/components/CookieBanner.svelte';
 	import UserAvatar from '$lib/components/UserAvatar.svelte';
 	import AkutHjalpPanel from '$lib/components/AkutHjalpPanel.svelte';
-	import { PenLine, Search } from 'lucide-svelte';
+	import { Menu, PenLine, Search, X } from 'lucide-svelte';
 	import { DIARY_ENTRIES_CHANGED_EVENT } from '$lib/diary-events';
 	import {
 		ANALYTICS_CONSENT_EVENT,
@@ -97,12 +97,15 @@
 	];
 
 	// Inloggad navigation (produktspecifikation 2027, avsnitt 6): headern har
-	// logotyp, Min sida, Akut hjälp, menyn och profilmenyn. Menyn innehåller
-	// exakt de fem huvudingångarna, samma som korten på Min sida (Artiklar
-	// tillagd 2026-12-26).
+	// logotyp, Min sida, Akut hjälp, menyn och profilmenyn. Menyn börjar med
+	// Startsidan och Min sida (beslut 2026-12-27) och har sedan de fem
+	// huvudingångarna, samma som korten på Min sida. Samma meny på desktop och mobil.
+	const START_NAV_ITEM: NavItem = { href: '/', label: 'Startsidan' };
 	const MIN_SIDA_NAV_ITEM: NavItem = { href: '/dashboard', label: 'Min sida' };
 
 	const signedInMenuItems: NavItem[] = [
+		START_NAV_ITEM,
+		MIN_SIDA_NAV_ITEM,
 		{ href: '/dagbok/checkin', label: 'Min dagbok' },
 		{ href: '/chat', label: 'Samtalsstöd med AI' },
 		{ href: '/framsteg', label: 'Återblick' },
@@ -205,6 +208,7 @@
 	let displayName = $state<string | null>(null);
 	let mobileMenuOpen = $state(false);
 	let mobileMenuButtonRef = $state<HTMLButtonElement | null>(null);
+	let mobileMenuRef = $state<HTMLDivElement | null>(null);
 	let mobileSearchOpen = $state(false);
 	let profilePanelOpen = $state(false);
 	let analyticsEnabled = $state(false);
@@ -677,8 +681,21 @@
 			mobileMenuButtonRef?.focus();
 		};
 
+		// Klick utanför menyn och menyknappen stänger menyn. Fokus flyttas inte,
+		// så den som klickar någon annanstans hamnar där den klickade.
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target;
+			if (!(target instanceof Node)) return;
+			if (mobileMenuRef?.contains(target) || mobileMenuButtonRef?.contains(target)) return;
+			mobileMenuOpen = false;
+		};
+
 		document.addEventListener('keydown', onKeyDown);
-		return () => document.removeEventListener('keydown', onKeyDown);
+		document.addEventListener('pointerdown', onPointerDown);
+		return () => {
+			document.removeEventListener('keydown', onKeyDown);
+			document.removeEventListener('pointerdown', onPointerDown);
+		};
 	});
 
 	$effect(() => {
@@ -807,9 +824,9 @@
 		<div class="site-header-inner flex items-center justify-between gap-2 px-5 py-3.5 md:gap-3">
 			<div class="flex min-w-0 flex-1 items-center gap-2 md:gap-4 lg:gap-0 lg:flex-none">
 				<a
-					href={currentUser ? MIN_SIDA_NAV_ITEM.href : '/'}
+					href="/"
 					class="brand-link min-w-0 self-center opacity-95 hover:opacity-100 transition-opacity"
-					aria-label={currentUser ? 'MittPsyke, Min sida' : 'MittPsyke startsida'}
+					aria-label="MittPsyke startsida"
 					data-sveltekit-reload
 				>
 					<span class="brand-wordmark">MittPsyke</span>
@@ -966,11 +983,15 @@
 					{/if}
 
 
+				<!-- Menyn är en flytande panel under knappen, ovanpå innehållet, så att
+				     sidan inte flyttas när den öppnas. Panelen ligger direkt efter knappen
+				     så att tabbordningen går från knappen in i menyn. -->
+				<div class="mobile-menu-anchor {currentUser ? '' : 'lg:hidden'}">
 				<button
 					type="button"
 					bind:this={mobileMenuButtonRef}
-					class="mobile-menu-button {currentUser ? '' : 'lg:hidden'} inline-flex items-center justify-center rounded-md px-2.5 py-2 text-sm opacity-80 hover:opacity-100 transition-opacity"
-					aria-label="Öppna meny"
+					class="mobile-menu-button inline-flex items-center justify-center rounded-md px-2.5 py-2 text-sm opacity-80 hover:opacity-100 transition-opacity"
+					aria-label={mobileMenuOpen ? 'Stäng meny' : 'Öppna meny'}
 					aria-expanded={mobileMenuOpen}
 					aria-controls={mobileMenuOpen ? 'mobile-menu' : undefined}
 						onclick={() => {
@@ -978,8 +999,55 @@
 							mobileMenuOpen = !mobileMenuOpen;
 						}}
 				>
-					<span class="mobile-menu-icon" aria-hidden="true">&#9776;</span>
+					{#if mobileMenuOpen}
+						<X class="mobile-menu-icon" size={24} aria-hidden="true" />
+					{:else}
+						<Menu class="mobile-menu-icon" size={24} aria-hidden="true" />
+					{/if}
 				</button>
+				{#if mobileMenuOpen}
+					<div id="mobile-menu" bind:this={mobileMenuRef} class="mobile-menu-panel" role="navigation" aria-label={currentUser ? 'Meny' : 'Mobilmeny'}>
+						{#snippet mobileMenuLink(item: NavItem, extraClass: string)}
+							<a
+								href={item.href}
+								class="mobile-menu-link {extraClass} text-sm transition-opacity {isActive(item.href) ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}"
+								target={item.external ? '_blank' : undefined}
+								rel={item.external ? 'noopener noreferrer' : undefined}
+								onclick={() => (mobileMenuOpen = false)}
+								aria-current={isActive(item.href) ? 'page' : undefined}
+							>
+								{item.label}
+							</a>
+						{/snippet}
+						{#if currentUser}
+							<!-- Inloggad: Startsidan, Min sida och de fem huvudingångarna. Inställningar och
+							     utloggning ligger i profilmenyn, akut hjälp i headern. -->
+							{#each signedInMenuItems as item}
+								{@render mobileMenuLink(item, '')}
+							{/each}
+						{:else}
+						<!-- Huvudvägarna först, i kärnproduktens ordning. Det läsbara ligger
+						     indraget under Läs. Efter strecket kommer det som är sekundärt. -->
+						{#each mobileGuestPrimaryNavItems as item}
+							{@render mobileMenuLink(item, item === mobileWriteNavItem ? 'mobile-menu-link-write' : '')}
+							{#if item === MOBILE_READ_NAV_ITEM}
+								{#each mobileReadSubNavItems as subItem}
+									{@render mobileMenuLink(subItem, 'mobile-menu-sub-link')}
+								{/each}
+							{/if}
+						{/each}
+						<a href="/sok" class="mobile-menu-link mobile-menu-search-link text-sm transition-opacity mobile-menu-group-start {isActive('/sok') ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}" onclick={() => (mobileMenuOpen = false)} aria-label="Sök på MittPsyke" aria-current={isActive('/sok') ? 'page' : undefined}>
+							<Search size={16} aria-hidden="true" />
+							<span>Sök</span>
+						</a>
+							<a href="/login" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Logga in</a>
+							<a href="/register" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Registrera</a>
+						{@render mobileMenuLink({ href: PUBLIC_CONTACT_PATH, label: 'Kontakt' }, '')}
+						<p class="mobile-menu-help pt-1 text-xs opacity-60">Vid akut fara: ring 112</p>
+						{/if}
+					</div>
+				{/if}
+				</div>
 			</div>
 		</div>
 
@@ -1014,48 +1082,6 @@
 			</div>
 		{/if}
 
-		{#if mobileMenuOpen}
-			<div id="mobile-menu" class="mobile-menu-panel {currentUser ? '' : 'lg:hidden'} px-5 py-3" role="navigation" aria-label={currentUser ? 'Meny' : 'Mobilmeny'}>
-				{#snippet mobileMenuLink(item: NavItem, extraClass: string)}
-					<a
-						href={item.href}
-						class="mobile-menu-link {extraClass} text-sm transition-opacity {isActive(item.href) ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}"
-						target={item.external ? '_blank' : undefined}
-						rel={item.external ? 'noopener noreferrer' : undefined}
-						onclick={() => (mobileMenuOpen = false)}
-						aria-current={isActive(item.href) ? 'page' : undefined}
-					>
-						{item.label}
-					</a>
-				{/snippet}
-				{#if currentUser}
-					<!-- Inloggad: exakt de fyra huvudingångarna. Inställningar och
-					     utloggning ligger i profilmenyn, akut hjälp i headern. -->
-					{#each signedInMenuItems as item}
-						{@render mobileMenuLink(item, '')}
-					{/each}
-				{:else}
-				<!-- Huvudvägarna först, i kärnproduktens ordning. Det läsbara ligger
-				     indraget under Läs. Efter strecket kommer det som är sekundärt. -->
-				{#each mobileGuestPrimaryNavItems as item}
-					{@render mobileMenuLink(item, item === mobileWriteNavItem ? 'mobile-menu-link-write' : '')}
-					{#if item === MOBILE_READ_NAV_ITEM}
-						{#each mobileReadSubNavItems as subItem}
-							{@render mobileMenuLink(subItem, 'mobile-menu-sub-link')}
-						{/each}
-					{/if}
-				{/each}
-				<a href="/sok" class="mobile-menu-link mobile-menu-search-link text-sm transition-opacity mobile-menu-group-start {isActive('/sok') ? 'opacity-100 underline' : 'opacity-80 hover:opacity-100 hover:underline'}" onclick={() => (mobileMenuOpen = false)} aria-label="Sök på MittPsyke" aria-current={isActive('/sok') ? 'page' : undefined}>
-					<Search size={16} aria-hidden="true" />
-					<span>Sök</span>
-				</a>
-					<a href="/login" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Logga in</a>
-					<a href="/register" class="mobile-menu-link text-sm opacity-85 hover:opacity-100 hover:underline transition-opacity" onclick={() => (mobileMenuOpen = false)}>Registrera</a>
-				{@render mobileMenuLink({ href: PUBLIC_CONTACT_PATH, label: 'Kontakt' }, '')}
-				<p class="mobile-menu-help pt-1 text-xs opacity-60">Vid akut fara: ring 112</p>
-				{/if}
-			</div>
-		{/if}
 		<p class="logout-message" role="status">{logoutPending ? 'Loggar ut…' : ''}</p>
 		<p class="logout-message" role="alert">{logoutError}</p>
 		</header>
@@ -1465,12 +1491,33 @@
 		}
 	}
 
+	.mobile-menu-anchor {
+		position: relative;
+		flex-shrink: 0;
+	}
+
+	/* Flytande panel under menyknappen, högerställd, med samma kant, rundning och
+	   skugga som profilmenyn. Den ligger ovanpå innehållet och flyttar inget. */
 	.mobile-menu-panel {
-		max-height: calc(100vh - 5.5rem);
+		position: absolute;
+		right: 0;
+		top: calc(100% + 0.55rem);
+		z-index: 40;
+		width: min(88vw, 17rem);
+		max-height: calc(100dvh - 5.5rem);
+		padding: 0.5rem 1rem;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		-webkit-overflow-scrolling: touch;
-		border-top: 1px solid var(--layout-footer-border);
+		border-radius: 0.95rem;
+		border: 1px solid var(--layout-panel-border);
+		background: hsl(var(--background));
+		box-shadow: 0 10px 28px var(--layout-panel-shadow);
+	}
+
+	:global(.dark) .mobile-menu-panel {
+		border-color: var(--layout-panel-dark-border);
+		box-shadow: 0 12px 30px var(--layout-panel-dark-shadow);
 	}
 
 	.mobile-menu-link {
@@ -1492,6 +1539,14 @@
 		opacity: 0.78;
 	}
 
+	/* Aktuell sida i menyn: tydligare än övriga rader, inte bara via opacitet. */
+	.mobile-menu-link[aria-current='page'] {
+		font-weight: 600;
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.35em;
+	}
+
 	.mobile-menu-search-link {
 		display: inline-flex;
 		align-items: center;
@@ -1507,10 +1562,8 @@
 		margin: 0.5rem 0 0;
 	}
 
-	.mobile-menu-icon {
+	:global(.mobile-menu-icon) {
 		display: block;
-		font-size: 1.6rem;
-		line-height: 1;
 	}
 
 	.mobile-menu-button {
@@ -1919,13 +1972,8 @@
 			padding: 0.42rem 0;
 		}
 
-		.mobile-menu-button .mobile-menu-icon {
-			font-size: 1.85rem;
-			line-height: 1;
-			display: block;
-		}
-
-		.profile-panel {
+		.profile-panel,
+		.mobile-menu-panel {
 			position: fixed;
 			left: 0.75rem;
 			right: 0.75rem;
