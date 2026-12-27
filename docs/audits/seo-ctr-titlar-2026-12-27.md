@@ -2,6 +2,16 @@
 
 Branch: `seo/ctr-titlar-och-beskrivningar`. Godkänt av Robban 2026-12-27.
 
+## Driftsättning
+
+| | |
+| --- | --- |
+| PR | #299 |
+| Merge-commit | `766fd46c` (2026-12-27 14:22 CET) |
+| Driftsatt | 2026-12-27 14:24:43 CET (13:24:43 UTC), Render `dep-dcoh21ek1f9s73bnlagg` |
+| Kontroll i produktion | 2026-12-27 14:30 CET: alla fem nya titlar och beskrivningar live, rubrikerna (H1) oförändrade |
+| Uppföljning | Från 2027-01-27 (28 dagar efter driftsättningen plus Search Consoles fördröjning) |
+
 ## Syfte
 
 Fem sidor visas ofta i Google på bra positioner men klickas sällan. Bara titeln och
