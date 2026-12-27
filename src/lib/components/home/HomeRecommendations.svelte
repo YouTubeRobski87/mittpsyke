@@ -102,7 +102,8 @@
 	}
 
 	.rec-inner {
-		width: min(1280px, 100%);
+		/* Samma innehållsbredd som startsidans övriga sektioner. */
+		width: min(var(--home-content-max, 1280px), 100%);
 		margin: 0 auto;
 	}
 

@@ -247,6 +247,9 @@
 	}
 
 	.home {
+		/* En gemensam innehållsbredd för alla startsidans sektioner, även
+		   rekommendationerna. Sidmarginalen kommer från sektionernas padding. */
+		--home-content-max: 1280px;
 		width: 100%;
 		color: var(--home-text-inverted);
 	}
@@ -254,7 +257,7 @@
 	/* Gemensam desktop-container. Under ~1280px viewport löser min() ut till
 	   100%, så mobil och surfplatta beter sig exakt som förut. */
 	.home-inner {
-		width: min(1280px, 100%);
+		width: min(var(--home-content-max), 100%);
 		margin: 0 auto;
 	}
 
@@ -329,13 +332,9 @@
 	}
 
 	/* ── Hero ── */
-	/* Heron får en egen, bredare container än övriga sektioner (1080px). Utan
-	   den krympte proofen till en miniatyr på 1440/1920 medan sidorna fylldes
-	   med tom yta. Taket ligger kvar långt under viewportbredden på stora
-	   skärmar, så heron blir större utan att fylla hela ytan. */
-	.home-hero .home-inner {
-		width: min(1320px, 100%);
-	}
+	/* Heron använder samma container som övriga sektioner (--home-content-max).
+	   En egen bredd gav en förskjutning på 20 px mot sektionerna nedanför från
+	   cirka 1360 px skärmbredd (rättat 2026-12-27). */
 
 	.hero-grid {
 		display: grid;
