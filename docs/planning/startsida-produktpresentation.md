@@ -1,9 +1,19 @@
 # Förslag: visa mer av produkten på startsidan
 
-Status: **förslag, inte genomfört.** Produktfrysningen gäller till cirka 2027-01-25.
-Implementation kräver Robbans godkännande.
+Status: **förslag godkänt som planering, inte genomfört.** Produktfrysningen gäller till
+cirka 2027-01-25. Implementation kräver ett separat godkännande av Robban.
 
-Skrivet 2026-12-27.
+Skrivet 2026-12-27. Beslut av Robban 2026-12-27 kl 21:05, se nedan.
+
+## Beslut 2026-12-27
+
+- **Mobil:** växeln "Dagbok | Chatt" används, med Dagbok som standard. Växeln ska gå att
+  använda med tangentbord och skärmläsare.
+- **Balder:** raden om Balder tas bort från startsidan. Balder finns kvar i Återblick.
+- **Återblick:** det befintliga fiktiva exemplet (`ProgressExamplePreview`) behålls.
+- **Gästläge och konto** presenteras som likvärdiga val.
+- **Prioritet:** en kompakt, lugn och tydlig produktpresentation.
+- Ingen implementation förrän Robban godkänt den separat.
 
 ## Syfte
 
@@ -42,9 +52,18 @@ Uppskattad längd (mätt i produktion och i skissen):
 | Desktop 1440 px | cirka 885 px | cirka 1 160 px | +275 px (sidan totalt 3 667 px) |
 | Mobil 390 px | cirka 860 px | cirka 2 100 px om båda exemplen visas | För mycket |
 
-På mobil föreslås därför en växel "Dagbok | Chatt" som visar ett exempel i taget, och
-chattexemplet kortas till två repliker. Det ger cirka +500 px på mobil. Växeln är vanliga
-knappar utan nätverksanrop.
+På mobil används därför en växel "Dagbok | Chatt" (beslut 2026-12-27) som visar ett
+exempel i taget, med Dagbok förvalt, och chattexemplet kortas till två repliker. Det ger
+cirka +500 px på mobil. Från 900 px visas båda exemplen sida vid sida och växeln döljs.
+
+Krav på växeln:
+
+- Två knappar i en grupp med en synlig etikett, till exempel "Visa exempel:". Den valda
+  knappen har `aria-pressed="true"`, och panelen den styr anges med `aria-controls`.
+- Fungerar med Tab, Enter och mellanslag. Fokusringen är synlig och följer startsidans stil.
+- Panelen som inte visas döljs helt (`hidden`), så att skärmläsare bara läser det valda
+  exemplet. Vid byte flyttas inte fokus, och inget läses upp automatiskt.
+- Ingen animation som kräver rörelse. Inga nätverksanrop.
 
 ## A. Dagboken (fiktivt exempel)
 
@@ -96,8 +115,10 @@ knappar utan nätverksanrop.
 - Avslutas med textlänken "Skapa konto" och "Du kan börja utan konto och skapa ett senare."
   Ingen knapp, ingen bock- eller kryssjämförelse som får gästläget att se sämre ut, och inga
   formuleringar som "missa inte".
-- Balder-raden i dagens "Med konto" försvinner från startsidan. Balder finns kvar i
-  Återblick.
+- Balder-raden i dagens "Med konto" tas bort från startsidan (beslut 2026-12-27). Balder
+  finns kvar i Återblick.
+- Gästläget och kontot ska se likvärdiga ut: två kolumner med samma utseende och vikt,
+  samma typ av punktlista, och ingen kolumn markerad som rekommenderad.
 
 ## Krav som förslaget följer
 
@@ -116,15 +137,14 @@ knappar utan nätverksanrop.
 
 ## Om förslaget godkänns
 
-1. Nya komponenter: `HomeProductDemo.svelte` (A, med mobilväxeln) och
+1. Nya komponenter: `HomeProductDemo.svelte` (A, med mobilväxeln och Dagbok förvalt) och
    `HomeAccountComparison.svelte` (D). Exempeltexterna samlas i `src/lib/home-demo.ts`.
 2. `ProgressExamplePreview` flyttas, men ändras inte.
-3. Tester: märkningen "Fiktivt" finns på alla exempel, komponenterna gör inga anrop
+3. Tester: växeln (förval, `aria-pressed`, `hidden`, tangentbord), märkningen "Fiktivt" på alla exempel, att Balder-raden är borta från startsidan, att komponenterna inte gör några anrop
    (`fetch` används inte), jämförelsens påståenden stämmer med `dataflowCopy`, och
    sektionerna använder den gemensamma containern.
 4. Visa skärmbilder före och efter på desktop och mobil innan merge.
 
 ## Öppna frågor
 
-- Ska mobilen visa en växel mellan dagbok och chatt (förslaget), eller bara dagboken?
-- Ska Balder-raden flyttas någon annanstans eller bara ligga kvar i Återblick?
+Inga. Frågorna om mobilvyn och Balder besvarades 2026-12-27 (se Beslut).
