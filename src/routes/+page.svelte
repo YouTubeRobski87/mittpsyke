@@ -1,11 +1,21 @@
 <script lang="ts">
 	import { dataflowCopy } from '$lib/dataflow-copy';
 	import SEO from '$lib/components/SEO.svelte';
-	import ProgressExamplePreview from '$lib/components/progress/ProgressExamplePreview.svelte';
 	import HomeRecommendations from '$lib/components/home/HomeRecommendations.svelte';
+	import HomeProductDemo from '$lib/components/home/HomeProductDemo.svelte';
+	import HomeRetrospectDemo from '$lib/components/home/HomeRetrospectDemo.svelte';
 	import { trackHomeCtaClick } from '$lib/analytics';
-	import { BookOpen, MessageCircle } from 'lucide-svelte';
-	import { PAGE_NAMES } from '$lib/navigation/page-names';
+	import { HOME_DIARY_DEMO, HOME_HERO_DIARY_TEXT } from '$lib/home-demo';
+	import {
+		Bookmark,
+		BookOpen,
+		Heart,
+		MessageCircle,
+		Moon,
+		NotebookText,
+		PenLine,
+		Timer
+	} from 'lucide-svelte';
 	import type { PageData } from './$types';
 
 	let { data } = $props<{ data: PageData }>();
@@ -17,36 +27,45 @@
 	const signedIn = $derived(Boolean(data.authenticatedUser && !data.authenticatedUser.is_anonymous));
 
 	// Anonyma skrivytan är kvar som destination - den är ett val inne i
-	// produkten, inte startsidans löfte.
+	// produkten, inte startsidans löfte. Inloggade skickas vidare till sin dagbok.
 	const ANONYMOUS_WRITE_DESTINATION = '/dagbok?action=new';
 	// Chatten är redan den riktiga, neutrala chattytan. Den ska vara lika direkt
 	// från startsidan som skrivytan, utan en förklarande mellanvy.
 	const ANONYMOUS_CHAT_DESTINATION = '/chat';
-	// Avslutande CTA:ns sekundära väg. Registreringen tar med gästens utkast
-	// (readDiaryDraft i /register) och Min sida erbjuder "Fortsätt skriva".
+	// Registreringen tar med gästens utkast (readDiaryDraft i /register).
 	const REGISTER_DESTINATION = '/register';
 	// Inloggades väg vidare i stället för "Skapa konto".
 	const DASHBOARD_DESTINATION = '/dashboard';
-	// Integritetspolicyn beskriver både anonymt läge och vad som sparas med
-	// konto, och är den länk som tidigare låg i Bakom-sektionen.
+	// Integritetspolicyn beskriver både anonymt läge och vad som sparas med konto.
 	const PRIVACY_DESTINATION = '/integritet';
+	const RETROSPECT_DESTINATION = '/framsteg';
 	// Befintlig, korrekt stödväg. ASCII-värdnamn - aldrig ö i hostname och
 	// aldrig punycode-varianten från PDF-exporten.
 	const SUPPORT_LINES_URL = 'https://stodlinjer.se';
 
+	// Guiderna pekar på befintliga samlingssidor.
+	const GUIDES = [
+		{ href: '/oro', title: 'Oro och stress', text: 'Förstå det som känns.', icon: Timer, tone: 'blue' },
+		{ href: '/sovproblem', title: 'Sömn och återhämtning', text: 'Ge plats för vila.', icon: Moon, tone: 'green' },
+		{ href: '/ensamhet', title: 'Ensamhet', text: 'Ord för det som känns.', icon: Heart, tone: 'violet' }
+	] as const;
+
 	function trackHomeCta(section: string, cta: string, href: string) {
 		trackHomeCtaClick({ section, cta, href });
 	}
-
 </script>
 
 <SEO canonical="https://mittpsyke.se/" />
 
+<!-- Startsidan 2.0 (2026-12-28). Granskningsfynden är åtgärdade inom det nya
+     konceptet: AI-informationen står vid chattknappen i heron, Återblick-exemplet
+     visar bara det produkten visar, och inloggade får kontots texter. -->
 <div class="home">
 	<!-- 1. Hero -->
 	<section class="home-hero" aria-labelledby="hero-title">
 		<div class="home-inner hero-grid">
 			<div class="hero-copy">
+				<p class="hero-kicker">Ditt utrymme för reflektion</p>
 				<h1 id="hero-title">Skriv av dig i din egen takt.</h1>
 				<p class="lead">
 					{#if signedIn}
@@ -57,212 +76,251 @@
 						Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
 					{/if}
 				</p>
-				<!-- Två valkort (beslut 2026-12-27, Robbans konceptskiss): dagbok och chatt
-				     under varandra på mobil, bredvid varandra från 640 px. Samma kortdesign,
-				     ikon, rubrik och fullbreddsknapp med samma höjd. Informationen om
-				     databehandling står synlig i chattkortet och är inte hopfälld. -->
+
+				<!-- Två likvärdiga val (beslut 2026-12-27): samma knappstil, storlek och
+				     kontrast. Ikonen skiljer dem åt, inte färgen. -->
 				<div class="hero-actions">
-					<article class="hero-card hero-write-choice" aria-labelledby="hero-write-title">
-						<BookOpen class="hero-card-icon" size={26} aria-hidden="true" />
-						<h2 id="hero-write-title" class="hero-card-title">Din dagbok</h2>
-						<p class="hero-card-text">Sätt ord på det som känns viktigt just nu.</p>
-						<!-- Samma knappstil som Chatta med AI (beslut 2026-12-27): båda valen
-						     är visuellt likvärdiga. -->
-						<a
-							class="cta-secondary hero-card-button"
-							href={ANONYMOUS_WRITE_DESTINATION}
-							onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}
-						>
-							Börja skriva
-						</a>
-						<p class="cta-micro">
+					<a
+						class="hero-button"
+						href={ANONYMOUS_WRITE_DESTINATION}
+						onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}
+					>
+						<BookOpen size={20} aria-hidden="true" />
+						Börja skriva
+					</a>
+					<a
+						class="hero-button"
+						href={ANONYMOUS_CHAT_DESTINATION}
+						aria-describedby="hero-chat-info"
+						onclick={() => trackHomeCta('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION)}
+					>
+						<MessageCircle size={20} aria-hidden="true" />
+						Chatta med AI
+					</a>
+				</div>
+				<p class="hero-note">
+					{#if signedIn}
+						Du är inloggad. {dataflowCopy.savedDiary.storage}
+					{:else}
+						Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.
+					{/if}
+				</p>
+
+				<!-- Informationen om AI och OpenAI står synlig intill chattknappen, på
+				     alla skärmar och oavsett vald flik i exemplen längre ner. -->
+				<div class="hero-ai-info">
+					<p class="hero-ai-title">Så behandlas dina meddelanden</p>
+					<p class="hero-ai-text">
+						<span id="hero-chat-info">
+							Du chattar med en AI, inte en människa. {dataflowCopy.guestChat.aiTransfer}
 							{#if signedIn}
-								Du är inloggad. {dataflowCopy.savedDiary.storage}
+								{dataflowCopy.accountChat.storage}
 							{:else}
-								Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.
+								MittPsyke sparar ingen gästchatthistorik.
 							{/if}
-						</p>
-					</article>
-					<article class="hero-card hero-chat-choice" aria-labelledby="hero-chat-title">
-						<MessageCircle class="hero-card-icon" size={26} aria-hidden="true" />
-						<h2 id="hero-chat-title" class="hero-card-title">{PAGE_NAMES.chat}</h2>
-						<p class="hero-card-text">Ett utrymme för att sätta ord på dina tankar.</p>
-						<a
-							class="cta-secondary hero-card-button"
-							href={ANONYMOUS_CHAT_DESTINATION}
-							aria-describedby="hero-chat-info"
-							onclick={() => trackHomeCta('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION)}
-						>
-							Chatta med AI
-						</a>
-						<p class="cta-micro">Du chattar med en AI, inte en människa.</p>
-						<div class="hero-card-info">
-							<p class="hero-card-info-title">Så behandlas dina meddelanden</p>
-							<p id="hero-chat-info" class="cta-micro">
-								{dataflowCopy.guestChat.aiTransfer}
-								{#if signedIn}
-									{dataflowCopy.accountChat.storage}
-								{:else}
-									MittPsyke sparar ingen gästchatthistorik.
-								{/if}
-								<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
-							</p>
-						</div>
-					</article>
+						</span>
+						<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
+					</p>
 				</div>
 			</div>
 
-			<!-- Stugbilden är borttagen (beslut 2026-12-26): heron är en lugn
-				 textkolumn i samma visuella identitet som Min sida. -->
-			<div class="hero-after">
-				<p class="product-path" aria-label="Så fungerar det: skriv, spara det du vill och se vad som återkommer.">
-					<span aria-hidden="true">Skriv → spara det du vill → se vad som återkommer</span>
+			<!-- Fiktiv bild av skrivytan, bara från 900 px. Samma rubrik och
+			     platshållarens ton som gästens skrivyta (GuestQuickEntry). Den är
+			     dold för skärmläsare eftersom samma exempel läses i "Så ser
+			     MittPsyke ut" nedan. -->
+			<div class="hero-preview" aria-hidden="true">
+				<div class="hero-preview-head">
+					<span class="hero-preview-title"><NotebookText size={20} /> Min dagbok</span>
+					<span class="pill">Fiktivt exempel</span>
+				</div>
+				<div class="hero-preview-bar">
+					<span>{HOME_DIARY_DEMO.heading}</span>
+					{#if !signedIn}<span>{HOME_DIARY_DEMO.status}</span>{/if}
+				</div>
+				<p class="hero-preview-text">{HOME_HERO_DIARY_TEXT}</p>
+				<p class="hero-preview-foot">
+					{#if signedIn}
+						{dataflowCopy.savedDiary.storage}
+					{:else}
+						{dataflowCopy.anonymousDiary.short}
+					{/if}
 				</p>
-				<p class="promise">Du behöver inte prestera något här. Inget bryts om du är borta.</p>
-				<!-- Kopplingen till systersajten. -->
-				<p class="partner-line">
-					Vill du prata med en människa? Hitta stöd på
-					<a class="cta-micro-link" href="https://stodlinjer.se/">Stödlinjer.se</a>.
-				</p>
-				<!-- Gränsdragningen ("inte vård", 112) står samlad i trygghetssektionen
-					 längre ner, och layoutens sidfot upprepar 112/1177 på varje sida. -->
 			</div>
 		</div>
 	</section>
 
-	<div class="home-example-band">
-		<div class="home-inner home-example">
-			<ProgressExamplePreview context="home" />
+	<div class="home-band">
+		<div class="home-inner band-inner">
+			<p>Du behöver inte prestera något här. Inget bryts om du är borta.</p>
+			<!-- Kopplingen till systersajten. -->
+			<p>
+				<a class="band-link" href="https://stodlinjer.se/">
+					Vill du prata med en människa? Hitta stöd på Stödlinjer.se <span aria-hidden="true">→</span>
+				</a>
+			</p>
 		</div>
 	</div>
 
-	<!-- 2. Dagboken i tre steg -->
-	<section class="home-section section-alt" aria-labelledby="how-title">
+	<!-- 2. Så ser MittPsyke ut: dagbok och chatt (växel på mobil). -->
+	<HomeProductDemo
+		{signedIn}
+		writeHref={ANONYMOUS_WRITE_DESTINATION}
+		chatHref={ANONYMOUS_CHAT_DESTINATION}
+		privacyHref={PRIVACY_DESTINATION}
+	/>
+
+	<!-- 3. Återblick som fiktivt exempel. -->
+	<HomeRetrospectDemo learnMoreHref={RETROSPECT_DESTINATION} />
+
+	<!-- 4. Tre steg. Ersätter flödesraden i heron, så att samma sak inte står två gånger. -->
+	<section class="home-section" aria-labelledby="how-title">
 		<div class="home-inner">
-			<div class="narrow">
-				<h2 id="how-title">Så fungerar dagboken</h2>
-			</div>
-			<!-- role="list" behåller listsemantiken i Safari, som annars tappar den
-				 när list-style tas bort. -->
-			<ol class="place-map how-steps" role="list">
-				<li>
-					<h3>Skriv några ord</h3>
-					<p>Prova att börja med ”Just nu tänker jag på …”</p>
+			<header class="section-head">
+				<h2 id="how-title">Så enkelt kan du börja</h2>
+			</header>
+			<!-- role="list" behåller listsemantiken i Safari. -->
+			<ol class="step-cards" role="list">
+				<li class="step-card">
+					<span class="step-number" aria-hidden="true">01</span>
+					<PenLine size={22} aria-hidden="true" />
+					<h3>Skriv</h3>
+					<p>Börja med några ord i dagboken.</p>
 				</li>
-				<li>
-					<h3>Spara det du vill</h3>
-					<p>Med konto väljer du vilka inlägg du vill spara.</p>
+				<li class="step-card">
+					<span class="step-number" aria-hidden="true">02</span>
+					<Bookmark size={22} aria-hidden="true" />
+					<h3>Spara</h3>
+					<p>Med konto väljer du vilka inlägg du vill behålla.</p>
 				</li>
-				<li>
-					<h3>Se vad som återkommer</h3>
-					<p>I Återblick ser du teman i dina sparade inlägg över tid.</p>
+				<li class="step-card">
+					<span class="step-number" aria-hidden="true">03</span>
+					<NotebookText size={22} aria-hidden="true" />
+					<h3>Se tillbaka</h3>
+					<p>I Återblick ser du teman som återkommer över tid.</p>
 				</li>
 			</ol>
 		</div>
 	</section>
 
-	<!-- 3. Vad kontot ger. Utan landskapsbild (beslut 2026-12-26). -->
-	<section class="home-section journey-promise-section" aria-labelledby="account-title">
-		<div class="home-inner journey-promise-inner">
-			<div class="journey-promise-copy">
-				<p class="section-kicker">Med konto</p>
-				<h2 id="account-title">En lugn plats att komma tillbaka till</h2>
-				<p>Med ett konto kan du spara det du skriver och se tillbaka senare, i din egen takt.</p>
-				<!-- Platserna beskrivs med samma korta formuleringar som i resten av
-					 produkten (balder-copy.test.ts). -->
-				<ul class="account-places" role="list">
-					<li>Min sida samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.</li>
-					<li>
-						Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak,
-						ingen prestation och inget spel.
-					</li>
-					<li>I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.</li>
-				</ul>
-				{#if signedIn}
-					<a class="cta-secondary account-cta" href={DASHBOARD_DESTINATION}>Till Min sida</a>
-				{:else}
-					<a class="cta-secondary account-cta" href={REGISTER_DESTINATION}>Skapa konto</a>
-				{/if}
+	<!-- 5. Utan konto och med konto, som likvärdiga val. Ingen kolumn är
+	     markerad som rekommenderad. Balder-raden är borttagen från startsidan
+	     (beslut 2026-12-27) och Balder finns kvar i Återblick. -->
+	<section class="home-section section-alt" aria-labelledby="account-title">
+		<div class="home-inner">
+			<header class="section-head">
+				<h2 id="account-title">Du väljer hur du vill använda MittPsyke</h2>
+				<p>Det går bra att börja utan konto och skapa ett senare.</p>
+			</header>
+			<div class="compare">
+				<div class="compare-card">
+					<h3>Utan konto</h3>
+					<ul role="list">
+						<li>Skriv ett dagboksutkast direkt.</li>
+						<li>Utkastet stannar i webbläsaren när lokal lagring fungerar.</li>
+						<li>Chatta med AI efter separat samtycke. Samtalet sparas inte som historik hos MittPsyke.</li>
+						<li>Läs guider och artiklar.</li>
+					</ul>
+				</div>
+				<div class="compare-card">
+					<h3>Med konto</h3>
+					<ul role="list">
+						<li>Spara de dagboksinlägg du vill behålla.</li>
+						<li>Läs dina anteckningar igen senare.</li>
+						<li>Se återkommande teman i Återblick när underlaget räcker och du har gett samtycke.</li>
+						<li>Radera inlägg eller ditt konto när du vill.</li>
+					</ul>
+				</div>
 			</div>
+			<p class="section-after">
+				{#if signedIn}
+					<a class="text-link" href={DASHBOARD_DESTINATION}>Till Min sida <span aria-hidden="true">→</span></a>
+				{:else}
+					<a class="text-link" href={REGISTER_DESTINATION}>Skapa konto <span aria-hidden="true">→</span></a>
+				{/if}
+			</p>
 		</div>
 	</section>
 
-	<!-- Sektionen "Börja där du är" låg här. Den gick till samma destination som
-		 hero-knappen och sa samma sak som mikrotexten under den, så den var en
-		 ren dubblett. Integritetstexten (dataflowCopy.anonymousDiary.short) är
-		 inte borttagen från sajten: den står kvar i sin fulla form på
-		 /integritet, /anonym-dagbok-online, /skriv, /sa-fungerar-mittpsyke och
-		 i dagbokens egen FAQ - alltså även på sidan besökaren landar på. -->
-
-	<!-- 4. Läsning -->
+	<!-- 6. Läsning -->
 	<section class="home-section" aria-labelledby="reading-title">
-		<div class="home-inner narrow">
-			<h2 id="reading-title">Guider när du behöver ord</h2>
-			<p>Artiklar och övningar finns här om du hellre vill läsa än skriva just nu.</p>
-			<a
-				class="text-link"
-				href="/guider"
-				onclick={() => trackHomeCta('lasning', 'till_guiderna', '/guider')}
-			>
-				Till guiderna <span aria-hidden="true">→</span>
-			</a>
+		<div class="home-inner">
+			<header class="section-head">
+				<h2 id="reading-title">När du behöver förstå mer</h2>
+				<p>Kunskap, perspektiv och övningar i lugn takt.</p>
+			</header>
+			<ul class="guide-cards" role="list">
+				{#each GUIDES as guide (guide.href)}
+					{@const Icon = guide.icon}
+					<li>
+						<a
+							class="guide-card guide-{guide.tone}"
+							href={guide.href}
+							onclick={() => trackHomeCta('lasning', 'guide', guide.href)}
+						>
+							<Icon size={22} aria-hidden="true" />
+							<span class="guide-label">Guide</span>
+							<span class="guide-title">{guide.title}</span>
+							<span class="guide-text">{guide.text}</span>
+							<span class="guide-arrow" aria-hidden="true">→</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+			<p class="section-after">
+				<a class="text-link" href="/guider" onclick={() => trackHomeCta('lasning', 'till_guiderna', '/guider')}>
+					Utforska alla guider <span aria-hidden="true">→</span>
+				</a>
+			</p>
 		</div>
 	</section>
 
-	<!-- 5. Trygghet. Samlar det som tidigare stod på flera ställen: heroens
-		 gränsdragning och Bakom-sektionens avsändare och
-		 säkerhetsstycke. Upprepningen är borta, inte säkerheten: 112, 1177 och
-		 Stödlinjer.se står kvar, och layoutens sidfot upprepar 112/1177 på varje
-		 sida. Avsändaren följer det sajten redan säger - "Svensk tjänst" och att
-		 Stödlinjer.se drivs av samma avsändare. -->
+	<!-- 7. Trygghet. Samma ordalydelse som tidigare: avsändare, gränser och
+	     akutvägar. Layoutens sidfot upprepar 112/1177/Bris på varje sida. -->
 	<section class="home-section section-behind" aria-labelledby="trust-title">
-		<div class="home-inner narrow">
-			<h2 id="trust-title">Vad det här är och inte är</h2>
-			<p>
-				MittPsyke är ett stöd för reflektion — inte vård, behandling, diagnos eller akuthjälp.
-				Tjänsten är svensk och byggd av Robert Claesson, som också driver Stödlinjer.se.
-			</p>
-			<p class="safety">
-				Vid akut fara: <a href="tel:112">112</a>. Tankar på självmord: Mind Självmordslinjen
-				<a href="tel:90101">90101</a>, dygnet runt. Vårdråd:
-				<a href="https://www.1177.se" target="_blank" rel="noopener noreferrer">1177</a>. Fler
-				stödlinjer:
-				<a href={SUPPORT_LINES_URL} target="_blank" rel="noopener noreferrer" onclick={() => trackHomeCta('bakom', 'stodlinjer', SUPPORT_LINES_URL)}>Stödlinjer.se</a>
-			</p>
-			<a class="text-link" href={PRIVACY_DESTINATION}>
-				Så hanteras det du skriver <span aria-hidden="true">→</span>
-			</a>
-		</div>
-	</section>
-
-	<!-- 6. Avslutande CTA. Kontot erbjuds igen här, efter att sidan förklarat
-		 hela flödet. Mikrotexten är kontrollerad mot produkten: registreringen
-		 visar gästens utkast, och med konto sparas inlägg så att de går att se
-		 tillbaka på. Skrivandet utan konto är fortfarande den primära vägen. -->
-	<section class="home-section section-alt" aria-labelledby="closing-title">
-		<div class="home-inner narrow">
-			<h2 id="closing-title">Börja med en mening</h2>
-			<p>Du behöver inte veta vad du vill säga innan du börjar.</p>
-			<div class="closing-actions">
-				<a class="cta-primary" href={ANONYMOUS_WRITE_DESTINATION}>Börja skriva</a>
-				{#if signedIn}
-					<a class="cta-secondary" href={DASHBOARD_DESTINATION}>
-						Till Min sida <span aria-hidden="true">→</span>
+		<div class="home-inner">
+			<header class="section-head">
+				<h2 id="trust-title">Trygghet och transparens</h2>
+				<p>Det ska vara enkelt att förstå vad MittPsyke är och var du kan få annat stöd.</p>
+			</header>
+			<div class="trust-cards">
+				<div class="trust-card">
+					<h3>Ett stöd för reflektion</h3>
+					<p>
+						MittPsyke är ett stöd för reflektion — inte vård, behandling, diagnos eller akuthjälp.
+						Tjänsten är svensk och byggd av Robert Claesson, som också driver Stödlinjer.se.
+					</p>
+					<a class="text-link" href={PRIVACY_DESTINATION}>
+						Så hanteras det du skriver <span aria-hidden="true">→</span>
 					</a>
-				{:else}
-					<a class="cta-secondary" href={REGISTER_DESTINATION}>
-						Skapa konto och följ över tid <span aria-hidden="true">→</span>
-					</a>
-				{/if}
+				</div>
+				<div class="trust-card">
+					<h3>Vill du prata med en människa?</h3>
+					<p class="safety">
+						Vid akut fara: <a href="tel:112">112</a>. Tankar på självmord: Mind Självmordslinjen
+						<a href="tel:90101">90101</a>, dygnet runt. Vårdråd:
+						<a href="https://www.1177.se" target="_blank" rel="noopener noreferrer">1177</a>. Fler
+						stödlinjer:
+						<a href={SUPPORT_LINES_URL} target="_blank" rel="noopener noreferrer" onclick={() => trackHomeCta('bakom', 'stodlinjer', SUPPORT_LINES_URL)}>Stödlinjer.se</a>
+					</p>
+				</div>
 			</div>
-			{#if !signedIn}
-				<p class="cta-micro">Med konto kan du samla det du väljer att spara och se vad som återkommer eller förändras.</p>
-			{/if}
 		</div>
 	</section>
 
-	<!-- 7. Rekommendationer. Sist i huvudinnehållet, direkt före
-		 sidfoten. Länkarna finns bara här och upprepas inte i sidfoten. -->
+	<!-- 8. Avslutande CTA. -->
+	<section class="home-section section-alt" aria-labelledby="closing-title">
+		<div class="home-inner">
+			<header class="section-head">
+				<h2 id="closing-title">Börja med en mening</h2>
+				<p>Du behöver inte veta vad du vill säga innan du börjar. Det räcker att börja där du är.</p>
+			</header>
+			<div class="closing-actions">
+				<a class="hero-button closing-button" href={ANONYMOUS_WRITE_DESTINATION}>Börja skriva</a>
+			</div>
+		</div>
+	</section>
+
+	<!-- 9. Rekommendationer. Sist i huvudinnehållet, direkt före sidfoten. -->
 	<HomeRecommendations />
 </div>
 
@@ -296,30 +354,34 @@
 		--home-link: #93c5fd;
 		--home-cta-shadow: rgba(30, 58, 138, 0.18);
 		--home-cta-shadow-hover: rgba(30, 58, 138, 0.22);
+		/* Startsidan 2.0: kort, kanter, fokus och guidekortens toner. Kanten har
+		   minst 1,5:1 mot sektionen så att korten syns tydligt. */
+		--home-card-bg: #1c2a3b;
+		--home-card-bg-selected: #284566;
+		--home-card-border-strong: rgba(148, 163, 184, 0.32);
+		--home-focus: #7dd3fc;
+		--home-primary-hover: #2c62ad;
+		--home-bubble-person: #2b4a6d;
+		--home-guide-blue: #243b55;
+		--home-guide-green: #24423c;
+		--home-guide-violet: #383152;
 	}
 
 	.home {
-		/* En gemensam innehållsbredd för alla startsidans sektioner, även
-		   rekommendationerna. Sidmarginalen kommer från sektionernas padding. */
+		/* En gemensam innehållsbredd för alla startsidans sektioner. */
 		--home-content-max: 1280px;
 		width: 100%;
 		color: var(--home-text-inverted);
 	}
 
-	/* Gemensam desktop-container. Under ~1280px viewport löser min() ut till
-	   100%, så mobil och surfplatta beter sig exakt som förut. */
 	.home-inner {
 		width: min(var(--home-content-max), 100%);
 		margin: 0 auto;
 	}
 
-	.narrow {
-		max-width: 46rem;
-	}
-
 	.home-hero,
 	.home-section {
-		padding: clamp(1.5rem, 6vw, 3.8rem) 1.25rem;
+		padding: clamp(2.5rem, 7vw, 4.5rem) 1.25rem;
 		background: var(--home-section-bg);
 		color: var(--home-text-soft);
 	}
@@ -336,7 +398,7 @@
 		margin: 0;
 		font-family: var(--font-heading);
 		font-weight: 850;
-		font-size: clamp(1.9rem, 4vw, 3rem);
+		font-size: clamp(2rem, 4.4vw, 3.4rem);
 		line-height: 1.06;
 		letter-spacing: -0.025em;
 		color: var(--home-text-inverted);
@@ -345,220 +407,112 @@
 	h2 {
 		margin: 0;
 		font-family: var(--font-heading);
-		font-weight: 700;
-		font-size: clamp(1.5rem, 3vw, 2.1rem);
+		font-weight: 750;
+		font-size: clamp(1.6rem, 3.2vw, 2.4rem);
 		line-height: 1.12;
 		letter-spacing: -0.02em;
 		color: var(--home-text-strong);
 	}
 
-	.home-section p {
-		margin: 0.8rem 0 0;
-		font-size: 0.98rem;
-		line-height: 1.65;
-		color: var(--home-text-muted-strong);
-	}
-
-	/* Det centrala löftet får stor typografi och luft, men ingen kortyta,
-	   knapp eller effekt som gör att det läses som en annons. */
-	.journey-promise-section {
-		padding-block: clamp(2.6rem, 6vw, 4.5rem);
-		border-block: 1px solid rgba(156, 203, 183, 0.14);
-		background: var(--home-section-bg-soft);
-	}
-
-	.journey-promise-inner {
-		display: grid;
-		gap: clamp(1.5rem, 4vw, 3rem);
-		align-items: center;
-	}
-
-	.journey-promise-copy {
-		max-width: 42rem;
-	}
-
-	.journey-promise-copy h2 {
-		font-size: clamp(1.75rem, 4vw, 2.75rem);
-		font-weight: 650;
-		line-height: 1.15;
-	}
-
-	/* ── Hero ── */
-	/* Heron använder samma container som övriga sektioner (--home-content-max).
-	   En egen bredd gav en förskjutning på 20 px mot sektionerna nedanför från
-	   cirka 1360 px skärmbredd (rättat 2026-12-27). */
-
-	.hero-grid {
-		display: grid;
-		gap: clamp(1.6rem, 4vw, 2.5rem);
-		align-items: center;
-	}
-
-	/* Läsbredden hålls kvar nära den tidigare (~506px) även när kolumnen växer,
-	   så rubrik → ingress → CTA behåller sin hierarki. */
-	.hero-copy,
-	.hero-after {
-		max-width: 40rem;
-	}
-
-	/* På mobil står flödesraden och löftet under bilden. Marginalen uppåt
-	   ersätter den som .product-path hade mot texten ovanför. */
-	.hero-after .product-path {
-		margin-top: 0;
-	}
-
-
-	.cta-primary,
-	.cta-secondary {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 44px;
+	h3 {
+		margin: 0;
 		font-family: var(--font-heading);
-		font-size: 0.92rem;
-		font-weight: 700;
-		border-radius: var(--radius-pill);
-	}
-
-	.cta-primary {
-		padding: 0.7rem 1.35rem;
-		background: var(--home-primary);
-		color: var(--home-text-on-primary);
-		box-shadow: 0 6px 18px var(--home-cta-shadow);
-		transition: transform 0.15s ease, box-shadow 0.15s ease;
-	}
-
-	.cta-primary:hover,
-	.cta-primary:focus-visible {
-		transform: translateY(-1px);
-		box-shadow: 0 8px 22px var(--home-cta-shadow-hover);
-	}
-
-	.cta-secondary {
-		/* inline-flex kollapsar blankstegen mellan barnen, så pilen klistrade
-		   i texten ("det↓"). Samma gap som .text-link använder. */
-		gap: 0.4rem;
-		padding: 0.7rem 0.25rem;
-		color: var(--home-link);
-		text-underline-offset: 3px;
-	}
-
-	/* ── Valkort i heron ── */
-	.hero-actions {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 1rem;
-		margin-top: 1.5rem;
-	}
-
-	/* Mobil: flödesraden, löftet och stödraden avskiljs med en linje och
-	   centreras under korten, som i konceptskissen. */
-	@media (max-width: 639px) {
-		.hero-after {
-			padding-top: 1.4rem;
-			border-top: 1px solid var(--home-card-border-soft);
-			text-align: center;
-		}
-
-		.hero-after .partner-line {
-			margin-inline: auto;
-		}
-	}
-
-	.hero-card {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		min-width: 0;
-		padding: 1.25rem 1.15rem 1.2rem;
-		border: 1px solid var(--home-card-border-soft);
-		border-radius: 1.1rem;
-		background: var(--home-section-bg);
-	}
-
-	:global(.hero-card-icon) {
-		color: var(--home-primary-text);
-	}
-
-	.hero-card-title {
-		margin: 0.7rem 0 0;
-		font-family: var(--font-heading);
-		font-size: 1.3rem;
-		line-height: 1.25;
+		font-size: 1.15rem;
 		color: var(--home-text-strong);
 	}
 
-	.hero-card-text {
-		margin: 0.35rem 0 0;
+	/* ── Hero ── */
+	.hero-grid {
+		display: grid;
+		gap: 2rem;
+		align-items: center;
+	}
+
+	.hero-copy {
+		max-width: 38rem;
+	}
+
+	.hero-kicker {
+		margin: 0 0 0.7rem;
+		font-family: var(--font-heading);
+		font-size: 0.85rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		color: var(--home-link);
+	}
+
+	.lead {
+		margin: 1rem 0 0;
+		font-size: 1.05rem;
+		line-height: 1.6;
 		color: var(--home-text-soft);
-		line-height: 1.5;
 	}
 
-	/* Fullbreddsknappar med samma höjd i båda korten. */
-	.hero-card-button {
-		width: 100%;
-		min-height: 48px;
-		margin-top: 1rem;
+	.hero-actions {
+		display: grid;
+		gap: 0.7rem;
+		margin-top: 1.6rem;
+	}
+
+	/* Samma knapp för båda valen: fylld, vit text, 5:1 mot bakgrunden. */
+	.hero-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.55rem;
+		min-height: 50px;
+		padding: 0.75rem 1.4rem;
 		border-radius: 0.8rem;
-	}
-
-	.hero-card .cta-secondary {
-		padding: 0.7rem 1rem;
-		border: 1px solid var(--home-primary-text);
+		background: var(--home-primary);
+		color: var(--home-text-on-primary);
+		font-family: var(--font-heading);
+		font-size: 1rem;
+		font-weight: 750;
 		text-decoration: none;
+		box-shadow: 0 6px 18px var(--home-cta-shadow);
+		transition: background-color 0.15s ease, box-shadow 0.15s ease;
 	}
 
-	.hero-card .cta-micro {
-		max-width: none;
-		margin: 0.7rem 0 0;
+	.hero-button:hover {
+		background: var(--home-primary-hover);
+		box-shadow: 0 8px 22px var(--home-cta-shadow-hover);
 	}
 
-	.hero-card-info {
-		margin-top: 0.8rem;
-		padding: 0.75rem 0.85rem;
-		border-radius: 0.7rem;
-		background: var(--home-dark-bg);
+	.hero-button:focus-visible,
+	.guide-card:focus-visible,
+	.text-link:focus-visible,
+	.band-link:focus-visible {
+		outline: 2px solid var(--home-focus);
+		outline-offset: 3px;
 	}
 
-	.hero-card-info-title {
+	.hero-note {
+		margin: 0.8rem 0 0;
+		font-size: 0.88rem;
+		line-height: 1.55;
+		color: var(--home-text-muted-strong);
+	}
+
+	.hero-ai-info {
+		margin-top: 1rem;
+		padding: 0.8rem 0.95rem;
+		border: 1px solid var(--home-card-border-strong);
+		border-radius: 0.8rem;
+		background: var(--home-card-bg);
+	}
+
+	.hero-ai-title {
 		margin: 0;
 		font-size: 0.86rem;
 		font-weight: 700;
-		color: var(--home-text-soft);
+		color: var(--home-text-strong);
 	}
 
-	.hero-card-info .cta-micro {
-		margin-top: 0.3rem;
-	}
-
-	/* Från 640 px står korten bredvid varandra och får samma höjd, så att
-	   knapparna hamnar på samma linje. På desktop får korten mer bredd än
-	   ingressen (som behåller sin läsbredd). */
-	@media (min-width: 640px) {
-		.hero-actions {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			align-items: stretch;
-		}
-	}
-
-	@media (min-width: 900px) {
-		.hero-copy {
-			max-width: 58rem;
-		}
-
-		.hero-copy .lead {
-			max-width: 40rem;
-		}
-	}
-
-	/* Ligger under CTA-raden och ska läsas efter knappen, inte konkurrera med
-	   den: minsta storleken i heron och samma dämpade ton som gränsdragningen. */
-	.cta-micro {
-		margin: 0.5rem 0 0;
-		max-width: 42ch;
+	.hero-ai-text {
+		margin: 0.3rem 0 0;
 		font-size: 0.86rem;
 		line-height: 1.55;
-		color: var(--home-text-muted);
+		color: var(--home-text-muted-strong);
 	}
 
 	.cta-micro-link {
@@ -568,102 +522,336 @@
 		white-space: nowrap;
 	}
 
-	/* Samarbetsraden: samma dämpade ton som mikrotexten, något mindre, så att
-	   den läses som en upplysning och aldrig konkurrerar med knapparna. */
-	.partner-line {
-		margin: 0.6rem 0 0;
-		max-width: 42ch;
-		font-size: 0.8rem;
-		line-height: 1.55;
-		color: var(--home-text-muted);
+	.hero-preview {
+		display: none;
 	}
 
-	/* ── Avslutande CTA ── */
-	/* Samma knappar som heron. Mikrotexten ligger i en .home-section, vars
-	   styckestil annars skulle göra den lika stor som brödtexten. */
-	.closing-actions {
+	.pill {
+		padding: 0.2rem 0.6rem;
+		border: 1px solid var(--home-card-border-strong);
+		border-radius: 999px;
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: var(--home-text-cool);
+	}
+
+	/* ── Bandet under heron ── */
+	.home-band {
+		padding: 1.1rem 1.25rem;
+		border-block: 1px solid var(--home-card-border-strong);
+		background: var(--home-section-bg-soft);
+	}
+
+	.band-inner {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem 1.1rem;
-		margin-top: 1.4rem;
+		justify-content: space-between;
+		gap: 0.5rem 1.5rem;
 	}
 
-	.home-section .cta-micro {
-		margin-top: 0.6rem;
-		font-size: 0.86rem;
+	.band-inner p {
+		margin: 0;
+		font-size: 0.95rem;
 		line-height: 1.55;
-		color: var(--home-text-muted);
+		color: var(--home-text-soft);
 	}
 
-	/* ── Gemensamma länkar ── */
+	.band-link,
+	.text-link {
+		color: var(--home-link);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* ── Sektionsrubriker: centrerade i alla sektioner ── */
+	.section-head {
+		max-width: 44rem;
+		margin: 0 auto;
+		text-align: center;
+	}
+
+	.section-head p {
+		margin: 0.7rem 0 0;
+		line-height: 1.6;
+		color: var(--home-text-muted-strong);
+	}
+
+	.section-after {
+		margin: 1.4rem 0 0;
+		text-align: center;
+	}
+
 	.text-link {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
 		min-height: 44px;
-		margin-top: 0.9rem;
-		color: var(--home-link);
 		font-family: var(--font-heading);
-		font-size: 0.92rem;
 		font-weight: 650;
+	}
+
+	/* ── Tre steg ── */
+	.step-cards {
+		display: grid;
+		gap: 0.9rem;
+		margin: 2rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.step-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 1.3rem 1.1rem;
+		border: 1px solid var(--home-card-border-strong);
+		border-radius: 1rem;
+		background: var(--home-card-bg);
+		text-align: center;
+		color: var(--home-primary-text);
+	}
+
+	.step-number {
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--home-text-muted-strong);
+	}
+
+	.step-card p {
+		margin: 0;
+		font-size: 0.92rem;
+		line-height: 1.5;
+		color: var(--home-text-muted-strong);
+	}
+
+	/* ── Utan och med konto ── */
+	.compare {
+		display: grid;
+		gap: 1rem;
+		margin-top: 2rem;
+	}
+
+	.compare-card {
+		padding: 1.25rem;
+		border: 1px solid var(--home-card-border-strong);
+		border-radius: 1.1rem;
+		background: var(--home-card-bg);
+	}
+
+	.compare-card h3 {
+		padding-bottom: 0.8rem;
+		border-bottom: 1px solid var(--home-card-border-strong);
+	}
+
+	.compare-card ul {
+		display: grid;
+		gap: 0.7rem;
+		margin: 0.9rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.compare-card li {
+		position: relative;
+		padding-left: 1rem;
+		line-height: 1.55;
+		color: var(--home-text-soft);
+	}
+
+	.compare-card li::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0.65em;
+		width: 0.3rem;
+		height: 0.3rem;
+		border-radius: 50%;
+		background: var(--home-primary-text);
+	}
+
+	/* ── Guider ── */
+	.guide-cards {
+		display: grid;
+		gap: 0.9rem;
+		margin: 2rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.guide-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		height: 100%;
+		padding: 1.3rem 1.25rem;
+		border-radius: 1rem;
+		color: var(--home-text-inverted);
+		text-decoration: none;
+	}
+
+	.guide-blue { background: var(--home-guide-blue); }
+	.guide-green { background: var(--home-guide-green); }
+	.guide-violet { background: var(--home-guide-violet); }
+
+	.guide-label {
+		margin-top: 0.4rem;
+		font-size: 0.8rem;
+		color: var(--home-text-soft);
+	}
+
+	.guide-title {
+		font-family: var(--font-heading);
+		font-size: 1.15rem;
+		font-weight: 750;
+	}
+
+	.guide-text {
+		font-size: 0.95rem;
+		color: var(--home-text-soft);
+	}
+
+	.guide-arrow {
+		margin-top: 0.4rem;
+		font-size: 1.1rem;
+	}
+
+	.guide-card:hover .guide-title {
+		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
 
-	.safety {
-		max-width: 72ch;
-		font-size: 0.9rem;
-		color: var(--home-text-muted);
+	/* ── Trygghet ── */
+	.trust-cards {
+		display: grid;
+		gap: 1rem;
+		margin-top: 2rem;
 	}
 
-	.section-behind a {
+	.trust-card {
+		padding: 1.25rem;
+		border: 1px solid var(--home-card-border-strong);
+		border-radius: 1.1rem;
+		background: var(--home-card-bg);
+	}
+
+	.trust-card p {
+		margin: 0.6rem 0 0;
+		line-height: 1.6;
+		color: var(--home-text-soft);
+	}
+
+	.trust-card a:not(.text-link) {
 		color: var(--home-text-cool);
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
 
-	/* ── Responsivt ── */
-	@media (min-width: 900px) {
-		.hero-after .product-path {
-			margin-top: 1rem;
-		}
-
-		/* Textsektionerna låg tidigare som en 46rem-kolumn centrerad i
-		   viewporten - på 1440/1920 blev det en mobilstrimma i en tom yta.
-		   Här delas de i stället upp redaktionellt: rubriken i en egen vänster-
-		   kolumn, brödtext och länk till höger. Ytan används av layouten, inte
-		   av längre rader. */
-		.home-section .home-inner.narrow {
-			max-width: none;
-			display: grid;
-			grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
-			column-gap: clamp(2rem, 4vw, 4rem);
-			align-items: start;
-		}
-
-		.home-section .home-inner.narrow > h2 {
-			grid-column: 1;
-			grid-row: 1;
-		}
-
-		.home-section .home-inner.narrow > :not(h2) {
-			grid-column: 2;
-		}
-
-		/* Första stycket ska ligga i linje med rubrikens överkant. */
-		.home-section .home-inner.narrow > p:first-of-type {
-			margin-top: 0;
-		}
-
-		/* Raderna hålls läsbara även när kolumnen är bred. Tidigare gav
-		   .narrow (46rem) ~94 tecken per rad; 62ch ger ~75. Kortare, inte längre. */
-		.home-section p {
-			max-width: 62ch;
-		}
-
+	.trust-card .text-link {
+		margin-top: 0.4rem;
 	}
 
-	/* ── Dark mode — basen är redan mörk, fördjupa bara något ── */
+	/* ── Avslutande CTA ── */
+	.closing-actions {
+		display: flex;
+		justify-content: center;
+		margin-top: 1.6rem;
+	}
+
+	.closing-button {
+		min-width: 14rem;
+	}
+
+	/* ── Responsivt ── */
+	@media (min-width: 480px) {
+		.hero-actions {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 720px) {
+		.step-cards,
+		.guide-cards {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.compare,
+		.trust-cards {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 900px) {
+		.hero-grid {
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+			gap: clamp(2rem, 5vw, 5rem);
+		}
+
+		.hero-actions {
+			max-width: 30rem;
+		}
+
+		.hero-preview {
+			display: flex;
+			flex-direction: column;
+			gap: 0.9rem;
+			padding: 1.4rem;
+			border: 1px solid var(--home-card-border-strong);
+			border-radius: 1.2rem;
+			background: var(--home-card-bg);
+			color: var(--home-text-soft);
+		}
+
+		.hero-preview-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding-bottom: 0.9rem;
+			border-bottom: 1px solid var(--home-card-border-strong);
+		}
+
+		.hero-preview-title {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.5rem;
+			font-family: var(--font-heading);
+			font-weight: 750;
+			color: var(--home-text-strong);
+		}
+
+		.hero-preview-bar {
+			display: flex;
+			justify-content: space-between;
+			font-size: 0.86rem;
+			color: var(--home-text-muted-strong);
+		}
+
+		.hero-preview-text {
+			margin: 0;
+			padding: 1.1rem 1.2rem;
+			border-radius: 0.9rem;
+			background: var(--home-dark-bg);
+			font-size: 1.05rem;
+			line-height: 1.6;
+			color: var(--home-text-inverted);
+		}
+
+		.hero-preview-foot {
+			margin: 0;
+			font-size: 0.84rem;
+			line-height: 1.55;
+			color: var(--home-text-muted-strong);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.hero-button {
+			transition: none;
+		}
+	}
+
+	/* ── Dark mode: basen är redan mörk, fördjupa bara något ── */
 	:global(.dark) .home-hero { background: var(--home-dark-bg); }
 	:global(.dark) .home-section { background: var(--home-dark-bg); }
 	:global(.dark) .section-alt { background: var(--home-dark-bg-soft); }

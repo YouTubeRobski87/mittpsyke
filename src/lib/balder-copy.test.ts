@@ -34,9 +34,12 @@ function balderCopy(path: string): string[] {
 }
 
 describe('Balder presenteras likadant överallt', () => {
-	it('använder kortvarianten på startsidan', () => {
+	// Beslut 2026-12-27: Balder-raden tas bort från startsidan. Balder finns kvar i
+	// Återblick, och startsidan får inte presentera honom på något annat sätt.
+	it('nämner inte Balder på startsidan', () => {
 		const home = read(PAGES.home);
-		expect(home).toContain(SHORT);
+		expect(home).not.toContain(SHORT);
+		expect(balderCopy(PAGES.home)).toEqual([]);
 	});
 
 
@@ -71,6 +74,7 @@ describe('det Balder-copyn aldrig får säga', () => {
 		// Stugbilden (med Balder i alt-texten) togs bort 2026-12-26, så Balder
 		// nämns på färre ställen. Kontrollen ska bara se till att testet faktiskt
 		// hittar copy att granska; de förbjudna formuleringarna är oförändrade.
-		expect(total.length).toBeGreaterThanOrEqual(5);
+		// Startsidan har ingen Balder-copy sedan 2026-12-28 (startsidan 2.0).
+		expect(total.length).toBeGreaterThanOrEqual(4);
 	});
 });

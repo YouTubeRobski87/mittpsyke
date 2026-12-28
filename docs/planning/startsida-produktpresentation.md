@@ -1,7 +1,7 @@
 # Förslag: visa mer av produkten på startsidan
 
-Status: **förslag godkänt som planering, inte genomfört.** Produktfrysningen gäller till
-cirka 2027-01-25. Implementation kräver ett separat godkännande av Robban.
+Status: **genomförs i startsidan 2.0** (undantag från frysningen, beslut 2026-12-28), se
+`docs/planning/startsida-2.0.md`. Där står också var 2.0 avviker från planen nedan.
 
 Skrivet 2026-12-27. Beslut av Robban 2026-12-27 kl 21:05, se nedan.
 

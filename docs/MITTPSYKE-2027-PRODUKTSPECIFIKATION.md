@@ -410,3 +410,10 @@ Inga nya serverfel efter någon av driftsättningarna. Ingen produktionsmigratio
 | Ingen tidpunkt | #298 och e-postmallen för återställning, när blockerarna är lösta |
 
 Fram till dess prioriteras bara konkreta, rapporterade användarproblem.
+
+## 16. Startsidan 2.0: undantag från frysningen (beslut 2026-12-28)
+
+Robban godkände 2026-12-28 ett avgränsat undantag från produktfrysningen för startsidans
+redesign (startsidan 2.0). Undantaget gäller bara startsidan. Det nya visuella konceptet behålls
+och granskningens fynd åtgärdas inom det. Ingen merge eller driftsättning sker utan Robbans
+godkännande. Se `docs/planning/startsida-2.0.md`.
