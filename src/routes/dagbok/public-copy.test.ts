@@ -14,6 +14,17 @@ const plainText = (html: string) =>
 	html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1');
 
 describe('publik dagbok: utkast, kontosparande och integritet', () => {
+	it('beskriver datumlistan utan att lova den borttagna kalendern', () => {
+		const body = plainText(render(Page).body);
+		expect(body).toContain('Se när du skrev');
+		expect(body).toContain('Sparade inlägg visas med datum, från nyaste till äldre.');
+		expect(body).not.toContain('Hitta med kalendern');
+		expect(body).not.toContain('Använd kalendern');
+		const diary = source('checkin/+page.svelte');
+		expect(diary).toContain('Senaste och äldre inlägg');
+		expect(diary).toContain('formatDate(entry.created_at)');
+	});
+
 	it('visar skrivytan utan konto och förklarar lokal lagring och dess begränsningar', () => {
 		const { body } = render(Page);
 		expect(body).toContain('<textarea');

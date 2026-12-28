@@ -113,8 +113,8 @@
 					<p>Gå tillbaka till det du valt att spara när du vill läsa igen.</p>
 				</article>
 				<article class="benefit-card">
-					<h3>Hitta med kalendern</h3>
-					<p>Använd kalendern för att hitta sparade anteckningar från en viss dag.</p>
+					<h3>Se när du skrev</h3>
+					<p>Sparade inlägg visas med datum, från nyaste till äldre.</p>
 				</article>
 			</div>
 		</section>

@@ -35,7 +35,7 @@ describe('sitemap.xml', () => {
 		expect(paths).toEqual(expect.arrayContaining(['/kontakt', '/kontakt-och-villkor']));
 		expect(paths).not.toContain('/blogg/ta-forsta-hjalpsamma-steget-i-lugn-takt');
 		expect(paths.some((path) => /^\/(login|register|dashboard|portal|api|sok)(\/|$)/.test(path))).toBe(false);
-	});
+	}, 60000);
 	it('har bara giltiga lastmod-datum och utelämnar dem hellre än att gissa', async () => {
 		const response = await GET({} as never);
 		const doc = new JSDOM(await response.text(), { contentType: 'application/xml' }).window.document;

@@ -20,7 +20,8 @@ const signedIn = renderHome({ id: 'user-1', is_anonymous: false });
 describe('Startsidans texter för inloggade och gäster', () => {
 	it('visar gästtexterna för gäster och anonyma sessioner', () => {
 		for (const body of [guest, anonymous]) {
-			expect(body).toContain('Skriv utan konto.');
+			expect(body).toContain('Börja utan konto');
+			expect(body).toContain('När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
 			expect(body).toContain('MittPsyke sparar ingen gästchatthistorik.');
 			expect(body).toContain('href="/register"');
 			expect(body).not.toContain(dataflowCopy.accountChat.storage);
@@ -28,7 +29,9 @@ describe('Startsidans texter för inloggade och gäster', () => {
 	});
 
 	it('visar kontots lagring för inloggade och inga gästlöften', () => {
-		expect(signedIn).not.toContain('Skriv utan konto.');
+		expect(signedIn).not.toContain('Börja utan konto');
+		expect(signedIn).toContain('Skriv av dig i din egen takt.');
+		expect(signedIn).not.toContain('Dina tankar. Din plats. Din takt.');
 		expect(signedIn).not.toContain('sparar ingen gästchatthistorik');
 		expect(signedIn).not.toContain('utan konto.');
 		expect(signedIn).toContain(dataflowCopy.accountChat.storage);

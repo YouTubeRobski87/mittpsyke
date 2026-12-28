@@ -13,6 +13,9 @@ import { createIsolatedKitServer } from './support/isolated-kit-server';
 const chromePath = process.env.CHROME_BIN ?? (process.platform === 'win32'
 	? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 	: '/usr/bin/google-chrome');
+// SvelteKit genererar relativa importsökvägar från sin tillfälliga mapp.
+// På Windows måste den ligga på samma enhet som repot.
+const fixtureRoot = process.platform === 'win32' ? dirname(process.cwd()) : tmpdir();
 const diary = '/dagbok/checkin';
 const other = '/integritet';
 const text = 'Syntetiskt dagboksutkast för regressionstest.';
@@ -164,7 +167,7 @@ function reply(index: number, status: number, body: object) {
 
 beforeAll(async () => {
 	expect(existsSync(chromePath), 'Set CHROME_BIN to a local Chrome installation').toBe(true);
-	profile = await mkdtemp(join(tmpdir(), 'mittpsyke-diary-browser-'));
+	profile = await mkdtemp(join(fixtureRoot, 'mittpsyke-diary-browser-'));
 	// Egen cache, egna genererade SvelteKit-filer och ingen HMR: andra
 	// testservrar kan inte utlösa en omladdning mitt i skrivandet, och den här
 	// servern skriver inte i repots .svelte-kit. Testets egna reload är kvar.
@@ -249,7 +252,7 @@ afterAll(async () => {
 	}
 	for (const post of posts) if (!post.response.writableEnded) post.response.destroy();
 	await server?.close();
-	if (profile && dirname(resolve(profile)) === resolve(tmpdir()) && profile.includes('mittpsyke-diary-browser-')) {
+	if (profile && dirname(resolve(profile)) === resolve(fixtureRoot) && profile.includes('mittpsyke-diary-browser-')) {
 		await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 	}
 }, 20000);
@@ -554,7 +557,13 @@ it.each([
 		expect(await editor.inputValue()).toBe(first);
 
 		await page.goto('/');
-		await page.locator('.hero-actions .hero-button[href="/chat"]').click();
+		await page.waitForLoadState('networkidle');
+		await page.locator('.hero-actions .hero-button-secondary[href="#upptack-mittpsyke"]').click();
+		if (width < 900) await page.getByRole('button', { name: 'Chatt', exact: true }).click();
+		await page.locator('#demo-panel-chat').waitFor({ state: 'visible' });
+		expect(await page.locator('#demo-panel-chat').isVisible()).toBe(true);
+		expect(await page.locator('#demo-panel-chat').innerText()).toContain('OpenAI');
+		await page.locator('#demo-panel-chat a[href="/chat"]').click();
 		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 

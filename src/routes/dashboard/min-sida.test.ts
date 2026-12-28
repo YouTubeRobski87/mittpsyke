@@ -152,7 +152,7 @@ describe('Humörspårning (publik sida)', () => {
 	it('visar ett påhittat exempel som motsvarar Återblicks diagram, med textalternativ', () => {
 		expect(mood).toContain('role="img"');
 		expect(mood).toMatch(/aria-label="Påhittat exempel: humörvärden/);
-		expect(mood).toContain('30 dagar,\n\t\t\t\t3 månader eller 6 månader');
+		expect(mood.replace(/\r\n/g, '\n')).toContain('30 dagar,\n\t\t\t\t3 månader eller 6 månader');
 		expect(mood).not.toMatch(/>Se (mitt )?framsteg</);
 	});
 });

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Schemakontroll: jämför tabellerna som koden använder med de tabeller som
 // faktiskt finns. Skriptet läser bara. Det kör inga migrationer och skriver
 // ingenting till någon databas.
@@ -96,7 +95,7 @@ function walk(dir, exts, out = []) {
 
 /** @param {string} path */
 function isTestFile(path) {
-	return /\.(test|spec)\.[a-z]+$/.test(path) || path.includes('/__tests__/');
+	return /\.(test|spec)\.[a-z]+$/.test(path) || path.replaceAll('\\', '/').includes('/__tests__/');
 }
 
 // Samlar tabellnamn som koden läser eller skriver via Supabase-klienten.
@@ -143,13 +142,13 @@ export function collectCodeTables(root = ROOT) {
 export function collectDeclaredTables(root = ROOT) {
 	const declared = new Map();
 	for (const file of walk(join(root, 'supabase'), ['.sql'])) {
-		if (file.includes('/tests/')) continue;
+		if (file.replaceAll('\\', '/').includes('/tests/')) continue;
 		const sql = readFileSync(file, 'utf8');
 		for (const match of sql.matchAll(
 			/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/gi
 		)) {
 			const table = match[1].toLowerCase();
-			if (!declared.has(table)) declared.set(table, relative(root, file));
+			if (!declared.has(table)) declared.set(table, relative(root, file).replaceAll('\\', '/'));
 		}
 	}
 	return declared;

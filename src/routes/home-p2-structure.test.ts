@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 import { dataflowCopy } from '$lib/dataflow-copy';
 
-// Startsidan 2.0 (2026-12-28): hero -> så ser MittPsyke ut (dagbok och chatt)
+// Startsidan 2.1 för gäster: hero -> fyra värden -> så ser MittPsyke ut (dagbok och chatt)
 // -> Återblick -> tre steg -> utan och med konto -> guider -> trygghet ->
 // avslutande CTA -> rekommendationer. Säkerhets- och integritetskraven från
 // P1/P2-strukturen gäller oförändrat.
@@ -29,9 +29,13 @@ const sectionOf = (id: string) => {
 	return body.slice(start, body.indexOf('</section>', start));
 };
 
-describe('Startsidans struktur (startsidan 2.0)', () => {
+describe('Startsidans struktur (startsidan 2.1)', () => {
 	it('har sektionerna i den nya ordningen', () => {
 		expect(h2s).toEqual([
+			'Din personliga dagbok',
+			'Upptäck dina teman',
+			'Helt kravlöst',
+			'Frivilligt AI-stöd',
 			'Ett eget utrymme för dina tankar',
 			'Upptäck vad som återkommer.',
 			'Så enkelt kan du börja',
@@ -148,24 +152,20 @@ describe('Startsidans struktur (startsidan 2.0)', () => {
 		}
 	});
 
-	it('har AI-informationen synlig intill chattknappen i heron', () => {
+	it('håller AI-informationen synlig vid chattens ingång i produktdemonstrationen', () => {
 		const hero = sectionOf('hero-title');
 		expect(hero).not.toContain('class="eyebrow"');
-		// Beslut 2026-12-27: båda valen i heron har samma knappstil.
-		expect(hero.match(/class="hero-button"/g)).toHaveLength(2);
-		expect(hero).toContain('<a class="hero-button" href="/chat" aria-describedby="hero-chat-info">');
-		// Informationen om databehandling står synlig i heron, inte i en hopfälld
-		// del och inte bara i chattexemplet som döljs bakom växeln på mobil.
-		expect(hero).toContain('Så behandlas dina meddelanden');
-		expect(hero).not.toMatch(/<details[^>]*>[\s\S]*?hero-chat-info/);
-		const info = hero.match(/<span id="hero-chat-info">([\s\S]*?)<\/span>/)?.[1] ?? '';
-		expect(info).toContain('Du chattar med en AI, inte en människa.');
-		expect(info).toContain(dataflowCopy.guestChat.aiTransfer);
-		expect(info).toContain('MittPsyke sparar ingen gästchatthistorik.');
-		// "Läs mer" står utanför beskrivningen så att den inte läses upp som en del av knappen.
-		expect(info).not.toContain('Läs mer');
-		expect(hero).toContain('href="/integritet">Läs mer</a>');
-		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
+		expect(hero).toContain('<a class="hero-button hero-button-primary" href="/dagbok?action=new"');
+		expect(hero).toContain('<a class="hero-button hero-button-secondary" href="#upptack-mittpsyke"');
+		expect(hero).not.toContain('href="/chat"');
+		const demo = body.slice(body.indexOf('id="upptack-mittpsyke"'), body.indexOf('id="retro-title"'));
+		expect(demo).toContain('Du chattar med en AI, inte en människa.');
+		expect(demo).toContain(dataflowCopy.guestChat.aiTransfer);
+		expect(demo).toContain('MittPsyke sparar ingen gästchatthistorik.');
+		expect(demo).toContain('href="/integritet"');
+		expect(demo).toMatch(/href="\/chat"[^>]*>Chatta med AI/);
+		expect(demo).not.toMatch(/<details[^>]*>[\s\S]*?Chatta med AI/);
+		expect(hero).toContain('När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		// Beslut 2026-12-26: ingen stugbild, varken som scen eller kort.
 		expect(body).not.toContain('cabin-proof');
@@ -184,7 +184,8 @@ describe('Startsidans struktur (startsidan 2.0)', () => {
 	});
 
 	it('ändrar ingen analytics-spårning i den avslutande CTA:n', () => {
-		expect(source).toContain('dataflowCopy.anonymousDiary.short');
+		expect(body).toContain(dataflowCopy.anonymousDiary.short);
+		expect(source).toContain('dataflowCopy.anonymousDiary.hero');
 		const closingSource = source.slice(source.indexOf('aria-labelledby="closing-title"'));
 		expect(closingSource.slice(0, closingSource.indexOf('</section>'))).not.toContain('trackHomeCta');
 	});

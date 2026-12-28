@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { dataflowCopy } from '$lib/dataflow-copy';
 
 const projectFile = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 describe('trust pages', () => {
 	it('keeps the homepage local-diary promise tied to verified dataflow copy', () => {
 		const source = projectFile('./+page.svelte');
-		expect(source).toContain('dataflowCopy.anonymousDiary.short');
+		expect(source).toContain('dataflowCopy.anonymousDiary.hero');
+		expect(dataflowCopy.anonymousDiary.hero).toContain('När lokal lagring är tillgänglig');
+		expect(dataflowCopy.anonymousDiary.storage).toContain('När lokal lagring är tillgänglig');
+		expect(dataflowCopy.anonymousDiary.hero).not.toMatch(/alltid|permanent|server/i);
 	});
 
 	it('does not show an unverified postal-address placeholder', () => {
