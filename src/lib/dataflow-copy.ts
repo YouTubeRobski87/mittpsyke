@@ -7,6 +7,7 @@
  */
 export const dataflowCopy = {
 	anonymousDiary: {
+		hero: 'När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.',
 		storage:
 			'När lokal lagring är tillgänglig sparas dagboksutkastet i den här webbläsaren på den här enheten. Om lagringen blockeras kan utkastet försvinna när du lämnar sidan. Utkastet kan också försvinna om du rensar utkastet, tömmer webbplatsens data eller använder privat läge.',
 		transfer:

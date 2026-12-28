@@ -10,10 +10,12 @@
 		Bookmark,
 		BookOpen,
 		Heart,
+		Leaf,
 		MessageCircle,
 		Moon,
 		NotebookText,
 		PenLine,
+		Repeat2,
 		Timer
 	} from 'lucide-svelte';
 	import type { PageData } from './$types';
@@ -57,77 +59,59 @@
 
 <SEO canonical="https://mittpsyke.se/" />
 
-<!-- Startsidan 2.0 (2026-12-28). Granskningsfynden är åtgärdade inom det nya
-     konceptet: AI-informationen står vid chattknappen i heron, Återblick-exemplet
-     visar bara det produkten visar, och inloggade får kontots texter. -->
+<!-- Startsidan 2.1: gästens första intryck är dagboken. Inloggades hero från
+     2.0 behålls; AI-informationen för gäster står vid chattingången nedan. -->
 <div class="home">
 	<!-- 1. Hero -->
-	<section class="home-hero" aria-labelledby="hero-title">
+	<section class={signedIn ? 'home-hero' : 'home-hero home-hero--guest'} aria-labelledby="hero-title">
 		<div class="home-inner hero-grid">
 			<div class="hero-copy">
-				<p class="hero-kicker">Ditt utrymme för reflektion</p>
-				<h1 id="hero-title">Skriv av dig i din egen takt.</h1>
-				<p class="lead">
-					{#if signedIn}
+				{#if signedIn}
+					<p class="hero-kicker">Ditt utrymme för reflektion</p>
+					<h1 id="hero-title">Skriv av dig i din egen takt.</h1>
+					<p class="lead">
 						Skriv i din dagbok eller chatta med AI. Det du sparar finns kvar på ditt konto, och i
 						Återblick ser du vilka teman som återkommer över tid.
-					{:else}
-						Skriv i dagboken eller chatta med AI utan konto.
-						Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
-					{/if}
-				</p>
-
-				<!-- Två likvärdiga val (beslut 2026-12-27): samma knappstil, storlek och
-				     kontrast. Ikonen skiljer dem åt, inte färgen. -->
-				<div class="hero-actions">
-					<a
-						class="hero-button"
-						href={ANONYMOUS_WRITE_DESTINATION}
-						onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}
-					>
-						<BookOpen size={20} aria-hidden="true" />
-						Börja skriva
-					</a>
-					<a
-						class="hero-button"
-						href={ANONYMOUS_CHAT_DESTINATION}
-						aria-describedby="hero-chat-info"
-						onclick={() => trackHomeCta('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION)}
-					>
-						<MessageCircle size={20} aria-hidden="true" />
-						Chatta med AI
-					</a>
-				</div>
-				<p class="hero-note">
-					{#if signedIn}
-						Du är inloggad. {dataflowCopy.savedDiary.storage}
-					{:else}
-						Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.
-					{/if}
-				</p>
-
-				<!-- Informationen om AI och OpenAI står synlig intill chattknappen, på
-				     alla skärmar och oavsett vald flik i exemplen längre ner. -->
-				<div class="hero-ai-info">
-					<p class="hero-ai-title">Så behandlas dina meddelanden</p>
-					<p class="hero-ai-text">
-						<span id="hero-chat-info">
-							Du chattar med en AI, inte en människa. {dataflowCopy.guestChat.aiTransfer}
-							{#if signedIn}
-								{dataflowCopy.accountChat.storage}
-							{:else}
-								MittPsyke sparar ingen gästchatthistorik.
-							{/if}
-						</span>
-						<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
 					</p>
-				</div>
+					<div class="hero-actions">
+						<a class="hero-button" href={ANONYMOUS_WRITE_DESTINATION} onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}>
+							<BookOpen size={20} aria-hidden="true" /> Börja skriva
+						</a>
+						<a class="hero-button" href={ANONYMOUS_CHAT_DESTINATION} aria-describedby="hero-chat-info" onclick={() => trackHomeCta('hero', 'chatta', ANONYMOUS_CHAT_DESTINATION)}>
+							<MessageCircle size={20} aria-hidden="true" /> Chatta med AI
+						</a>
+					</div>
+					<p class="hero-note">
+						Du är inloggad. {dataflowCopy.savedDiary.storage}
+					</p>
+					<div class="hero-ai-info">
+						<p class="hero-ai-title">Så behandlas dina meddelanden</p>
+						<p class="hero-ai-text">
+							<span id="hero-chat-info">
+								Du chattar med en AI, inte en människa. {dataflowCopy.guestChat.aiTransfer}
+								{dataflowCopy.accountChat.storage}
+							</span>
+							<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
+						</p>
+					</div>
+				{:else}
+					<p class="hero-kicker">Ditt personliga utrymme för reflektion</p>
+					<h1 id="hero-title">Dina tankar. Din plats. Din takt.</h1>
+					<p class="lead">Skriv av dig, reflektera över din vardag och upptäck vad som återkommer över tid. Utan krav på prestation eller att ha alla svar.</p>
+					<div class="hero-actions">
+						<a class="hero-button hero-button-primary" href={ANONYMOUS_WRITE_DESTINATION} onclick={() => trackHomeCta('hero', 'skriv_utan_konto', ANONYMOUS_WRITE_DESTINATION)}>
+							<PenLine size={20} aria-hidden="true" /> Börja skriva
+						</a>
+						<a class="hero-button hero-button-secondary" href="#upptack-mittpsyke">Upptäck MittPsyke <span aria-hidden="true">↓</span></a>
+					</div>
+					<p class="hero-identity"><span class="swedish-flag" aria-hidden="true"></span> Svensk plattform <span aria-hidden="true">·</span> Börja utan konto</p>
+					<p class="hero-note">{dataflowCopy.anonymousDiary.hero}</p>
+				{/if}
 			</div>
 
-			<!-- Fiktiv bild av skrivytan, bara från 900 px. Samma rubrik och
-			     platshållarens ton som gästens skrivyta (GuestQuickEntry). Den är
-			     dold för skärmläsare eftersom samma exempel läses i "Så ser
-			     MittPsyke ut" nedan. -->
+			<!-- Fiktiv bild av skrivytan. För gäster syns den även på mobil; för
+			     inloggade behålls 2.0:s desktopplacering. Den är dekorativ för
+			     skärmläsare eftersom exemplet läses i produktdelen nedan. -->
 			<div class="hero-preview" aria-hidden="true">
 				<div class="hero-preview-head">
 					<span class="hero-preview-title"><NotebookText size={20} /> Min dagbok</span>
@@ -138,16 +122,25 @@
 					{#if !signedIn}<span>{HOME_DIARY_DEMO.status}</span>{/if}
 				</div>
 				<p class="hero-preview-text">{HOME_HERO_DIARY_TEXT}</p>
-				<p class="hero-preview-foot">
-					{#if signedIn}
-						{dataflowCopy.savedDiary.storage}
-					{:else}
-						{dataflowCopy.anonymousDiary.short}
-					{/if}
-				</p>
+				{#if signedIn}
+					<p class="hero-preview-foot">{dataflowCopy.savedDiary.storage}</p>
+				{/if}
 			</div>
 		</div>
 	</section>
+
+	{#if !signedIn}
+		<section class="home-values" aria-label="Det här erbjuder MittPsyke">
+			<div class="home-inner">
+				<ul class="home-values-list" role="list">
+					<li><NotebookText size={28} aria-hidden="true" /><h2>Din personliga dagbok</h2><p>En plats för dina egna ord.</p></li>
+					<li><Repeat2 size={28} aria-hidden="true" /><h2>Upptäck dina teman</h2><p>Se vad som återkommer.</p></li>
+					<li><Leaf size={28} aria-hidden="true" /><h2>Helt kravlöst</h2><p>Inga poäng eller prestationskrav.</p></li>
+					<li><MessageCircle size={28} aria-hidden="true" /><h2>Frivilligt AI-stöd</h2><p>Ett samtalsstöd när du själv vill.</p></li>
+				</ul>
+			</div>
+		</section>
+	{/if}
 
 	<div class="home-band">
 		<div class="home-inner band-inner">
@@ -851,8 +844,207 @@
 		}
 	}
 
+	/* Startsidan 2.1: enbart gästens första skärm. Tonerna och typsnitten
+	   kommer från 2.0; skymningen byggs med CSS utan bildhämtning. */
+	.home-hero--guest {
+		background:
+			radial-gradient(ellipse at 74% 32%, rgba(119, 160, 191, 0.24), transparent 44%),
+			linear-gradient(180deg, #10243b 0%, #1b3853 63%, #0e1b2b 100%);
+	}
+
+	.home-hero--guest .hero-grid {
+		gap: clamp(2.5rem, 5vw, 5rem);
+	}
+
+	.home-hero--guest .hero-copy {
+		max-width: 43rem;
+	}
+
+	.home-hero--guest .hero-kicker {
+		font-size: 0.88rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.home-hero--guest h1 {
+		max-width: 13ch;
+		font-size: clamp(2.55rem, 5.2vw, 4.65rem);
+		line-height: 1.04;
+	}
+
+	.home-hero--guest .lead {
+		max-width: 37rem;
+		font-size: clamp(1.05rem, 1.8vw, 1.22rem);
+	}
+
+	.home-hero--guest .hero-actions {
+		max-width: 31rem;
+	}
+
+	.home-hero--guest .hero-button-primary {
+		background: var(--home-primary-text);
+		color: var(--home-dark-bg);
+	}
+
+	.home-hero--guest .hero-button-primary:hover {
+		background: #9acaf1;
+	}
+
+	.home-hero--guest .hero-button-secondary {
+		border: 1px solid var(--home-link);
+		background: rgba(14, 24, 38, 0.36);
+		color: var(--home-text-inverted);
+		box-shadow: none;
+	}
+
+	.home-hero--guest .hero-button-secondary:hover {
+		background: rgba(147, 197, 253, 0.16);
+	}
+
+	.hero-identity {
+		margin: 1.1rem 0 0;
+		font-size: 0.96rem;
+		font-weight: 600;
+		color: var(--home-text-strong);
+	}
+
+	.swedish-flag {
+		display: inline-block;
+		width: 1.3rem;
+		height: 0.82rem;
+		margin-right: 0.25rem;
+		border-radius: 0.1rem;
+		background:
+			linear-gradient(to right, transparent 31%, #fecc00 31% 43%, transparent 43%),
+			linear-gradient(to bottom, transparent 42%, #fecc00 42% 59%, transparent 59%),
+			#006aa7;
+		vertical-align: -0.07rem;
+	}
+
+	.home-hero--guest .hero-note {
+		margin-top: 0.4rem;
+	}
+
+	.home-hero--guest .hero-preview {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		width: min(100%, 34rem);
+		margin: 0 auto 0.65rem;
+		padding: clamp(0.9rem, 2.5vw, 1.45rem);
+		border: 10px solid #142b43;
+		border-radius: 1.3rem;
+		background: linear-gradient(155deg, #e4edf5, #b9cee0);
+		box-shadow: 0 26px 50px rgba(4, 12, 24, 0.36);
+		color: #19314b;
+	}
+
+	.home-hero--guest .hero-preview-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding-bottom: 0.8rem;
+		border-bottom: 1px solid rgba(25, 49, 75, 0.25);
+	}
+
+	.home-hero--guest .hero-preview-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-family: var(--font-heading);
+		font-weight: 750;
+		color: #19314b;
+	}
+
+	.home-hero--guest .pill {
+		border-color: rgba(25, 49, 75, 0.38);
+		color: #19314b;
+	}
+
+	.home-hero--guest .hero-preview-bar {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.84rem;
+		color: #29445f;
+	}
+
+	.home-hero--guest .hero-preview-text {
+		margin: 0;
+		padding: 1.15rem;
+		border-radius: 0.8rem;
+		background: rgba(255, 255, 255, 0.74);
+		color: #19314b;
+		font-size: 1.05rem;
+		line-height: 1.6;
+	}
+
+	.home-hero--guest .hero-preview-foot {
+		margin: 0;
+		font-size: 0.78rem;
+		line-height: 1.5;
+		color: #29445f;
+	}
+
+	.home-values {
+		padding: 1.5rem 1.25rem 2.5rem;
+		border-top: 1px solid rgba(147, 197, 253, 0.24);
+		background: linear-gradient(180deg, #0e1b2b, var(--home-section-bg-soft));
+	}
+
+	.home-values-list {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.65rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.home-values-list li {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.9rem 0.45rem;
+		text-align: center;
+	}
+
+	.home-values-list :global(svg) {
+		box-sizing: content-box;
+		padding: 0.8rem;
+		border-radius: 50%;
+		background: rgba(147, 197, 253, 0.13);
+		color: var(--home-link);
+	}
+
+	.home-values-list h2 {
+		margin: 0.35rem 0 0;
+		font-size: clamp(0.94rem, 3vw, 1.08rem);
+		line-height: 1.24;
+	}
+
+	.home-values-list p {
+		margin: 0;
+		font-size: 0.9rem;
+		line-height: 1.45;
+		color: var(--home-text-muted-strong);
+	}
+
+	@media (max-width: 359px) {
+		.home-hero--guest .hero-preview-head { align-items: flex-start; flex-direction: column; }
+	}
+
+	@media (min-width: 900px) {
+		.home-hero--guest { padding-block: clamp(4rem, 7vw, 6.5rem); }
+		.home-values-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+		.home-values-list li + li { border-left: 1px solid rgba(147, 197, 253, 0.22); }
+	}
+
 	/* ── Dark mode: basen är redan mörk, fördjupa bara något ── */
-	:global(.dark) .home-hero { background: var(--home-dark-bg); }
+	:global(.dark) .home-hero:not(.home-hero--guest) { background: var(--home-dark-bg); }
 	:global(.dark) .home-section { background: var(--home-dark-bg); }
 	:global(.dark) .section-alt { background: var(--home-dark-bg-soft); }
 	:global(.dark) .section-behind { background: var(--home-dark-bg-important); }

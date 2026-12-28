@@ -34,7 +34,7 @@
 	let selected = $state<Example>('diary');
 </script>
 
-<section class="demo" aria-labelledby="demo-title">
+<section id="upptack-mittpsyke" class="demo" aria-labelledby="demo-title">
 	<div class="demo-inner">
 		<header class="demo-head">
 			<p class="demo-kicker">Så ser MittPsyke ut</p>
