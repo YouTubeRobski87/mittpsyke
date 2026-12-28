@@ -119,16 +119,26 @@ describe('exemplet visar något konkret och sant mot produkten', () => {
 });
 
 describe('placeringen på startsidan', () => {
-	it('visar ett sömnexempel direkt efter heron och förklarar vad kontot ger', () => {
-		const body = render(HomePage, { props: { data: { isSignedInHome: false } as never } }).body;
-		const heroEnd = body.indexOf('</section>', body.indexOf('aria-labelledby="hero-title"'));
-		const howStart = body.indexOf('aria-labelledby="how-title"');
-		const introduction = body.slice(heroEnd, howStart);
+	// Startsidan 2.0 visar Återblick i en egen sektion (HomeRetrospectDemo) med
+	// samma påhittade exempel och samma formuleringar som Återblick själv.
+	it('visar sömnexemplet och lättare dagar med samma texter som Återblick', () => {
+		const body = render(HomePage, { props: { data: { authenticatedUser: null } as never } }).body;
+		const start = body.indexOf('aria-labelledby="retro-title"');
+		const section = text(body.slice(start, body.indexOf('</section>', start)));
 
-		expect(introduction).toContain('data-context="home"');
-		expect(introduction).toContain(HOME_EXAMPLE_HEADING);
-		expect(body).toMatch(/<a[^>]*href="\/framsteg"[^>]*>Återblick<\/a>/);
-		expect(text(introduction)).toContain('Din personliga återblick bygger på det du själv väljer att spara.');
-		expect(body.match(/data-context="home"/g)).toHaveLength(1);
+		expect(section).toContain('Fiktivt exempel');
+		expect(section).toContain(RECURRING_THEME_EXAMPLE_COUNT);
+		expect(section).toContain(RECURRING_THEME_EXAMPLE_OBSERVATION);
+		expect(section).toContain(LIGHTER_DAYS_EXAMPLE.note);
+		expect(section).toContain('minst 3 anteckningar under minst 2 olika veckor');
+		expect(findForbiddenProgressPhrase(section), section).toBeNull();
+		expect(section).not.toMatch(/du är|hjälper dig|må bättre|beror på/i);
+		expect(body).toMatch(/<a[^>]*href="\/framsteg"[^>]*>Läs mer om Återblick/);
+	});
+
+	it('visar inga staplar, poäng eller nyckeltal som Återblick inte har', () => {
+		const source = readFileSync('src/lib/components/home/HomeRetrospectDemo.svelte', 'utf8');
+		expect(source).not.toMatch(/<progress|role="progressbar"|style:width|width:\s*\{|Sparade anteckningar|Period/);
+		expect(source).not.toMatch(/fetch\(|supabase|generateAIText|\/api\//);
 	});
 });

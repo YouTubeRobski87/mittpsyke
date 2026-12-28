@@ -517,7 +517,7 @@ it.each([
 		}
 
 		await page.goto('/');
-		await page.locator('.hero-write-choice .hero-card-button').click();
+		await page.locator('.hero-actions .hero-button[href="/dagbok?action=new"]').click();
 		await page.waitForFunction(() => {
 			const field = document.querySelector('#guest-entry textarea');
 			const header = document.querySelector('.site-header');
@@ -554,7 +554,7 @@ it.each([
 		expect(await editor.inputValue()).toBe(first);
 
 		await page.goto('/');
-		await page.locator('.hero-chat-choice a[href="/chat"]').click();
+		await page.locator('.hero-actions .hero-button[href="/chat"]').click();
 		await page.waitForURL(url => url.pathname === '/chat', { waitUntil: 'commit', timeout: 30000 });
 		await page.getByRole('button', { name: 'Jag samtycker och vill fortsätta' }).waitFor();
 

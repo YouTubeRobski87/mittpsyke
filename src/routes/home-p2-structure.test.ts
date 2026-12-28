@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 import { dataflowCopy } from '$lib/dataflow-copy';
 
-// P2 för den publika startsidan: färre sektioner, tydligare ordning.
-// Hero -> kärnloop och mönsterexempel -> vad kontot ger -> guider ->
-// trygghet -> avslutande CTA. Kontosektionen ersätter sedan 2026-10-31 de tre
-// sektionerna "Över tid", "Din värld stannar inte här" och "Så ser platsen ut".
+// Startsidan 2.0 (2026-12-28): hero -> så ser MittPsyke ut (dagbok och chatt)
+// -> Återblick -> tre steg -> utan och med konto -> guider -> trygghet ->
+// avslutande CTA -> rekommendationer. Säkerhets- och integritetskraven från
+// P1/P2-strukturen gäller oförändrat.
 // Testerna läser den renderade sidan, så ordningen och rubrikerna är det
 // besökaren faktiskt får.
 // Sveltes scope-klasser (svelte-xxxx) tas bort så att testerna läser
@@ -29,23 +29,21 @@ const sectionOf = (id: string) => {
 	return body.slice(start, body.indexOf('</section>', start));
 };
 
-describe('Startsidans P2-struktur', () => {
+describe('Startsidans struktur (startsidan 2.0)', () => {
 	it('har sektionerna i den nya ordningen', () => {
 		expect(h2s).toEqual([
-			// Valkorten i heron (beslut 2026-12-27).
-			'Din dagbok',
-			'Samtalsstöd med AI',
-			'Så här kan din återblick se ut efter en månad',
-			'Så fungerar dagboken',
-			'En lugn plats att komma tillbaka till',
-			'Guider när du behöver ord',
-			'Vad det här är och inte är',
+			'Ett eget utrymme för dina tankar',
+			'Upptäck vad som återkommer.',
+			'Så enkelt kan du börja',
+			'Du väljer hur du vill använda MittPsyke',
+			'När du behöver förstå mer',
+			'Trygghet och transparens',
 			'Börja med en mening',
 			'Fler platser att upptäcka'
 		]);
 	});
 
-	it('samlar vad kontot ger i en lugn sektion efter kärnloopen', () => {
+	it('beskriver utan och med konto som likvärdiga val', () => {
 		const account = sectionOf('account-title');
 		expect(body.indexOf('aria-labelledby="how-title"')).toBeLessThan(
 			body.indexOf('aria-labelledby="account-title"')
@@ -53,23 +51,20 @@ describe('Startsidans P2-struktur', () => {
 		expect(body.indexOf('aria-labelledby="account-title"')).toBeLessThan(
 			body.indexOf('aria-labelledby="reading-title"')
 		);
-		expect(account).toContain('Med konto');
-		const places = [...account.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, text]) =>
-			text.replace(/\s+/g, ' ').trim()
-		);
-		expect(places).toEqual([
-			'Min sida samlar dina val på en lugn sida: skriva, samtala eller se tillbaka.',
-			'Balder är MittPsykes lugna björn och finns som en stilla bild i Återblick. Ingen streak, ingen prestation och inget spel.',
-			'I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.'
-		]);
-		expect(account).toMatch(/class="cta-secondary account-cta" href="\/register"[^>]*>Skapa konto<\/a>/);
-		// Beslut 2026-12-26: ingen landskapsbild i kontosektionen.
+		const columns = [...account.matchAll(/<div class="compare-card"><h3>([^<]+)<\/h3>\s*<ul role="list">([\s\S]*?)<\/ul>/g)];
+		expect(columns.map(([, title]) => title)).toEqual(['Utan konto', 'Med konto']);
+		// Samma typ av lista i båda kolumnerna, ingen markerad som rekommenderad.
+		for (const [, , list] of columns) expect(list.match(/<li>/g)).toHaveLength(4);
+		expect(account).not.toMatch(/rekommender|missa inte|✓|✗/i);
+		expect(account).toContain('Chatta med AI efter separat samtycke. Samtalet sparas inte som historik hos MittPsyke.');
+		expect(account).toContain('Se återkommande teman i Återblick när underlaget räcker och du har gett samtycke.');
+		expect(account).toMatch(/class="text-link" href="\/register"[^>]*>Skapa konto/);
+		// Beslut 2026-12-27: Balder-raden är borttagen från startsidan.
+		expect(body).not.toContain('Balder');
 		expect(account).not.toMatch(/<img|<figure/);
 	});
 
-	// Punkt 2 och 3 i helhetsanalysen 2026-10-31: stugbilden fanns flera gånger
-	// och listorna hade emojis och spelord som skavde mot löftet om att man
-	// inte behöver prestera.
+	// Punkt 2 och 3 i helhetsanalysen 2026-10-31.
 	it('visar ingen stugbild och har inga emojis eller spelord', () => {
 		expect(body).not.toMatch(/<img[^>]*progress-cabin-lakeside/);
 		expect(body).not.toMatch(/\p{Extended_Pictographic}/u);
@@ -88,24 +83,17 @@ describe('Startsidans P2-struktur', () => {
 
 	it('lägger tre steg i en ordnad lista före kontosektionen', () => {
 		const how = sectionOf('how-title');
-		expect(body.indexOf('aria-labelledby="how-title"')).toBeLessThan(
-			body.indexOf('aria-labelledby="account-title"')
-		);
-		expect(how).toContain('Just nu tänker jag på …');
-		expect(how).toMatch(/<ol class="place-map how-steps[^"]*" role="list">/);
-		const steps = [...how.matchAll(/<li>\s*<h3>([^<]+)<\/h3>\s*<p>([^<]+)<\/p>\s*<\/li>/g)].map(
-			([, title, text]) => [title, text.replace(/\s+/g, ' ')]
-		);
+		expect(how).toMatch(/<ol class="step-cards" role="list">/);
+		const steps = [...how.matchAll(/<h3>([^<]+)<\/h3>\s*<p>([^<]+)<\/p>/g)].map(([, title, text]) => [title, text]);
 		expect(steps).toEqual([
-			['Skriv några ord', 'Prova att börja med ”Just nu tänker jag på …”'],
-			['Spara det du vill', 'Med konto väljer du vilka inlägg du vill spara.'],
-			['Se vad som återkommer', 'I Återblick ser du teman i dina sparade inlägg över tid.'],
+			['Skriv', 'Börja med några ord i dagboken.'],
+			['Spara', 'Med konto väljer du vilka inlägg du vill behålla.'],
+			['Se tillbaka', 'I Återblick ser du teman som återkommer över tid.']
 		]);
 	});
 
 	// "Resten försvinner när du stänger fliken" stämmer inte för en utloggad
-	// besökare: GuestQuickEntry autosparar till localStorage var tredje sekund
-	// och vid beforeunload. Formuleringen får inte komma tillbaka.
+	// besökare: GuestQuickEntry autosparar till localStorage.
 	it('lovar inte att osparad text försvinner när fliken stängs', () => {
 		expect(body).not.toContain('försvinner när du stänger fliken');
 	});
@@ -117,21 +105,20 @@ describe('Startsidans P2-struktur', () => {
 		);
 		expect(trust).toContain('Robert Claesson, som också driver Stödlinjer.se.');
 		expect(trust).toContain('<a href="tel:112">112</a>');
+		expect(trust).toContain('Tankar på självmord: Mind Självmordslinjen');
+		expect(trust).toMatch(/<a href="tel:90101">90101<\/a>, dygnet runt/);
 		expect(trust).toContain('href="https://www.1177.se"');
 		expect(trust).toMatch(/href="https:\/\/stodlinjer\.se" target="_blank" rel="noopener noreferrer"/);
 		expect(trust).toMatch(/href="\/integritet"[^>]*>\s*Så hanteras det du skriver/);
 
-		// Gränsdragningen och akutlänken fanns tidigare på fyra ställen.
-		expect(body.match(/inte vård/gi)).toHaveLength(1);
+		// Akutnumret står en gång på startsidan; sidfoten upprepar det på varje sida.
 		expect(body.match(/href="tel:112"/g)).toHaveLength(1);
 		expect(body).not.toContain('Inte vård. Inte behandling. Inte akuthjälp.');
 		expect(body).not.toContain('Behöver du akut stöd?');
 	});
 
-	it('avslutar med en CTA där kontot kommer efter skrivandet', () => {
+	it('avslutar med en CTA före rekommendationerna', () => {
 		const closing = sectionOf('closing-title');
-		// Avslutande CTA är sista sektionen med eget innehåll. Efter den kommer
-		// bara rekommendationer, direkt före sidfoten.
 		const closingStart = body.lastIndexOf('<section', body.indexOf('aria-labelledby="closing-title"'));
 		const recommendationsStart = body.lastIndexOf(
 			'<section',
@@ -140,15 +127,10 @@ describe('Startsidans P2-struktur', () => {
 		expect(body.lastIndexOf('<section')).toBe(recommendationsStart);
 		expect(body.lastIndexOf('<section', recommendationsStart - 1)).toBe(closingStart);
 		expect(closing).toContain('Du behöver inte veta vad du vill säga innan du börjar.');
-		expect(closing).toMatch(/class="cta-primary" href="\/dagbok\?action=new"[^>]*>Börja skriva<\/a>/);
-		expect(closing).toMatch(/class="cta-secondary" href="\/register"[^>]*>\s*Skapa konto och följ över tid/);
-		expect(closing.indexOf('Börja skriva')).toBeLessThan(closing.indexOf('Skapa konto'));
-		expect(closing).toContain(
-			'Med konto kan du samla det du väljer att spara och se vad som återkommer eller förändras.'
-		);
+		expect(closing).toMatch(/href="\/dagbok\?action=new"[^>]*>Börja skriva<\/a>/);
 	});
 
-	it('har inte kvar de sektioner som slogs ihop', () => {
+	it('har inte kvar de sektioner som slogs ihop eller ersattes', () => {
 		for (const removed of [
 			'Skillnaden mot ett anteckningsblock',
 			'Efter ett tag syns mönstren',
@@ -159,36 +141,49 @@ describe('Startsidans P2-struktur', () => {
 			'id="chat-title"',
 			'id="journey-promise-title"',
 			'id="living-world-title"',
-			'id="map-title"'
+			'id="map-title"',
+			'En lugn plats att komma tillbaka till'
 		]) {
 			expect(body).not.toContain(removed);
 		}
 	});
 
-	it('behåller P1 i heron', () => {
+	it('har AI-informationen synlig intill chattknappen i heron', () => {
 		const hero = sectionOf('hero-title');
 		expect(hero).not.toContain('class="eyebrow"');
-		// Beslut 2026-12-27: båda valen i heron har samma knappstil, ingen primärknapp.
-		expect(hero).not.toMatch(/class="cta-primary[\s"]/);
-		expect(hero.match(/class="cta-secondary hero-card-button"/g)).toHaveLength(2);
-		expect(hero).toContain('<a class="cta-secondary hero-card-button" href="/chat" aria-describedby="hero-chat-info">Chatta med AI</a>');
-		// Informationen om databehandling står synlig i kortet, inte i en hopfälld del.
+		// Beslut 2026-12-27: båda valen i heron har samma knappstil.
+		expect(hero.match(/class="hero-button"/g)).toHaveLength(2);
+		expect(hero).toContain('<a class="hero-button" href="/chat" aria-describedby="hero-chat-info">');
+		// Informationen om databehandling står synlig i heron, inte i en hopfälld
+		// del och inte bara i chattexemplet som döljs bakom växeln på mobil.
 		expect(hero).toContain('Så behandlas dina meddelanden');
 		expect(hero).not.toMatch(/<details[^>]*>[\s\S]*?hero-chat-info/);
-		expect(hero).toContain('Du chattar med en AI, inte en människa.');
-		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
-		// Gästchatten lämnar webbläsaren. Överföring och sparad historik beskrivs separat.
-		expect(hero).toContain(dataflowCopy.guestChat.aiTransfer);
-		expect(hero).toContain('MittPsyke sparar ingen gästchatthistorik.');
+		const info = hero.match(/<span id="hero-chat-info">([\s\S]*?)<\/span>/)?.[1] ?? '';
+		expect(info).toContain('Du chattar med en AI, inte en människa.');
+		expect(info).toContain(dataflowCopy.guestChat.aiTransfer);
+		expect(info).toContain('MittPsyke sparar ingen gästchatthistorik.');
+		// "Läs mer" står utanför beskrivningen så att den inte läses upp som en del av knappen.
+		expect(info).not.toContain('Läs mer');
 		expect(hero).toContain('href="/integritet">Läs mer</a>');
+		expect(hero).toContain('Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.');
 		expect(hero).not.toContain('gästchatten sparas inte.');
 		// Beslut 2026-12-26: ingen stugbild, varken som scen eller kort.
 		expect(body).not.toContain('cabin-proof');
 	});
 
-	// Integritetstexten (dataflowCopy.anonymousDiary.short) knyts till
-	// startsidan via kommentaren om den borttagna "Börja där du är"-sektionen.
-	it('ändrar ingen analytics-spårning utöver att borttagna länkar försvinner', () => {
+	it('märker alla exempel som fiktiva', () => {
+		expect(body).toContain('Fiktivt samtal');
+		expect(body.match(/Fiktivt exempel/g)?.length).toBeGreaterThanOrEqual(3);
+	});
+
+	it('länkar guidekorten till befintliga samlingssidor', () => {
+		const reading = sectionOf('reading-title');
+		const hrefs = [...reading.matchAll(/class="guide-card[^"]*" href="([^"]+)"/g)].map(([, href]) => href);
+		expect(hrefs).toEqual(['/oro', '/sovproblem', '/ensamhet']);
+		expect(reading).toMatch(/href="\/guider"[^>]*>\s*Utforska alla guider/);
+	});
+
+	it('ändrar ingen analytics-spårning i den avslutande CTA:n', () => {
 		expect(source).toContain('dataflowCopy.anonymousDiary.short');
 		const closingSource = source.slice(source.indexOf('aria-labelledby="closing-title"'));
 		expect(closingSource.slice(0, closingSource.indexOf('</section>'))).not.toContain('trackHomeCta');
