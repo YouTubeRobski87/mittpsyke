@@ -10,6 +10,12 @@
 
 	let { data } = $props<{ data: PageData }>();
 
+	// Inloggade ser också startsidan (beslut 2026-12-27). Deras dagbok och chatt
+	// sparas på kontot, så gästens texter om webbläsarlagring och "ingen sparad
+	// historik" stämmer inte för dem. Anonyma Supabase-sessioner räknas som gäster,
+	// precis som den tidigare omdirigeringen gjorde.
+	const signedIn = $derived(Boolean(data.authenticatedUser && !data.authenticatedUser.is_anonymous));
+
 	// Anonyma skrivytan är kvar som destination - den är ett val inne i
 	// produkten, inte startsidans löfte.
 	const ANONYMOUS_WRITE_DESTINATION = '/dagbok?action=new';
@@ -19,6 +25,8 @@
 	// Avslutande CTA:ns sekundära väg. Registreringen tar med gästens utkast
 	// (readDiaryDraft i /register) och Min sida erbjuder "Fortsätt skriva".
 	const REGISTER_DESTINATION = '/register';
+	// Inloggades väg vidare i stället för "Skapa konto".
+	const DASHBOARD_DESTINATION = '/dashboard';
 	// Integritetspolicyn beskriver både anonymt läge och vad som sparas med
 	// konto, och är den länk som tidigare låg i Bakom-sektionen.
 	const PRIVACY_DESTINATION = '/integritet';
@@ -41,8 +49,13 @@
 			<div class="hero-copy">
 				<h1 id="hero-title">Skriv av dig i din egen takt.</h1>
 				<p class="lead">
-					Skriv i dagboken eller chatta med AI utan konto.
-					Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
+					{#if signedIn}
+						Skriv i din dagbok eller chatta med AI. Det du sparar finns kvar på ditt konto, och i
+						Återblick ser du vilka teman som återkommer över tid.
+					{:else}
+						Skriv i dagboken eller chatta med AI utan konto.
+						Med konto kan du spara dagboksinlägg och se vilka teman som återkommer över tid.
+					{/if}
 				</p>
 				<!-- Två valkort (beslut 2026-12-27, Robbans konceptskiss): dagbok och chatt
 				     under varandra på mobil, bredvid varandra från 640 px. Samma kortdesign,
@@ -63,7 +76,11 @@
 							Börja skriva
 						</a>
 						<p class="cta-micro">
-							Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.
+							{#if signedIn}
+								Du är inloggad. {dataflowCopy.savedDiary.storage}
+							{:else}
+								Skriv utan konto. När lokal lagring är tillgänglig sparas ditt utkast i den här webbläsaren.
+							{/if}
 						</p>
 					</article>
 					<article class="hero-card hero-chat-choice" aria-labelledby="hero-chat-title">
@@ -82,7 +99,12 @@
 						<div class="hero-card-info">
 							<p class="hero-card-info-title">Så behandlas dina meddelanden</p>
 							<p id="hero-chat-info" class="cta-micro">
-								{dataflowCopy.guestChat.aiTransfer} MittPsyke sparar ingen gästchatthistorik.
+								{dataflowCopy.guestChat.aiTransfer}
+								{#if signedIn}
+									{dataflowCopy.accountChat.storage}
+								{:else}
+									MittPsyke sparar ingen gästchatthistorik.
+								{/if}
 								<a class="cta-micro-link" href={PRIVACY_DESTINATION}>Läs mer</a>
 							</p>
 						</div>
@@ -156,7 +178,11 @@
 					</li>
 					<li>I <a class="cta-micro-link" href="/framsteg">Återblick</a> ser du teman som återkommer i dina sparade anteckningar.</li>
 				</ul>
-				<a class="cta-secondary account-cta" href={REGISTER_DESTINATION}>Skapa konto</a>
+				{#if signedIn}
+					<a class="cta-secondary account-cta" href={DASHBOARD_DESTINATION}>Till Min sida</a>
+				{:else}
+					<a class="cta-secondary account-cta" href={REGISTER_DESTINATION}>Skapa konto</a>
+				{/if}
 			</div>
 		</div>
 	</section>
@@ -219,11 +245,19 @@
 			<p>Du behöver inte veta vad du vill säga innan du börjar.</p>
 			<div class="closing-actions">
 				<a class="cta-primary" href={ANONYMOUS_WRITE_DESTINATION}>Börja skriva</a>
-				<a class="cta-secondary" href={REGISTER_DESTINATION}>
-					Skapa konto och följ över tid <span aria-hidden="true">→</span>
-				</a>
+				{#if signedIn}
+					<a class="cta-secondary" href={DASHBOARD_DESTINATION}>
+						Till Min sida <span aria-hidden="true">→</span>
+					</a>
+				{:else}
+					<a class="cta-secondary" href={REGISTER_DESTINATION}>
+						Skapa konto och följ över tid <span aria-hidden="true">→</span>
+					</a>
+				{/if}
 			</div>
-			<p class="cta-micro">Med konto kan du samla det du väljer att spara och se vad som återkommer eller förändras.</p>
+			{#if !signedIn}
+				<p class="cta-micro">Med konto kan du samla det du väljer att spara och se vad som återkommer eller förändras.</p>
+			{/if}
 		</div>
 	</section>
 
