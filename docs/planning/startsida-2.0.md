@@ -83,3 +83,37 @@ Underlag: granskningen av startsidan 2.0 (2026-12-28, P1-01–P1-04 och P2-01–
 ![Mobil 390 px med Chatt vald](startsida-2.0/efter-mobil-390-chattflik.jpg)
 
 ![Heron för inloggad, 1440 px](startsida-2.0/inloggad-hero-desktop-1440.jpg)
+
+## Merge, driftsättning och verifiering i produktion (2026-12-28)
+
+Robban godkände #309, #310 och designändringen som ett uttryckligt undantag från
+produktfrysningen. Han känner till att dagboksexemplet visas två gånger på desktop.
+
+| Steg | Resultat |
+| --- | --- |
+| #309 (gästtexter för inloggade) | Mergad, merge-commit `aa9da72` |
+| #310 uppdaterad mot `main` | Merge-commit `a508f0c` på grenen |
+| CI på `a508f0c` | Först rött: ett test i `diary-draft-protection.browser.test.ts` (hjälpsamt-val på `/dagbok`, utanför startsidan) fick tidsgräns. Samma fil 7 av 7 gröna lokalt på samma commit. Grönt efter en omkörning |
+| Codex-granskning av #310 | Inga fynd |
+| #310 (Startsidan 2.0) | Markerad Ready for review och mergad, merge-commit `0ab4f4c` |
+| Render-driftsättning | `dep-dcp5453tqb8s739q0k80`, commit `0ab4f4c`, startad manuellt 12:12 UTC, live 12:14 UTC |
+
+Verifiering mot https://www.mittpsyke.se/ i Chromium, utan inloggning, cookierutan
+nekad, inga formulär skickade:
+
+| Kontroll | Resultat |
+| --- | --- |
+| Version | 2.0 på 320, 390, 768 och 1440 px (rubriker i rätt ordning, "Så behandlas dina meddelanden" i heron) |
+| Horisontell scroll | Ingen på någon bredd |
+| Konsolfel och -varningar | Inga |
+| Nätverksanrop till andra domäner | Inga (utan samtycke) |
+| AI-information | Synlig i heron på alla bredder, oberoende av växeln |
+| Växeln (390 px) | Dagbok förvald. Klick och tangentbord (11 Tab + mellanslag) byter till Chatt, `aria-pressed` följer med, fokusring `#7dd3fc` |
+| Desktop 1440 px | Växeln dold, dagbok och chatt sida vid sida, dagboksbilden i heron synlig |
+| Säkerhetstexter i HTML | 112, 1177, Mind Självmordslinjen 90101 och "Du chattar med en AI, inte en människa" finns |
+| Cache | `cache-control: private, no-store` på `/` |
+| Inloggat läge | Inte verifierat i produktion (kräver riktigt konto). Verifierat lokalt före merge |
+
+![Produktion, heron på desktop 1440 px](startsida-2.0/prod-hero-desktop-1440.jpg)
+
+![Produktion, mobil 390 px, första skärmen](startsida-2.0/prod-mobil-390-topp.jpg)
