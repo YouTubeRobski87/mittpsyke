@@ -1,0 +1,4 @@
+320: PASS – perioder, lägen, tangentbord, underlag, bredd, inga JS-fel eller HTTP-anrop
+390: PASS – perioder, lägen, tangentbord, underlag, bredd, inga JS-fel eller HTTP-anrop
+768: PASS – perioder, lägen, tangentbord, underlag, bredd, inga JS-fel eller HTTP-anrop
+1440: PASS – perioder, lägen, tangentbord, underlag, bredd, inga JS-fel eller HTTP-anrop
