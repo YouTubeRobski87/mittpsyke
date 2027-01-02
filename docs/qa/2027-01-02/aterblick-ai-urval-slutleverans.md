@@ -135,8 +135,85 @@ Ingen ny funktionalitet, ingen ändring av AI-logik, endpoint, databas eller sam
 
 En schemalagd körning av arbetsflödet *Reindex search embeddings* föll på `d2245edb` strax före mergen. Den hör inte till den här leveransen och är inte utlöst av den.
 
-## 8. Ingen produktionsdeploy
+## 8. Produktionsdeploy (2027-01-02)
 
-Render-tjänsten `mittpsyke` kör fortfarande `98f369c7` från 2026-12-28, deploy `dep-dcpek02jnfac73d1368g`, status `live`. **Ingen deploy finns för `44cea303` eller något senare.** Driftsättning startas manuellt i det här projektet och kräver separat godkännande.
+Startad manuellt efter uttryckligt godkännande av exakt den mergade commiten.
 
-Databasen, GA4, Pages CMS och den gamla arbetsworktreen är orörda.
+| Steg | Resultat |
+|---|---|
+| Förkontroll: main | `44cea303`, oförändrad |
+| Förkontroll: obligatorisk CI | Körning 53278540070, success |
+| Förkontroll: rollback | `dep-dcpek02jnfac73d1368g` (`98f369c7`) låg live och blir föregående deploy |
+| Tjänst | `mittpsyke`, `srv-d7vvhj3tqb8s73fndebg`, region Frankfurt, gren `main` |
+| Automatisk driftsättning | `autoDeploy: no`, `autoDeployTrigger: off` — mergen utlöste ingen deploy |
+| **Deploy-ID** | **`dep-dcscbbm8bjmc7388sip0`** |
+| **SHA** | **`44cea3036c5a0db28caa2e18d08bb72c1adb2870`** |
+| Byggkommando | `npm ci && npx vite build` — Render kör alltså inte `prebuild`, testerna kördes i CI |
+| Start | 09:38:54 UTC, **live 09:42:18 UTC** (3 min 24 s) |
+
+## 9. Verifiering i produktion
+
+Utan inloggning, med syntetiska uppgifter, och utan att starta en enda AI-sammanställning.
+
+### Tjänsten
+
+| Kontroll | Resultat |
+|---|---|
+| `/healthz` | 200 |
+| `/` | 200, `cache-control: private, no-store` |
+| `www.mittpsyke.se` | 301 till `mittpsyke.se` |
+| Säkerhetsrubriker | CSP, HSTS (`max-age=31536000; includeSubDomains; preload`), `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin` |
+| Konsolfel | Inga |
+
+### Att det är rätt kod som ligger ute
+
+Leveransens kod hämtades ur de filer produktionen faktiskt serverar, `_app/immutable/nodes/54.SjDCWQM4.js` och `assets/54.DakHel14.css`:
+
+| Vad | Produktionen |
+|---|---|
+| `entry.text.length > 120` | **0 träffar** — P2-korrigeringen ligger ute |
+| Visa hela / Visa mindre | Finns |
+| `period-summary-entry-text-`, `period-summary-entry-clamped` | Finns |
+| `aria-controls`, `aria-expanded` | 7 respektive 8 träffar |
+| Skärmläsartillägget "av texten från" | Finns |
+| Tvåstegsflödet | "Granska urval", "Tillbaka till urvalet" |
+| Samtyckestexterna | "godkänner att OpenAI behandlar…", "godkänt urvalet i nästa steg", "samtycker och vill se analysen" |
+| `snapshotId`, `confirmed`, `omit` | Finns — servervalideringens fält är oförändrade |
+| `gap:.5rem` på `.period-summary-sticky` | Finns — radens korrigering |
+| `overflow-wrap:anywhere`, `line-clamp:2` | Finns |
+| `@media (max-height: 520px)` | Finns — raden faller ur fastnålning |
+| `scroll-margin-block-end`, `--period-summary-focus-gap` | Finns — fokus hamnar inte under raden |
+| `min-height:44px` | Finns — tryckytorna |
+
+### Mobil
+
+`/framsteg` utan inloggning visar en publik exempelsida, uttryckligen märkt "Påhittat exempel … inte dina och kommer inte från någon riktig person". Ingen riktig användardata är rörd.
+
+| Läge | Resultat |
+|---|---|
+| 375 px, normal text | Ingen horisontell rullning, inga element utanför vyn |
+| 320 px, normal text | Ingen horisontell rullning |
+| 320 px, 200 % text | **Horisontell rullning: 420 px mot vyns 321** |
+
+## 10. Fynd i produktionsverifieringen
+
+**Överflöde vid 320 px och 200 % textförstoring på den publika Återblick-sidan.** Dokumentet blir 420 px brett mot vyns 321. Två källor, båda utanför den här leveransen:
+
+1. Sidhuvudet: `mobile-menu-anchor` och knappraden når 420 px. Logotypen och Akut hjälp lägger sig över varandra.
+2. Den utloggade hjälten: `auth-hero`, `companion-avatar` och `companion-portrait-photo` når 398 px.
+
+Ingen av dem är `.period-summary`. Urvalskortet finns inte ens på den här sidan — det kräver konto. Grunden för att kalla fyndet befintligt är att PR #318 inte rör någon av filerna: de 26 ändrade filerna innehåller varken layouten, sidhuvudet, menyn eller följeslagaren. WCAG 1.4.10 gäller ändå, så det bör åtgärdas — men i ett eget uppdrag, inte här.
+
+## 11. Kvarvarande begränsningar
+
+1. **Det inloggade urvalsflödet är inte utövat i produktion.** Det kräver ett konto, och verifieringen fick inte använda riktiga uppgifter. Det som är verifierat är att produktionen serverar exakt den kod och den CSS som CI prövade i 16 fall, sträng för sträng. Samma begränsning noterades för Startsidan 2.0.
+2. **Linux är verifierat av CI, inte lokalt.**
+3. **De parallella testgaterna är fortfarande instabila**, se [teknisk-skuld-parallell-testgate.md](teknisk-skuld-parallell-testgate.md).
+4. **Överflödet vid 320 px och 200 % text** enligt avsnitt 10.
+5. Knappen Visa hela visas även på anteckningar som inte är klippta, och servern signalerar inte per anteckning om texten kortades.
+
+## 12. Orört
+
+Databasen, Pages CMS, den gamla arbetsworktreen, baslinjen och arbetsflödet *Reindex search embeddings* är inte rörda. GA4 är inte ändrat: mät-ID:t `G-8XG01VCB5N` låg i den levererade HTML:en före deployen och ligger där efter, och leveransen innehåller ingen ändring av `src/lib/analytics.ts`.
+
+Rollback: `dep-dcpek02jnfac73d1368g` (`98f369c7`) är föregående deploy och kan återaktiveras från Renders kontrollpanel.
