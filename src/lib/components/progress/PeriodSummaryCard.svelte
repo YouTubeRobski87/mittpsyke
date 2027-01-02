@@ -1066,7 +1066,14 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem 1rem;
+		/*
+		 * Mellanrummet i sidled är 0,5rem och inte 1rem därför att raden annars
+		 * bryts på en 320 px bred skärm: antalet mäter 115 px, knappen 143 px,
+		 * och radens bredd är 271 px. Med 1rem behövs 275 px — fyra för mycket,
+		 * och raden går från 68 px till 103 px. Med 0,5rem behövs 266,5 px.
+		 * Ingen text och ingen tryckyta är krympt; bara luften mellan dem.
+		 */
+		gap: 0.5rem;
 		padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom, 0px));
 		border-top: 1px solid var(--period-summary-structural-border);
 		background: hsl(var(--surface));

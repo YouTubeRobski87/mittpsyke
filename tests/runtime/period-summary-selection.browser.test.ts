@@ -135,6 +135,10 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 					};
 
 					const assert = (ok, message) => { if (!ok) throw new Error(message); };
+					// Texten måste vara appens egen innan något mäts. Laddas inte
+					// typsnittet blir varje mått ett mått på maskinens systemtypsnitt,
+					// och samma test ger olika svar på Windows och Linux.
+					await document.fonts.ready;
 					const settle = async () => { await tick(); await new Promise((done) => setTimeout(done, 40)); await tick(); };
 					const root = document.querySelector('main');
 					const help = document.querySelector('#akut-hjalp');
@@ -264,8 +268,17 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 
 							// Höjden svepas förbi gränsen och tillbaka igen. Samma höjd
 							// ska ge samma läge oavsett från vilket håll man kommer.
+							// Gränsen räknas ut ur radens uppmätta höjd i stället för att
+							// skrivas in: med ett annat typsnitt ligger den någon
+							// annanstans, och fasta tal gav noll passager i Linux-CI.
 							document.documentElement.style.fontSize = '34px';
-							const hojder = [760, 720, 700, 690, 680, 670, 660, 670, 680, 690, 700, 720, 760];
+							await settle();
+							const radhojd = sticky().offsetHeight;
+							const grans = Math.ceil(radhojd / 0.3);
+							assert(grans - 90 > 520, 'svepet håller sig ovanför 520 px-regeln: ' + (grans - 90));
+							ratios['gräns för fastnålning'] = radhojd + 'px rad ger ' + grans + 'px vy';
+							const hojder = [grans + 90, grans + 40, grans + 10, grans + 2, grans, grans - 1, grans - 10, grans - 40, grans - 90,
+								grans - 40, grans - 10, grans - 1, grans, grans + 2, grans + 10, grans + 40, grans + 90];
 							for (const h of hojder) {
 								await satStorlek(390, h);
 								await prova('höjd ' + h);
@@ -499,12 +512,22 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 						assert(!root.querySelector('.period-summary-month'), 'listan visas inte i godkännandet');
 						const consentTop = consent().getBoundingClientRect().top + scrollY;
 						assert(consentTop < listBottom, 'godkännandet ligger före listans slut: ' + Math.round(consentTop) + ' vs ' + Math.round(listBottom));
-						// Avståndet är en dokumentkoordinat och ändras inte med skärmens
-						// höjd, så taket räknas i pixlar. Det bärande kravet är raden
-						// ovanför: godkännandet ligger före listans slut.
-						const reach = mode.startsWith('text200') ? 3000 : 960;
-						ratios['godkännandets läge ' + mode] = Math.round(consentTop);
-						assert(consentTop < reach, 'godkännandet nås inom ' + reach + ' px: ' + Math.round(consentTop));
+						const knappar = root.querySelector('.period-summary-actions').getBoundingClientRect();
+						const knapparTop = knappar.top + scrollY;
+						assert(consentTop < knapparTop, 'godkännandet ligger före knapparna: ' + Math.round(consentTop) + ' vs ' + Math.round(knapparTop));
+						// Avståndet mäts mot listan, inte i pixlar och inte mot
+						// dokumentet. Ett pixeltak mäter typsnittet: samma sida är
+						// 2 823 px med Segoe UI, 3 146 px med appens eget Recursive och
+						// 3 341 px med Linux reservtypsnitt. En andel av dokumentet går
+						// att förbättra genom att lägga till innehåll efter flödet.
+						// Kvoten mot listan kan inte det: täljaren ligger i
+						// godkännandesteget, nämnaren är listans egen botten i
+						// urvalssteget, och båda mäts i samma typsnitt. Kravet den
+						// prövar är själva poängen med två steg — att godkännandet nås
+						// med mindre än halva rullningen listan kräver.
+						const del = Math.round((consentTop / listBottom) * 1000) / 10;
+						ratios['godkännandets läge ' + mode] = Math.round(consentTop) + 'px mot listans ' + Math.round(listBottom) + ' = ' + del + '%';
+						assert(del <= 50, 'godkännandet nås inom halva listans rullning: ' + del + '%');
 						measureTargets('godkännande');
 						needContrast('samtyckestexten', getComputedStyle(root.querySelector('.period-summary-confirmation')).color, behind, 4.5);
 
@@ -604,6 +627,18 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 						ratios['grindens kryssrad ' + mode] = size(gateCheck);
 						ratios['grindens knapp ' + mode] = size(gateButton);
 						ratios['pekarläge'] = matchMedia('(pointer: coarse)').matches ? 'grov' : 'fin';
+						// Texten ska vara appens egen. Laddas inte typsnittet mäter
+						// testet maskinens systemtypsnitt i stället, och samma kod ger
+						// olika svar på Windows och Linux. Det var orsaken till att
+						// Linux-CI föll medan Windows var grönt.
+						// Snitten laddas efter behov, så det räcker inte att fråga efter
+						// en viss vikt: bara de vikter sidan faktiskt använder hämtas.
+						const laddade = (familj) => [...document.fonts].filter((snitt) => snitt.family === familj && snitt.status === 'loaded').length;
+						const fel = [...document.fonts].filter((snitt) => snitt.status === 'error').length;
+						ratios['typsnitt'] = 'Recursive T ' + laddade('Recursive T') + ', Recursive H ' + laddade('Recursive H') + ', fel ' + fel;
+						assert(laddade('Recursive T') > 0, 'appens brödtypsnitt är laddat, inte maskinens: ' + ratios['typsnitt']);
+						assert(laddade('Recursive H') > 0, 'appens rubriktypsnitt är laddat: ' + ratios['typsnitt']);
+						assert(fel === 0, 'inget typsnitt misslyckades: ' + ratios['typsnitt']);
 						noOverflow('samtyckesgrind');
 						await new Promise((done) => setTimeout(done, 150));
 						assert(posted.length === 1, 'ingen ny generering startade av sig själv');
@@ -656,12 +691,25 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 	const cssAsset = output.output.find((entry) => entry.type === 'asset' && entry.fileName.endsWith('.css'));
 	const css = cssAsset?.type === 'asset' ? cssAsset.source : undefined;
 	if (!js || !css) throw new Error('Missing browser fixture assets');
+	// Appens CSS pekar ut sina egna typsnittsfiler. Utan dem faller texten
+	// tillbaka på det systemtypsnitt maskinen råkar ha — Segoe UI på Windows,
+	// något bredare på Linux — och varje mått blir plattformsberoende. Filerna
+	// ligger i bygget; de serveras nu på samma väg som CSS:en ber om.
+	const fonts = new Map<string, Buffer>();
+	for (const entry of output.output) {
+		if (entry.type !== 'asset' || !entry.fileName.endsWith('.woff2')) continue;
+		const data = entry.source;
+		fonts.set('/' + entry.fileName, Buffer.isBuffer(data) ? data : Buffer.from(data as Uint8Array));
+	}
+	if (fonts.size === 0) throw new Error('Missing browser fixture fonts');
 	const server = createServer((request, response) => {
 		const path = request.url;
 		if (path === '/fixture.js') return response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(js);
 		if (path === '/fixture.css') return response.writeHead(200, { 'Content-Type': 'text/css' }).end(css);
+		const font = path ? fonts.get(path) : undefined;
+		if (font) return response.writeHead(200, { 'Content-Type': 'font/woff2' }).end(font);
 		response.setHeader('Content-Type', 'text/html; charset=utf-8');
-		response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src 'self'; connect-src 'self'");
+		response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'self'; connect-src 'self'");
 		if (path?.startsWith('/component')) {
 			// Appens egen uppsättning: klassen dark på <html>, appens CSS, och en
 			// panel på --surface precis som kortet sitter på /framsteg.

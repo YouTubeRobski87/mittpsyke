@@ -90,6 +90,14 @@ describe('urval och godkännande är två steg', () => {
 		expect(row).toBeGreaterThan(sectionEnd);
 	});
 
+	it('håller radens mellanrum nere, så den ryms på en rad vid 320 px', () => {
+		// Med 1rem i sidled behöver antalet och knappen 275 px mot radens 271 på
+		// en 320 px bred skärm. Raden bryts då till två rader och blir 103 px,
+		// över taket på 96. Mellanrummet är därför 0,5rem.
+		const rad = styles.slice(styles.indexOf('.period-summary-sticky {'));
+		expect(rad.slice(0, rad.indexOf('}'))).toContain('gap: 0.5rem;');
+	});
+
 	it('tillåter radbrytning inuti ord i kortet, så inget går utanför skärmen', () => {
 		// Vid 320 px och 200 % text är kortets minsta innehållsbredd bredare än
 		// skärmen. Utan den här regeln rullar sidan i sidled.
