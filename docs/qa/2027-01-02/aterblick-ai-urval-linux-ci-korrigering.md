@@ -8,7 +8,7 @@ CI-körning: https://github.com/YouTubeRobski87/mittpsyke/actions/runs/532611254
 
 ## 0. Leveransbeslut
 
-**GO för commit och push till befintlig PR #318.** Rotorsaken är hittad, bevisad och rättad, och ett av de tre felen visade sig vara ett verkligt produktfel som det gamla testet dolde.
+**Committad och pushad som `bb9135af`.** Rotorsaken är bekräftad på Linux: typsnitt, radhöjder, gräns och lägesbyten är nu identiska på de två plattformarna. Ett påstående återstår, och det väntar på ditt beslut — se §9. Rotorsaken är hittad, bevisad och rättad, och ett av de tre felen visade sig vara ett verkligt produktfel som det gamla testet dolde.
 
 Godkännandets mått är omarbetat efter granskning: se §2B, med förkastade alternativ, rättelse av ett fel i en tidigare version av den här rapporten och en negativ kontroll.
 
@@ -267,9 +267,63 @@ Ingen ny funktionalitet, ingen ny design, ingen ändring av AI-logik, endpoint, 
 
 Mot HEAD `27e990e6`. Inget stagat, inget committat, inget pushat, ingen merge, ingen deploy, ingen omkörning av CI. `E:/mittpsyke-main` står på `51ba4763` med sina 45 filer, orörd. Baslinjeworktreen står ren på `98f369c7`.
 
+## 9. CI-körning efter pushen — rotorsaken bekräftad, ett påstående kvar
+
+Commit `bb9135af`, CI-körning [53267259405](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/53267259405): **failure**, ett påstående kvar. Steget `Run npm run build` hoppades över igen, så prebuild-instabiliteten spelade ingen roll.
+
+### Rotorsaken är bekräftad på Linux
+
+| Mätpunkt | Windows | Linux CI | Skillnad |
+|---|---|---|---|
+| Typsnitt | Recursive T 3, Recursive H 2, fel 0 | **Recursive T 3, Recursive H 2, fel 0** | **ingen** |
+| Rad, alla 14 skärmfall | 68 / 203 / 255 px | **68 / 203 / 255 px** | **ingen** |
+| Gräns för fastnålning | 203 px rad → 677 px vy | **203 px rad → 677 px vy** | **ingen** |
+| Lägesbyten | 676/677, 360/390, 34/31 px | **676/677, 360/390, 34/31 px** | **ingen** |
+
+Alla tre ursprungliga avvikelserna är borta. Raden mäter 68 px vid 320 px på båda plattformarna, svepet hittar sina sex passager på exakt samma värden, och Linux laddar appens eget typsnitt utan ett enda fel. Det som var två olika sanningar är nu en.
+
+### Det som återstår: dokumentet är något längre på Linux
+
+```
+390x760 text200: godkännandet nås inom halva listans rullning: 52.3%
+```
+
+Windows mäter 47,4 %, Linux 52,3 %. Med identiska typsnitt och identiska radhöjder är skillnaden inte typsnittet utan **radbrytningen**: Linux bryter några stycken ett ord tidigare, och skillnaden växer med textstorleken.
+
+| Mätpunkt | Windows | Linux | Skillnad |
+|---|---|---|---|
+| `listBottom`, 390 px, 17 px text | 2 038 px | 2 065 px | +27 px (1,3 %) |
+| Radens topp, 390 px, 200 % text | 5 280 px | 5 441 px | +161 px (3,0 %) |
+| Radens topp, 320 px, 200 % text | 6 407 px | 6 828 px | +421 px (6,6 %) |
+| Kvoten vid 200 % text | 47,4 % | 52,3 % | +4,9 enheter |
+
+Rimligaste förklaringen är textrastreringen: DirectWrite på Windows och FreeType på Linux ger något olika teckenbredder för samma typsnittsfil, vilket flyttar enstaka radbrytningar. Radhöjderna påverkas inte, eftersom de korta texterna ryms på samma antal rader ändå; längre stycken gör det inte.
+
+### Taket är satt till två tredjedelar
+
+Taket på hälften var mitt eget val, satt på Windowsvärden där marginalen var 2,6 enheter. Robban godkände två tredjedelar 2027-01-02.
+
+```js
+assert(del <= 66, 'godkännandet nås inom två tredjedelar av listans rullning: ' + del + '%');
+```
+
+Uppmätt 28,6–52,3 % över båda plattformarna, 320–1440 px bredd och 100–200 % text. Marginalen blir 14 enheter i stället för 2,6. Talet är inte valt för att precis rymma Linux: 52,3 ligger inte nära 66. Marginalen är tilltagen med flit, därför att plattformarna bryter rader något olika även med samma typsnittsfil, och kommentaren i koden säger det, så att nästa läsare inte tar marginalen för slapphet.
+
+Den förkastade vägen — att ta bort siffertaket helt och bara behålla de två strukturella påståendena — står kvar i §2B som alternativ om taket skulle visa sig ohållbart.
+
+Efter ändringen, på Windows: riktat test 16/16 fall, presentations- och korttester 35 gröna, `npm run check` 0 fel.
+
+### En risk inför nästa CI-körning
+
+Hittills har `Run npm run build` hoppats över i CI, eftersom Chromium-steget föll före det. Går Chromium-steget igenom nu körs build för första gången på den här grenen — och det är det steget som har den instabila parallella enhetsgaten (§4). Faller CI där är det `misspelled-url-redirects.test.ts` som är orsaken, inte den här leveransen, och det hör till det separata tekniska uppdraget.
+
+Övriga 105 webbläsartester passerade i CI, liksom de 13 andra skärmfallen i det här testet.
+
 ## 8. GO/NO-GO
 
-**GO för nästa commit och push till PR #318**, under tre förutsättningar:
+**Committad och pushad** som `bb9135af` efter ditt godkännande. CI föll på ett påstående; se §9 för mätvärden och de två vägarna framåt.
+
+Ursprungligt beslut, under två förutsättningar:
 
 1. Det accepteras att Linux verifieras av CI och inte av mig. Jag har inte kunnat köra på Linux och påstår inte att jag har det.
 2. Om CI ändå faller på radens 96 px är nästa steg att mäta radens verkliga bredd på Linux innan något tal ändras — inte att höja taket.
