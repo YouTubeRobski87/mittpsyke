@@ -208,7 +208,11 @@ Fyndet är registrerat som **[ärende #320](https://github.com/YouTubeRobski87/m
 
 Vidare mätning efter den här rapporten visade att felet slår även vid **1280 px** och 200 % text, där dokumentet blir 1939 px mot vyns 1265 och endast 37 px av Akut hjälp-knappen är synlig före horisontell rullning. Det är alltså inte ett mobilproblem utan ett som följer textstorleken.
 
-Felet är verifierat som befintligt mot föregående driftsatta version `98f369c7`, både genom att varje berörd fil är byte för byte identisk och genom att samma mätning på den versionen ger identiska värden. Detaljerna ligger i #320. Åtgärden hör till ett eget uppdrag, inte hit.
+Felet är verifierat som befintligt mot föregående driftsatta version `98f369c7`, både genom att varje berörd fil är byte för byte identisk och genom att samma mätning på den versionen ger identiska värden. Detaljerna ligger i #320.
+
+**Ärendet är klassat P1** enligt sina egna beslutskriterier: den synliga tryckytan för Akut hjälp är 37 px vid 1280 px och 200 % text, och ett tryck på knappens vänsterkant navigerar till startsidan vid 320 och 390 px. Det är nästa prioriterade utvecklingsuppdrag, avgränsat till tillgänglighet, textförstoring, omflöde, navigation och Akut hjälp.
+
+**Ingen rollback.** Föregående version har identiska fel, så en återgång skulle bara ta bort den här leveransens tillgänglighetsförbättringar. Produktionen behåller `44cea303`. Åtgärden hör till #320, inte hit.
 
 ## 11. Kvarvarande begränsningar
 
