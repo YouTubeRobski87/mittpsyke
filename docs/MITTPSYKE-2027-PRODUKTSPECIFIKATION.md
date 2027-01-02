@@ -1,9 +1,11 @@
 # MittPsyke 2027 – Produktspecifikation
 
-**Status:** Godkänd av Robban 2026-12-25 kl. 21.00 som gemensam produktreferens för Claude, Codex och andra arbetssessioner.
-**Senast uppdaterad:** 2026-12-26 (svensk tid) – renodlingsfasen avslutad, se avsnitt 14.
-**Kontrollerad mot:** `main` @ `f551d38` (Merge PR #277, 2026-12-25 19:04), `AGENTS.md`, `docs/NORTH_STAR.md`, GitHub REST API (PR-status) samt publicerad HTML på mittpsyke.se 2026-12-25 19:21.
+**Status:** Godkänd som gemensamt planeringsunderlag för Claude, Codex och ChatGPT. Produktfrysningen gäller.
+**Senast uppdaterad:** 2026-12-30 (svensk tid) – 2027-inriktning och Återblick 2.0 tillagda i avsnitt 17–21.
+**Kontrollerad mot:** De äldre statusuppgifterna kontrollerades vid de tidpunkter som anges i avsnitt 1–16. Denna dokumentationsleverans utgår från `origin/main` @ `98f369c7` (merge av PR #312) och granskningspaketet daterat 2026-12-30. Ingen ny kontroll av publicerad miljö har gjorts.
 **Plats:** `docs/MITTPSYKE-2027-PRODUKTSPECIFIKATION.md`, länkad från `AGENTS.md` och `docs/NORTH_STAR.md`.
+
+**Läsanvisning:** Avsnitt 1–16 bevarar tidigare beslut och leveranshistorik. Där en äldre framtidsinstruktion skiljer sig från avsnitt 17–21 gäller de senare produktbesluten. Exempel: frågan om startsidans nästa implementation i avsnitt 15 och 16 är historisk efter PR #312. Inga nya utvecklingsuppdrag följer automatiskt av denna uppdatering.
 
 ## Statusmarkering
 
@@ -34,6 +36,8 @@ Ingen ändring får anges med högre nivå än vad som har kontrollerats. Uppgif
 **Beslutad.**
 
 MittPsyke hjälper användaren att förstå sina tankar och sitt mående genom dagbok, samtalsstöd med AI och personlig reflektion. Tjänsten är inte ett spel, ett prestationssystem eller en virtuell värld.
+
+**Förtydligande 2026-12-30:** Människan först, dagboken i centrum och AI som frivilligt komplement. Se avsnitt 17 för den samlade inriktningen.
 
 - Färre funktioner, högre kvalitet.
 - Lugn, professionell och lättbegriplig.
@@ -417,3 +421,75 @@ Robban godkände 2026-12-28 ett avgränsat undantag från produktfrysningen för
 redesign (startsidan 2.0). Undantaget gäller bara startsidan. Det nya visuella konceptet behålls
 och granskningens fynd åtgärdas inom det. Ingen merge eller driftsättning sker utan Robbans
 godkännande. Se `docs/planning/startsida-2.0.md`.
+
+## 17. Från skrivande till självförståelse (beslut 2026-12-30)
+
+**Planeringsunderlag godkänt; produktfrysningen kvarstår.** Människan först. Dagboken är produktens centrum. Användaren ska kunna börja utan konto, skriva utan prestationskrav och hitta tillbaka till sina egna ord. AI är ett tydligt märkt, frivilligt komplement, inte huvudidentiteten. Svensk identitet och enkel, varm svenska ska märkas genom hela tjänsten. MittPsyke ersätter inte vård; vid akut fara gäller 112, för vårdråd 1177 och för vidare mänskligt stöd stodlinjer.se.
+
+Inga poäng, nivåer, belöningar, brutna streaks, automatiska hälsobedömningar, orsakspåståenden eller påhittade insikter. Teman och jämförelser ska kunna följas till det användaren faktiskt har skrivit eller själv registrerat. Inga nya AI-anrop, datakällor, databasmigrationer eller ändringar av analys- eller samtyckeslogik beslutas här. Återanvändning av befintlig logik och komponenter har företräde. Gäst och konto, hälsodatasamtycke och separat AI-godkännande ska hållas isär; logga eller tracka inte känslig fritext.
+
+| Del | Status 2026-12-30 | Gräns |
+|---|---|---|
+| **Startsidan 2.1** | **Implementerad och mergad** genom #312 på `origin/main` @ `98f369c7`. **Driftsatt enligt det aktuella produktuppdraget**, men inte produktionsverifierad i denna dokumentationssession. | Dagbok i centrum, AI frivilligt, svensk identitet, kravlöst skrivande och start utan konto. Ingen ytterligare startsidesändring planeras. De äldre framtidsinstruktionerna i avsnitt 15–16 är historik. |
+| **Dagboken 2.0** | **Planerad**, implementation väntar på produktgodkännande. | Se avsnitt 18. |
+| **Återblick 2.0** | **Föreslagen**, implementation blockerad av två P1 och produktfrysningen. | Se avsnitt 19–20. |
+
+”Implementerad”, ”mergad”, ”driftsatt” och ”produktionsverifierad” behåller betydelserna i tabellen överst. Granskningspaketets tidigare testresultat är rapporterade resultat, inte nya körningar här. `origin/main` bekräftar #312:s merge; den exakta liveversionen och inloggade produktionsflöden är inte kontrollerade här.
+
+## 18. Dagboken 2.0
+
+**Planerad förbättring, inte ett implementationsbeslut.** Dagboken ska vara en lugn plats för skrivande och återläsning, inte ett administrationssystem.
+
+| Område | Befintligt på `origin/main` eller tidigare beslutat | Utvecklingsbehov |
+|---|---|---|
+| Skrivande | Gästen kan börja med lokalt utkast; inloggad användare kan spara i dagboken. Skrivyta, daterad lista, äldre inlägg och redigering finns. | Tydligare och mer distraktionsfri skrivupplevelse, särskilt på mobil. Hjälp och AI ska vara frivilliga. Skydda utkast vid navigation och misslyckat sparande. |
+| Sökning | Sökning i **Mina reflektioner** är en annan funktion. Ingen beslutad generell dagbokssökning. | Hitta tidigare egna anteckningar med tydlig omfattning, behörighet, tomläge och felläge. Bestäm även hur äldre inlägg och gästutkast omfattas. |
+| Datum och historik | Daterade inlägg i en lista, nyaste först. Publik copy ”Se när du skrev” motsvarar detta. `DiaryCalendar` togs bort via #271. | Enkel datum- och historiköversikt. **Återinförande av kalender är inte beslutat.** Välj utformning efter inventering och produktbeslut. |
+| Viktiga anteckningar | Ingen beslutad markering i aktuell dagbok. | Användaren ska kunna markera och hitta egna viktiga anteckningar. Bestäm innebörd, lagring, export och radering före implementation. AI ska inte välja åt användaren. |
+| Lagring och trygghet | Lokalt gästutkast, kontosparande, samtycke och integritetspolicy beskrivs i befintliga flöden. | Kort, korrekt information nära skrivandet om vad som lagras och var. Kontrollera faktiskt dataflöde innan integritetscopy ändras; länka till integritetspolicyn för detaljer. |
+
+Godkänn först scope och datakontrakt. Sökning, markering och datumöversikt får inte bygga på antaganden om hur anteckningar lagras. En ny kalender eller databasändring följer inte av denna plan.
+
+## 19. Återblick 2.0 – föreslagen inriktning
+
+**Föreslaget, i väntan på produktgodkännande.** Behåll URL `/framsteg`, Återblick som sidnamn, **Mina insikter**, **Humör och mönster**, **Mina reflektioner**, historiska kvällsreflektioner och Balder som liten **statisk** följeslagare. Ingen kvällsincheckning återinförs. Behåll befintliga påminnelser, länkar, frivilliga förslag, tillstånd, användarstyrda temakorrigeringar och källunderlag.
+
+Den granskade koden visar att `development` främst innehåller senaste veckan och historiska kvällar. Veckokortet påverkas inte av periodvalet och kan döljas när underlaget är tunt. Halvårsanalys finns i Humör och mönster; återkommande teman och periodobservationer finns i Mina insikter. Regelanalysen har redan period- och ägaravgränsning, läsgräns och signal för ofullständigt underlag. Varför en enskild persons vy är tom kan inte avgöras utan dennes data. Se [granskningsrapporten](planning/aterblick-2.0-review/aterblick-2.0-granskning.md).
+
+1. Byt den **synliga etiketten** Min utveckling till **Över tid**. Behåll internt flik-id `development`, URL, fokus och tangentbordsbeteende.
+2. Gör periodval och periodöversikt mer framträdande. Flytta den **befintliga** halvårspresentationen till Över tid när dess underlag och regressioner är säkrade. Undvik dubbla slutsatser i flera flikar.
+3. Visa återkommande teman tydligare med korrekt täljare/nämnare, källstatus och möjlighet att öppna underlag. Daterade exempel ska länka till användarens **egna** anteckningar och försvinna om källan inte längre är tillgänglig. Respektera dolda eller omdöpta teman och saknade utdrag.
+4. Håll historiska kvällsreflektioner separata från dagbokstexter och humörvärden. Bevara deras läsning där historik finns, utan ny insamling.
+5. Pröva bredare responsiv layout: ungefär 1180 px som prototypens riktmärke, två kolumner på desktop där de hjälper och en tydlig kolumn på mobil. Återanvänd befintliga designtokens, navigation, typografi och komponenter.
+6. Visa gäst, inget underlag, tunt eller ofullständigt underlag, läsfel och saknat eller återkallat samtycke som **olika** tillstånd. Saknade registreringar får inte tolkas som noll mående eller som uteblivet skrivande.
+
+**Periodkontrakt:** Periodberoende sammanställningar och utdrag ska motsvara samma valda 30, 90 eller 180 dagar och visa rätt datum. Personliga sparade val, till exempel egna påminnelser, behöver inte omtolkas som perioddata; märk deras omfattning. Om senaste veckan behålls ska dess oberoende av periodvalet förklaras. Bevara befintliga samtycken, säkerhetsgränser, täckningströsklar, krisskydd och ägarkontroller. Inga nya AI-anrop. Ett skrivdiagram eller nytt månatligt antal skrivna texter ingår **inte** förrän separat korrekt datahärledning godkänts.
+
+**Visuell referens:** [HTML-prototyp](planning/aterblick-2.0-review/prototyp.html) och bilder vid [320](planning/aterblick-2.0-review/bilder/320.png), [390](planning/aterblick-2.0-review/bilder/390.png), [768](planning/aterblick-2.0-review/bilder/768.png) och [1440 px](planning/aterblick-2.0-review/bilder/1440.png). Uppgifterna är fiktiva. Diagram, utdrag, navigation och Balder är illustrationer eller platshållare, inte produktionsdata eller godkänd implementation. Befintliga komponenter och faktiska datakontrakt har företräde framför prototypen.
+
+## 20. Granskningsresultat och grind före implementation
+
+Källa: [Återblick 2.0 – granskningspass 2026-12-30](planning/aterblick-2.0-review/aterblick-2.0-granskning.md). Paketets titel säger ”oberoende”, men samma assistent tog fram föregående koncept. `main` lästes filvis via GitHub, inte som en pinnad atomär commit, och ingen användares data undersöktes. Granskningen är avgränsad, inte ett säkerhetsintyg eller en fullständig testinventering.
+
+| Grad | Fynd | Krav |
+|---|---|---|
+| **P0: 0** | Inget identifierat i avgränsad granskning. | Fortsatt kontroll krävs. |
+| **P1: 1 av 2** | `monthly.entryCount` är **humörregistreringar**, inte antal dagboksanteckningar. | **Blockerat:** använd korrekt märkt humörunderlag eller avstå från skrivdiagram. Nytt skrivaggregat kräver separat produktbeslut och tester. |
+| **P1: 2 av 2** | Prototypen saknar komplett funktionell motsvarighet till befintliga flikar, samtycke, påminnelser, länkar och felhantering. | **Blockerat:** inventera på pinnad aktuell `main`, skapa bevarandelista per funktion och tillstånd och verifiera den före implementationsgodkännande. |
+| **P2: 1 av 3** | Halvårsanalysen ligger i annan flik än Min utveckling. | Samla periodöversikten under Över tid utan dubblering. |
+| **P2: 2 av 3** | Smalt skal och begränsad informationshierarki. | Pröva bredare responsiv layout och läsbarhet. |
+| **P2: 3 av 3** | Fiktiva utdrag står stilla vid periodbyte och diagrammet är illustrativt. | Verkliga sammanställningar och utdrag ska följa vald period; visa inte illustrativa tal som personlig data. |
+| **P3: 1** | Balder, navigation och typografi är platshållare. | Återanvänd faktiska komponenter och tokens. |
+
+**Båda P1 måste vara hanterade innan implementation godkänns.** Granskningspaketet rapporterar PASS i fristående prototyp vid 320, 390, 768 och 1440 px för tre perioder, sex exempellägen, öppningsbart underlag, Enter, vald period, bredd och frånvaro av JS-fel eller HTTP-anrop. Se [testskript](planning/aterblick-2.0-review/test_prototyp.py) och [testresultat](planning/aterblick-2.0-review/testresultat.txt). Dessa tester har **inte körts om** i dokumentationsleveransen. Paketet använde `set_content` eftersom `file:`-URL blockerades. Det testade inte produktionsappen, full tillgänglighet, databasen, `npm run check` eller `npm run build`.
+
+## 21. Beslut och rekommenderad arbetsordning 2027
+
+**Kvarstående produktbeslut:** kalenderns eventuella återinförande; sökningens omfattning; hur viktiga anteckningar markeras och lagras; vilka Återblickskort som följer periodvalet; om ett nytt skrivaggregat alls behövs; och godkännande av etiketten Över tid och halvårsanalysens placering. Kontrollera även aktuell driftstatus och inloggade flöden separat innan något märks produktionsverifierat.
+
+1. **Fas 1 – slutför planering och produktbeslut.** Inventera pinnad aktuell `main`, tester, datakontrakt, samtycke, periodbyte, sena svar, ofullständig läsning och historiska kvällar. Hantera båda P1 och invänta uttryckligt produktgodkännande under produktfrysningen.
+2. **Fas 2 – Dagboken 2.0.** Skrivupplevelse och utkastssäkerhet, därefter sökning och enkel datum/historik. Markeringar och lagringscopy följer beslut om dataflöden. Kalender läggs inte till utan separat beslut.
+3. **Fas 3 – Återblick 2.0.** Flytta befintlig presentation och ändra informationshierarki, bind periodens underlag till anteckningslänkar och bevara alla befintliga funktioner. Prototypen vägleder responsiv design, inte databeräkning.
+4. **Fas 4 – gemensam kvalitet.** Testa syntetiska 30/90/180-dagarsfall, gäst och konto, tomt/tunt/fullt/ofullständigt underlag, läsfel, återkallelse, sena svar, dolda teman och anteckningar utan humör. Kontrollera mobil 320/390, 768 och desktop 1440, tangentbord, synligt fokus, etiketter, kontrast, skärmläsare och länkar. Kör relevanta regressionstester, `npm run check` och `npm run build` när appkod faktiskt ändras. Visuell granskning och leveransbeslut sker separat.
+
+**Avgränsning för denna dokumentationsleverans:** Ingen produktionskod, migration, ändrad analys eller samtyckeslogik, commit, push, PR eller deploy. Tidigare lokala ändringar bevaras. Nästa utvecklingsfas väntar på användarens godkännande.
