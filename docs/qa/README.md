@@ -9,6 +9,7 @@ Arbetet gjordes i tur och ordning, och rapporterna hänger ihop i samma följd.
 | Dokument | Innehåll |
 |---|---|
 | [Slutleverans](2027-01-02/aterblick-ai-urval-slutleverans.md) | **Börja här.** Slutlig implementation, P2-korrigeringen, synken med main, testresultat och GO/NO-GO |
+| [BOB:s oberoende produktgranskning](2027-01-02/bob-produktgranskning-2027-01-02.md) | Granskning mot live efter driftsättningen. 0 helt godkända, 0 helt underkända, 14 blockerade testfall. Arkiverad oförändrad, med BOB:s egna skärmbilder i `2027-01-02/underlag/` |
 | [Linux-CI: rotorsak och korrigering](2027-01-02/aterblick-ai-urval-linux-ci-korrigering.md) | Varför CI föll på Linux men var grönt på Windows, och hur det mättes fram |
 | [Slutbeslut](2027-01-02/aterblick-ai-urval-slutbeslut.md) | Codex oberoende slutgranskning |
 | [Avslutande korrigering](2027-01-02/aterblick-ai-urval-avslutande-korrigering.md) | Sticky-raden, överflödet vid 320 px och 200 % text, P3-punkter |
@@ -25,6 +26,9 @@ Skärmbilderna ligger i `2027-01-01/bilder/` och `2027-01-02/bilder/`. De visar 
 | Dokument | Innehåll |
 |---|---|
 | [Den parallella testgaten är instabil](2027-01-02/teknisk-skuld-parallell-testgate.md) | Befintliga testfiler faller oregelbundet, även i baslinjen. Ingen fastställd rotorsak |
+| [#320](https://github.com/YouTubeRobski87/mittpsyke/issues/320) **P1** | Sidhuvudet går utanför skärmen vid 200 % textförstoring. Plan i [docs/planning](../planning/issue-320-tillganglighet.md) |
+| [#322](https://github.com/YouTubeRobski87/mittpsyke/issues/322) **P2** | Ingen väg tillbaka till Mina reflektioner från samtyckesinställningen |
+| [#323](https://github.com/YouTubeRobski87/mittpsyke/issues/323) **P3** | Tomläget i Min utveckling förklarar inte vad som saknas |
 
 ## Produktgranskning
 
