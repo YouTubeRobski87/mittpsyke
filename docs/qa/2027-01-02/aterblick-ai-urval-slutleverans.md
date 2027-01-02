@@ -119,3 +119,24 @@ QA-underlaget är indexerat i [docs/qa/README.md](../README.md), med slutrapport
 Codex granskningskommentar är besvarad med verifierade resultat: https://github.com/YouTubeRobski87/mittpsyke/pull/318#discussion_r5121537741
 
 Ingen ny funktionalitet, ingen ändring av AI-logik, endpoint, databas eller samtyckeslogik, ingen försvagning av testkrav, ingen Pages CMS-integration. GA4 är avstängt och orört. `E:/mittpsyke-main` och baslinjeworktreen är orörda.
+
+## 7. Merge (2027-01-02)
+
+| Steg | Resultat |
+|---|---|
+| Förkontroll: grenens HEAD | `9b9dcdf3`, samma lokalt som på fjärren |
+| Förkontroll: obligatorisk CI | `check-and-build` pass, körning 53277252574 |
+| Förkontroll: main oförändrad | `d2245edb`, noll nya commits sedan synken |
+| Förkontroll: Codex-fyndet i koden | `entry.text.length > 120` borta, knappen ovillkorlig, `aria-controls` mot textens id |
+| Merge-strategi | Merge-commit, som projektets tidigare PR:er |
+| **Merge-commit på main** | **`44cea3036c5a0db28caa2e18d08bb72c1adb2870`** |
+| PR-status | **MERGED** 2027-01-02 09:29 UTC |
+| CI på main | Körning 53278540070, **success**, samtliga steg |
+
+En schemalagd körning av arbetsflödet *Reindex search embeddings* föll på `d2245edb` strax före mergen. Den hör inte till den här leveransen och är inte utlöst av den.
+
+## 8. Ingen produktionsdeploy
+
+Render-tjänsten `mittpsyke` kör fortfarande `98f369c7` från 2026-12-28, deploy `dep-dcpek02jnfac73d1368g`, status `live`. **Ingen deploy finns för `44cea303` eller något senare.** Driftsättning startas manuellt i det här projektet och kräver separat godkännande.
+
+Databasen, GA4, Pages CMS och den gamla arbetsworktreen är orörda.
