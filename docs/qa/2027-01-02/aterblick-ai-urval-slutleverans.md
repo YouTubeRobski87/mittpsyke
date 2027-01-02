@@ -202,7 +202,13 @@ Leveransens kod hämtades ur de filer produktionen faktiskt serverar, `_app/immu
 1. Sidhuvudet: `mobile-menu-anchor` och knappraden når 420 px. Logotypen och Akut hjälp lägger sig över varandra.
 2. Den utloggade hjälten: `auth-hero`, `companion-avatar` och `companion-portrait-photo` når 398 px.
 
-Ingen av dem är `.period-summary`. Urvalskortet finns inte ens på den här sidan — det kräver konto. Grunden för att kalla fyndet befintligt är att PR #318 inte rör någon av filerna: de 26 ändrade filerna innehåller varken layouten, sidhuvudet, menyn eller följeslagaren. WCAG 1.4.10 gäller ändå, så det bör åtgärdas — men i ett eget uppdrag, inte här.
+Ingen av dem är `.period-summary`. Urvalskortet finns inte ens på den här sidan — det kräver konto.
+
+Fyndet är registrerat som **[ärende #320](https://github.com/YouTubeRobski87/mittpsyke/issues/320)**, med reproduktionssteg, uppmätta bredder, berörda komponenter och skärmbilder. Där skiljs också WCAG 1.4.4 (textförstoring, underkänt och uppmätt) från WCAG 1.4.10 (omflöde, inte avgjort — kräver mätning med riktig sidzoom).
+
+Vidare mätning efter den här rapporten visade att felet slår även vid **1280 px** och 200 % text, där dokumentet blir 1939 px mot vyns 1265 och endast 37 px av Akut hjälp-knappen är synlig före horisontell rullning. Det är alltså inte ett mobilproblem utan ett som följer textstorleken.
+
+Felet är verifierat som befintligt mot föregående driftsatta version `98f369c7`, både genom att varje berörd fil är byte för byte identisk och genom att samma mätning på den versionen ger identiska värden. Detaljerna ligger i #320. Åtgärden hör till ett eget uppdrag, inte hit.
 
 ## 11. Kvarvarande begränsningar
 
