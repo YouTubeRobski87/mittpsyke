@@ -138,6 +138,22 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 					// Texten måste vara appens egen innan något mäts. Laddas inte
 					// typsnittet blir varje mått ett mått på maskinens systemtypsnitt,
 					// och samma test ger olika svar på Windows och Linux.
+					//
+					// Snitten hämtas först när någon text behöver dem, så enbart
+					// document.fonts.ready räcker inte här: ingenting är renderat ännu,
+					// och löftet infrias direkt med noll laddade snitt. Kortet hinner
+					// då mätas med reservtypsnittet, och eftersom ResizeObserver inte
+					// når in i en underram i den här ramen rättas aldrig beslutet när
+					// snittet kommer. Linux-CI föll på just det: raden fastnade som
+					// statisk vid 390 × 700 trots att den rymdes. Därför begärs snitten
+					// uttryckligen före monteringen.
+					await Promise.all(
+						['Recursive T', 'Recursive H'].flatMap((familj) =>
+							[300, 400, 500, 600, 700, 800].flatMap((vikt) =>
+								['', 'italic '].map((stil) => document.fonts.load(stil + vikt + ' 17px "' + familj + '"'))
+							)
+						)
+					);
 					await document.fonts.ready;
 					const settle = async () => { await tick(); await new Promise((done) => setTimeout(done, 40)); await tick(); };
 					const root = document.querySelector('main');

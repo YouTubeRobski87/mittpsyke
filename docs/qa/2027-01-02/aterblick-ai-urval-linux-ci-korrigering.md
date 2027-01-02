@@ -313,6 +313,24 @@ Den förkastade vägen — att ta bort siffertaket helt och bara behålla de tv�
 
 Efter ändringen, på Windows: riktat test 16/16 fall, presentations- och korttester 35 gröna, `npm run check` 0 fel.
 
+### Ett andra fynd: snitten begärdes för sent
+
+Med taket på plats föll CI-körning [53269243545](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/53269243545) på ett annat fall:
+
+```
+390x700 text200rad: raden nålas fast när den ryms: static, 29%
+```
+
+Godkännandets kvot gick igenom (52,3 % mot taket 66). Det nya felet satt i min egen rättning.
+
+`await document.fonts.ready` låg före monteringen. Snitt hämtas först när någon text behöver dem, och vid den punkten var ingenting renderat — löftet infriades direkt, med noll laddade snitt. Kortet monterades, mättes med reservtypsnittet, och vid 200 % text blev raden 255 px i stället för 203. 255 av 700 är 36,4 %, alltså över 30 %, så komponenten valde statisk. När snittet sedan kom krympte raden till 203 px, men **ResizeObserver når inte in i en underram i den här ramen** — det är mätt sedan tidigare — så beslutet rättades aldrig.
+
+Att den förra körningen passerade samma fall är just det som gör det allvarligt: det var en kapplöpning, inte en regel. Windows vann den, Linux förlorade den, och båda kunde ha gått åt andra hållet.
+
+**Rättning:** snitten begärs uttryckligen före monteringen, för båda familjerna och de vikter kortet använder, innan `document.fonts.ready` inväntas. Efter det laddas 12 snitt per familj och noll fel, och alla 16 fall är gröna på Windows.
+
+Detta är ett fixturfel, inte ett produktfel. I appen observerar komponenten raden med `ResizeObserver`, och den fungerar på en riktig sida: kommer typsnittet sent ändras radens höjd, callbacken körs, och läget räknas om. Det är bara i testramens underram som den signalen uteblir.
+
 ### En risk inför nästa CI-körning
 
 Hittills har `Run npm run build` hoppats över i CI, eftersom Chromium-steget föll före det. Går Chromium-steget igenom nu körs build för första gången på den här grenen — och det är det steget som har den instabila parallella enhetsgaten (§4). Faller CI där är det `misspelled-url-redirects.test.ts` som är orsaken, inte den här leveransen, och det hör till det separata tekniska uppdraget.
