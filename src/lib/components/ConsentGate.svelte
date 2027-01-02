@@ -190,6 +190,22 @@
 			var(--color-bg, #111827);
 	}
 
+	/*
+	 * Tryckytorna. Den globala 44 px-regeln i app.css gäller bara
+	 * @media (pointer: coarse) och träffar aldrig en label, så etiketten fick
+	 * aldrig hjälp av den: uppmätt 37 px i båda pekarlägena när texten ryms på
+	 * en rad, alltså på breda skärmar. Knappen har min-height: 0 och mätte
+	 * 45 px vid appens rotstorlek 17 px; regeln binder inte där, utan är ett
+	 * skydd om radhöjd eller padding ändras. Båda ska klara 44 × 44 px i alla
+	 * pekarlägen. Bredden har alltid räckt; det är höjden som fattas, så
+	 * enbart en minsta höjd sätts här. Texten står kvar där den stod:
+	 * etiketten har items-start, knappen centrerar själv.
+	 */
+	.consent-check,
+	.consent-actions button {
+		min-height: 44px;
+	}
+
 	.consent-dataflow {
 		display: grid;
 		gap: 0.35rem;

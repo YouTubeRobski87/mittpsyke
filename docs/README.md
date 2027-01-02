@@ -12,6 +12,10 @@ Reading order:
 
 The images inside `references/` are the visual source of truth.
 
+## QA och granskningar
+
+- [QA-underlag](qa/README.md) — rapporter från granskningar och korrigeringar, och öppen teknisk skuld.
+
 ## Produkt- och arkitekturbeslut
 
 - [Live-röstsamtal: flyktigt samtal, frivilligt minne](LIVE_VOICE_ARCHITECTURE.md) — princip, verifierat nuläge, föreslagen datamodell, samtycke, sparande och testplan. Live-funktionen är ännu inte implementerad.
