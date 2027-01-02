@@ -34,7 +34,12 @@ describe('kortet Det du har skrivit', () => {
 		// Förhandsvisningen är ett GET utan body och kan aldrig nå AI.
 		const loadPreview = card.slice(card.indexOf('async function loadPreview()'), card.indexOf('async function generate()'));
 		expect(loadPreview).not.toContain("method: 'POST'");
-		expect(card).toContain("disabled={!confirmed || step === 'generate' || includedEntries.length < MIN_PERIOD_SUMMARY_ENTRIES}");
+		// Samma spärr som förut, nu via härledda värden.
+		expect(card).toContain('disabled={!confirmed || selectionLocked || tooFewSelected}');
+		expect(card).toContain("const selectionLocked = $derived(step === 'generate');");
+		expect(card).toContain(
+			'const tooFewSelected = $derived(includedEntries.length < MIN_PERIOD_SUMMARY_ENTRIES);'
+		);
 		// Ett ändrat urval kräver ett nytt godkännande.
 		const toggle = card.slice(card.indexOf('function toggleEntry'), card.indexOf('function hideSummary'));
 		expect(toggle).toContain('confirmed = false;');
@@ -42,7 +47,10 @@ describe('kortet Det du har skrivit', () => {
 
 	it('visar exakt det som skickas innan godkännandet', () => {
 		expect(card).toContain('Det här skickas till OpenAI');
-		expect(card).toContain("{@render entryList(preview.entries, 'period-summary-review-heading', true)}");
+		// Urvalssteget visar alla anteckningar i förhandsvisningen, valbara.
+		expect(card).toContain('{#each preview.entries as entry (entry.ref)}{@render selectableEntry(entry)}');
+		// Granskningssteget visar exakt de markerade, oföränderliga.
+		expect(card).toContain("{@render entryList(includedEntries, 'period-summary-review-heading')}");
 		expect(card).toContain('<p class="period-summary-entry-text">{entry.text}</p>');
 	});
 

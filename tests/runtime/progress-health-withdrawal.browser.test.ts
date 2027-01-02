@@ -49,6 +49,8 @@ async function exerciseReflections(page: Page) {
 	const original = page.viewportSize()!;
 	await page.setViewportSize({ width: 320, height: 720 });
 	await card.getByTestId('period-summary-start').click();
+	// Urvalet och godkännandet är två steg: godkännandet ligger inte bakom listan.
+	await button('Granska urval').click();
 	await card.getByRole('checkbox', { name: /Jag har granskat urvalet/ }).check();
 	await button('Skriv texten').click();
 	const field = card.getByRole('textbox', { name: 'Min egen reflektion' });
