@@ -100,7 +100,19 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 							entryId: 'post-' + (index + 1),
 							date: date.toISOString().slice(0, 10),
 							mood: index % 3 === 0 ? null : 5 + (index % 6),
-							text: 'Syntetisk anteckning ' + (index + 1) + '. Skriven för testet och finns inte i någon dagbok. Den är lång nog för att klippas till två rader i urvalet och behöva knappen Visa hela.'
+							// Fyra textformer, alla syntetiska. De tre första täcker de fall
+							// där teckenantal inte räcker som mått på om texten klipps:
+							// kort text med egna radbrytningar, kort text som aldrig
+							// klipps, och kort text som bryts förbi två rader på en smal
+							// skärm eller vid 200 % text.
+							text:
+								index === 0
+									? 'Sov dåligt.\\nJobbet var tungt.\\nSaknar familjen.'
+									: index === 1
+										? 'Bra dag.'
+										: index === 2
+											? 'Lugn kväll hemma med te och en bok i soffan.'
+											: 'Syntetisk anteckning ' + (index + 1) + '. Skriven för testet och finns inte i någon dagbok. Den är lång nog för att klippas till två rader i urvalet och behöva knappen Visa hela.'
 						};
 					});
 					const preview = {
@@ -496,7 +508,8 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 						await settle();
 						assert(toggle.getAttribute('aria-expanded') === 'true', 'månaden är utfälld');
 						const open = root.querySelector('.period-summary-entries-nested:not([hidden])');
-						assert(open && open.textContent.includes('Syntetisk anteckning'), 'anteckningen läsbar');
+						// Första månaden rymmer de två kortaste textformerna.
+						assert(open && open.textContent.includes('Sov dåligt.'), 'anteckningen läsbar');
 						measureTargets('utfälld månad');
 						needContrast('anteckningens text', getComputedStyle(open.querySelector('.period-summary-entry-text')).color, behind, 4.5);
 						const monthBox = root.querySelector('.period-summary-month-pick input');
@@ -517,6 +530,47 @@ it('urvalet och godkännandet är två steg, och raden täcker ingenting', async
 						byText('Markera alla').click();
 						await settle();
 						assert(sticky().textContent.includes('40 av 40 valda'), 'alla markerade');
+
+						// Hela förhandsvisningen går att läsa. Texten klipps vid två rader
+						// i urvalet, och teckenantal säger ingenting om när det händer:
+						// en kort anteckning med egna radbrytningar klipps på varje
+						// skärm, och vid 320 px och 200 % text rymmer två rader ett
+						// tjugotal tecken. Svepet går igenom de fyra textformerna i de
+						// två första månaderna, i varje skärmfall.
+						const manader = [...root.querySelectorAll('.period-summary-month-toggle')];
+						manader[1].click();
+						await settle();
+						const poster = [...root.querySelectorAll('.period-summary-entries-nested:not([hidden]) li')];
+						assert(poster.length >= 4, 'de fyra textformerna syns: ' + poster.length);
+						const urvalFore = sticky().textContent;
+						let klippta = 0;
+						for (const post of poster) {
+							const text = post.querySelector('.period-summary-entry-text');
+							const knapp = post.querySelector('button.period-summary-link');
+							const vilken = text.textContent.trim().slice(0, 18);
+							assert(knapp, 'varje anteckning har en knapp: ' + vilken);
+							assert(knapp.getAttribute('aria-controls') === text.id && text.id, 'knappen pekar ut texten: ' + vilken);
+							assert(knapp.getAttribute('aria-expanded') === 'false', 'hopfälld från början: ' + vilken);
+							if (text.scrollHeight > text.clientHeight + 1) klippta += 1;
+							knapp.focus();
+							assert(document.activeElement === knapp, 'knappen nås med tangentbord: ' + vilken);
+							const yta = knapp.getBoundingClientRect();
+							assert(yta.height >= 44 && yta.width >= 44, 'knappens tryckyta ' + Math.round(yta.width) + 'x' + Math.round(yta.height) + ': ' + vilken);
+							knapp.click();
+							await settle();
+							assert(knapp.getAttribute('aria-expanded') === 'true', 'utfälld: ' + vilken);
+							assert(text.scrollHeight <= text.clientHeight + 1, 'hela texten syns utfälld: ' + text.scrollHeight + ' mot ' + text.clientHeight + ', ' + vilken);
+							noOverflow('utfälld anteckning');
+							knapp.click();
+							await settle();
+							assert(knapp.getAttribute('aria-expanded') === 'false', 'hopfälld igen: ' + vilken);
+						}
+						assert(klippta > 0, 'minst en av texterna klipps hopfälld, annars prövar svepet ingenting');
+						ratios['klippta texter ' + mode] = klippta + ' av ' + poster.length;
+						assert(sticky().textContent === urvalFore, 'utfällningen ändrade inte urvalet: ' + sticky().textContent);
+						assert(!calls.some((anrop) => anrop.startsWith('POST')), 'ingen AI startade av utfällningen');
+						manader[1].click();
+						await settle();
 
 						// Godkännandet nås utan att rulla förbi listan.
 						const listBottom = root.querySelector('.period-summary-months').getBoundingClientRect().bottom + scrollY;

@@ -90,6 +90,14 @@ describe('urval och godkännande är två steg', () => {
 		expect(row).toBeGreaterThan(sectionEnd);
 	});
 
+	it('visar knappen Visa hela vid varje anteckning, utan teckengräns', () => {
+		// Teckenantal säger ingenting om när texten klipps: rutan klipper vid två
+		// rader, och en kort anteckning med egna radbrytningar klipps ändå.
+		expect(card).not.toContain('entry.text.length > 120');
+		expect(card).toContain("aria-controls={`period-summary-entry-text-${entry.entryId}`}");
+		expect(card).toContain("{expanded ? 'Visa mindre' : 'Visa hela'}");
+	});
+
 	it('håller radens mellanrum nere, så den ryms på en rad vid 320 px', () => {
 		// Med 1rem i sidled behöver antalet och knappen 275 px mot radens 271 på
 		// en 320 px bred skärm. Raden bryts då till två rader och blir 103 px,

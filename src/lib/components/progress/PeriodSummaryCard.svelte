@@ -455,19 +455,36 @@
 			<time datetime={entry.date}>{formatLong(entry.date)}</time>
 			{#if entry.mood !== null}<span>· humör {formatMood(entry.mood)} av 10</span>{/if}
 		</p>
-		<p class="period-summary-entry-text" class:period-summary-entry-clamped={!expanded}>{entry.text}</p>
-		{#if entry.text.length > 120}
-			<button
-				type="button"
-				class="period-summary-link"
-				aria-expanded={expanded}
-				onclick={() => toggleEntryText(entry.entryId)}
+		<p
+			id={`period-summary-entry-text-${entry.entryId}`}
+			class="period-summary-entry-text"
+			class:period-summary-entry-clamped={!expanded}
+		>
+			{entry.text}
+		</p>
+		<!--
+			Knappen visas alltid. Den satt tidigare bakom ett teckenantal, men
+			antalet tecken säger ingenting om huruvida texten klipps: rutan klipper
+			vid två rader, och en kort anteckning med egna radbrytningar blir tre
+			rader på vilken skärm som helst. Samma sak händer vid 320 px bredd och
+			200 % text, där två rader rymmer ett tjugotal tecken. Den enda gräns som
+			hade fångat alla fallen är så låg att den i praktiken är alla
+			anteckningar, och då är en alltid synlig knapp både enklare och ärligare
+			än mätlogik per anteckning.
+		-->
+		<button
+			type="button"
+			class="period-summary-link"
+			aria-expanded={expanded}
+			aria-controls={`period-summary-entry-text-${entry.entryId}`}
+			onclick={() => toggleEntryText(entry.entryId)}
+		>
+			{expanded ? 'Visa mindre' : 'Visa hela'}<span class="sr-only">
+				<!-- "texten" och inte "anteckningen": servern kortar långa anteckningar
+					innan de visas, så det som fälls ut är utdraget som skickas. -->
+				&nbsp;av texten från {formatLong(entry.date)}</span
 			>
-				{expanded ? 'Visa mindre' : 'Visa hela'}<span class="sr-only">
-					&nbsp;av anteckningen från {formatLong(entry.date)}</span
-				>
-			</button>
-		{/if}
+		</button>
 	</li>
 {/snippet}
 
