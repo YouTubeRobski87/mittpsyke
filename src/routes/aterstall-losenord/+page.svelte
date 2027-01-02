@@ -11,7 +11,8 @@
 		hasRecoveryCode,
 		initErrorCode,
 		isRecoverySession,
-		readLinkErrorCode
+		readLinkErrorCode,
+		readRecoveryTokenHash
 	} from '$lib/password-recovery';
 	import type { ActionData, PageData } from './$types';
 
@@ -20,32 +21,37 @@
 	type Phase = 'loading' | 'form' | 'success' | 'expired' | 'unusable';
 	// token_hash-länkar verifieras på servern när formuläret skickas (se +page.server.ts).
 	// Äldre ?code=-länkar (PKCE) hanteras som förut i webbläsaren.
-	const tokenHash = $derived((form && 'tokenHash' in form ? form.tokenHash : null) ?? data.tokenHash);
+	let tokenHash = $state<string | null>(null);
+	let fragmentFlow = $state(false);
 	let clientPhase = $state<Phase>('loading');
 	let clientSignedOut = $state(true);
 	// Sant när sidan öppnades med en token_hash-länk eller ett formulärsvar finns.
-	const tokenFlow = $derived(!!form || !!data.tokenHash);
+	const tokenFlow = $derived(!!form || fragmentFlow);
 	const signedOutEverywhere = $derived(form && 'signedOutEverywhere' in form ? form.signedOutEverywhere !== false : clientSignedOut);
 	const phase = $derived<Phase>(form?.phase ?? (tokenHash ? 'form' : clientPhase));
 	let password = $state('');
 	let password2 = $state('');
 	let saving = $state(false);
+	let mounted = $state(false);
 	let errorMsg = $state('');
 
-	// Token tas bort ur adressfältet och webbläsarhistoriken så snart routern är
-	// redo (afterNavigate körs efter hydreringen; replaceState i onMount körs för
-	// tidigt). Formuläret har token kvar i ett dolt fält från servern.
+	// Läs fragmentet endast i webbläsaren. Ett GET öppnar aldrig en session.
 	afterNavigate(() => {
-		if (!tokenHash) return;
-		const clean = new URL(window.location.href);
-		if (!clean.searchParams.has('token_hash')) return;
-		clean.searchParams.delete('token_hash');
-		clean.searchParams.delete('type');
-		replaceState(clean.pathname + clean.search + clean.hash, {});
+		const url = new URL(window.location.href);
+		const fragment = new URLSearchParams(url.hash.slice(1));
+		if (!fragment.has('token_hash') && !data.legacyQuery) return;
+		fragmentFlow = true;
+		tokenHash = data.legacyQuery ? null : readRecoveryTokenHash(url.href);
+		// Vid första navigeringen kan routern fortfarande initieras.
+		setTimeout(() => {
+			if (window.location.href === url.href) replaceState(url.pathname, {});
+		}, 0);
+		if (!tokenHash) clientPhase = 'unusable';
 	});
 
 	onMount(() => {
-		if (tokenHash) return;
+		mounted = true;
+		if (fragmentFlow || data.legacyQuery || new URLSearchParams(location.hash.slice(1)).has('token_hash')) return;
 		let active = true;
 		void (async () => {
 			// Felkoden läses innan något annat; klienten rör inte felparametrarna.
@@ -96,7 +102,9 @@
 </svelte:head>
 
 <section class="container max-w-sm py-16">
-	{#if phase === 'loading'}
+	{#if !mounted}
+		<noscript>Aktivera JavaScript för att använda återställningslänken.</noscript>
+	{:else if phase === 'loading'}
 		<p class="text-center opacity-60 text-sm">Verifierar länk…</p>
 
 	{:else if phase === 'expired'}
@@ -109,6 +117,7 @@
 
 	{:else if phase === 'unusable'}
 		<h1 class="text-2xl font-bold text-center mb-4">Länken kan inte användas</h1>
+		{#if errorMsg}<p role="alert">{errorMsg}</p>{/if}
 		{#if tokenFlow}
 			<!-- token_hash fungerar i alla webbläsare; då är länken ogiltig, ersatt eller använd. -->
 			<p class="text-center text-sm opacity-70 mb-6">Länken är ogiltig, har redan använts eller har ersatts av en nyare länk. Använd den senaste länken du fått, eller begär ett nytt mail.</p>
@@ -138,25 +147,31 @@
 			class="space-y-4"
 			method="POST"
 			action="?/reset"
-			use:enhance={({ cancel }) => {
+			use:enhance={({ cancel, formData }) => {
 				errorMsg = '';
-				if (!tokenHash) {
+				if (!fragmentFlow) {
 					cancel();
 					void updatePassword();
 					return;
 				}
 				const problem = checkNewPassword(password, password2);
 				if (problem) { errorMsg = NEW_PASSWORD_MESSAGES[problem]; cancel(); return; }
+				if (tokenHash) formData.set('token_hash', tokenHash);
 				saving = true;
-				return async ({ update }) => {
+				return async ({ update, result }) => {
+					if (result.type === 'error') {
+						tokenHash = null;
+						clientPhase = 'unusable';
+						errorMsg = 'Kontrollera anslutningen och begär en ny länk.';
+						saving = false;
+						return;
+					}
+					if (result.type !== 'failure' || result.data?.verified === true || result.data?.phase !== 'form') tokenHash = null;
 					await update({ reset: false });
 					saving = false;
 				};
 			}}
 		>
-			{#if tokenHash}
-				<input type="hidden" name="token_hash" value={tokenHash} />
-			{/if}
 			{#if shownError}
 				<p class="text-red-500 text-sm" role="alert">{shownError}</p>
 			{/if}
