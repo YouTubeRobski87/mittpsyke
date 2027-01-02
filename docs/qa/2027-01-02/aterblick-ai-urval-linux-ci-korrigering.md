@@ -8,7 +8,7 @@ CI-körning: https://github.com/YouTubeRobski87/mittpsyke/actions/runs/532611254
 
 ## 0. Leveransbeslut
 
-**Committad och pushad som `bb9135af`.** Rotorsaken är bekräftad på Linux: typsnitt, radhöjder, gräns och lägesbyten är nu identiska på de två plattformarna. Ett påstående återstår, och det väntar på ditt beslut — se §9. Rotorsaken är hittad, bevisad och rättad, och ett av de tre felen visade sig vara ett verkligt produktfel som det gamla testet dolde.
+**Levererad till PR #318 i tre commits, och CI är grön** (`22cf60f2`, körning 53269980275, samtliga steg inklusive `npm run build`). Rotorsaken är bekräftad på Linux: typsnitt, radhöjder, gräns för fastnålning och lägesbyten är nu identiska på de två plattformarna. Se §9 för förloppet. Rotorsaken är hittad, bevisad och rättad, och ett av de tre felen visade sig vara ett verkligt produktfel som det gamla testet dolde.
 
 Godkännandets mått är omarbetat efter granskning: se §2B, med förkastade alternativ, rättelse av ett fel i en tidigare version av den här rapporten och en negativ kontroll.
 
@@ -331,9 +331,25 @@ Att den förra körningen passerade samma fall är just det som gör det allvarl
 
 Detta är ett fixturfel, inte ett produktfel. I appen observerar komponenten raden med `ResizeObserver`, och den fungerar på en riktig sida: kommer typsnittet sent ändras radens höjd, callbacken körs, och läget räknas om. Det är bara i testramens underram som den signalen uteblir.
 
-### En risk inför nästa CI-körning
+### CI är grön
 
-Hittills har `Run npm run build` hoppats över i CI, eftersom Chromium-steget föll före det. Går Chromium-steget igenom nu körs build för första gången på den här grenen — och det är det steget som har den instabila parallella enhetsgaten (§4). Faller CI där är det `misspelled-url-redirects.test.ts` som är orsaken, inte den här leveransen, och det hör till det separata tekniska uppdraget.
+Commit `22cf60f2`, körning [53269980275](https://github.com/YouTubeRobski87/mittpsyke/actions/runs/53269980275): **success**. Samtliga steg gröna, `Run npm run build` inräknat — det steget kördes för första gången på den här grenen, eftersom Chromium-steget hade fallit före det i alla tidigare körningar, och den instabila parallella enhetsgaten slog inte till där.
+
+| Steg | Resultat |
+|---|---|
+| `npm run check` | success |
+| AI Evaluation Suite | success |
+| Schema check (static / database) | success |
+| **Chromium security test (DOMPurify)** | **success** |
+| **Run npm run build** | **success** |
+
+Tre commits gick till PR #318 i den här omgången:
+
+| Commit | Vad |
+|---|---|
+| `bb9135af` | Typsnitten serveras, radens mellanrum, kvoten mot listan, svepet räknas ut |
+| `3add2084` | Taket till två tredjedelar |
+| `22cf60f2` | Snitten begärs före monteringen |
 
 Övriga 105 webbläsartester passerade i CI, liksom de 13 andra skärmfallen i det här testet.
 
