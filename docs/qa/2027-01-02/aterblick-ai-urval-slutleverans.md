@@ -108,11 +108,13 @@ Urvalstestet passerade även inne i den parallella sviten.
 
 1. **Knappen visas även på anteckningar som inte är klippta.** På en bred skärm vid normal text gäller det fyra av fem. Det är priset för att slippa mätlogik per anteckning, och det är ett medvetet val enligt uppdragets instruktion om den enklaste robusta lösningen. Ingen text göms, men knappen är ibland överflödig.
 2. **Servern signalerar inte per anteckning om texten kortades.** Klienten kan därför inte skilja "hela anteckningen" från "utdraget". Etiketten säger därför "texten", vilket är sant i båda fallen. Att lägga till en flagga vore en serverändring och ligger utanför uppdraget.
-3. **Den parallella webbläsargaten är instabil sedan tidigare.** `my-reflections` faller lokalt på `page.goto`-timeout. Baslinjen faller på samma sätt. Separat tekniskt uppdrag.
+3. **De parallella testgaterna är instabila sedan tidigare**, både enhetsgaten i `prebuild` och webbläsargaten. `my-reflections` faller lokalt på `page.goto`-timeout, och `misspelled-url-redirects` på en 30-sekunderstimeout. Baslinjen faller på samma sätt. Registrerad som öppen teknisk skuld: [teknisk-skuld-parallell-testgate.md](teknisk-skuld-parallell-testgate.md). Ingår inte i den här PR:en.
 4. **Linux är inte verifierat lokalt.** WSL går inte att starta och Docker saknas. Linux verifieras av CI, som är grön.
 5. **Andra P2/P3-punkter från produktgranskningen** i `docs/qa/2027-01-01/prioritering-och-status.md` — navigation, Mina reflektioner, AI-information, fältetiketter — ingår inte i den här PR:en.
 
 ## 6. Leverans
+
+QA-underlaget är indexerat i [docs/qa/README.md](../README.md), med slutrapporten först och den öppna tekniska skulden för sig.
 
 Codex granskningskommentar är besvarad med verifierade resultat: https://github.com/YouTubeRobski87/mittpsyke/pull/318#discussion_r5121537741
 
