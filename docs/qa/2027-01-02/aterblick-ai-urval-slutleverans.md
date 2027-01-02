@@ -227,3 +227,37 @@ Felet är verifierat som befintligt mot föregående driftsatta version `98f369c
 Databasen, Pages CMS, den gamla arbetsworktreen, baslinjen och arbetsflödet *Reindex search embeddings* är inte rörda. GA4 är inte ändrat: mät-ID:t `G-8XG01VCB5N` låg i den levererade HTML:en före deployen och ligger där efter, och leveransen innehåller ingen ändring av `src/lib/analytics.ts`.
 
 Rollback: `dep-dcpek02jnfac73d1368g` (`98f369c7`) är föregående deploy och kan återaktiveras från Renders kontrollpanel.
+
+## 13. BOB:s oberoende produktgranskning
+
+Levererad 2027-01-02, efter driftsättningen av `44cea303`.
+
+| Utfall | Antal |
+|---|---|
+| Helt godkända testfall | **0** |
+| Helt underkända testfall | **0** |
+| **Blockerade testfall** | **14** (AB01–AB14) |
+
+Flera delprov på desktop är godkända. Inget testfall är alltså underkänt — de kunde inte genomföras i sin helhet.
+
+### Vad det betyder, och inte betyder
+
+Noll godkända testfall är inte samma sak som noll fungerande funktioner. Samtliga fjorton fall är **blockerade**, vilket betyder att granskningen inte kunde nå det den skulle pröva. Urvalsflödet i Återblick kräver ett konto med sparade anteckningar, och det fanns ingen miljö där det gick att nå med syntetiska uppgifter. Utan sådan miljö kan inget av AB01–AB14 avslutas, oavsett om koden fungerar eller inte.
+
+Det omvända gäller också: granskningen ger inget stöd för att flödet fungerar i produktion. Det som är verifierat står i avsnitt 9 — att produktionen serverar exakt den kod och den CSS som CI prövade i sexton fall — och det är ett annat och svagare påstående än ett genomfört produkttest.
+
+### Påverkan på besluten
+
+| Beslut | Status efter granskningen |
+|---|---|
+| Behåll nuvarande produktionsversion | Oförändrat. `44cea303` ligger kvar |
+| Rollback | Nej. Föregående version `98f369c7` har identiska tillgänglighetsfel, så en återgång hjälper ingen |
+| #320 som P1 | Oförändrat. Klassningen vilar på egna mätningar som är reproducerade på två versioner, inte på BOB:s körning. En begränsad webbläsarmiljö ändrar inte vad som är uppmätt |
+
+### Vad som krävs för att AB01–AB14 ska gå att genomföra
+
+En isolerad QA-miljö med syntetiska dagboksanteckningar, relevanta samtyckestillstånd och mockade AI-anrop. Samma behov finns för de inloggade delarna av testmatrisen i [genomförandeplanen för #320](../../planning/issue-320-tillganglighet.md), så det bör lösas en gång för båda. Förslaget tas fram separat.
+
+### Begränsning i den här dokumentationen
+
+Här står de utfall som rapporterats: antalen ovan och att flera desktopdelprov är godkända. **Den fullständiga rapporten ligger inte i repot**, så enskilda testfall, deras blockeringsorsaker och BOB:s reproducerade P2- och P3-fynd är inte införda här. De fynden ska registreras som egna ärenden utan dubbletter mot befintliga, vilket kräver rapporten. Det är en öppen punkt, inte en avslutad.
